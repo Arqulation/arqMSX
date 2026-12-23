@@ -75,7 +75,7 @@ static struct retro_core_option_v2_definition optionDefinitions[] = {
 		"folder. Off: their music for the computer's own sound chip. Applies on Restart.",
 		NULL, "audio", SWITCH_VALUES, "enabled" },
 	{ "arq_msx_sound_cartridge", "Sound Cartridge", NULL,
-		"Konami's sound cartridge in slot 2: 128 KB of memory and the SCC-I, for a few of their games on disk. "
+		"Konami's sound cartridge in a free slot: 128 KB of memory and the SCC-I, for a few of their games on disk. "
 		"Auto: with every game on disk. Applies on Restart.",
 		NULL, "audio", { { "auto", "Auto" }, { "enabled", "On" }, { "disabled", "Off" }, { NULL, NULL } }, "auto" },
 	{ "arq_msx_controller", "Controller 1", NULL,
@@ -255,7 +255,7 @@ static void readOptions(void) {
 // --- The frontend
 
 #define CARTRIDGES "rom|mx1|mx2"
-#define DISKS "dsk|di1|di2"
+#define DISKS "dsk|di1|di2|dmk"
 #define GAME_FILES CARTRIDGES "|" DISKS "|m3u"
 
 void retro_set_environment(retro_environment_t cb) {
@@ -652,7 +652,8 @@ static void setBiosFor(const char* path) {
 static void setMachine(const char* path) {
 	setBiosFor(path);
 	const char* const sound = optionValue(environ_cb, "arq_msx_sound_cartridge");
-	msxSoundCart(&msx, sound && !strcmp(sound, "enabled") ? true : sound && !strcmp(sound, "disabled") ? false : gameOnDisk);
+	bool const in = sound && !strcmp(sound, "enabled") ? true : sound && !strcmp(sound, "disabled") ? false : gameOnDisk;
+	msxSoundCart(&msx, !in ? -1 : gameOnDisk ? 0 : 1);
 }
 
 // The game, from memory, a file or the first cartridge in an archive

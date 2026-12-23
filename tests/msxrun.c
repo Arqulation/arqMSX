@@ -15,7 +15,7 @@
 //   CART2=file      a cartridge in slot 2
 //   DISKROM=file    a floppy drive, by its interface's ROM
 //   DISK=file       the disk in it
-//   SOUND=1         Konami's sound cartridge in slot 2
+//   SOUND=1         Konami's sound cartridge, in slot 1 without another there, else 2
 //   MUSIC=file      MSX-MUSIC, by its ROM, or C-BIOS's for "-"
 //   CTRL=n          holds Ctrl until n frames after the first sector's read (1 without a cartridge, 0 with)
 //   TYPE=n          the cartridge's kind (cart.h) rather than the one found
@@ -173,7 +173,7 @@ int main(int argc, char** argv) {
 		msxSetDisk(&msx, disk, false);
 		msx.holdCtrl = (uint8_t) (getenv("CTRL") ? atoi(getenv("CTRL")) : !strcmp(argv[2], "-"));
 	}
-	msxSoundCart(&msx, getenv("SOUND") != NULL);
+	msxSoundCart(&msx, !getenv("SOUND") ? -1 : msx.cart[0].type == CART_NONE ? 0 : 1);
 	size_t const changesSize = disk ? arqDiskChangesMost(disk, msx.drives.cylinders, 2) : 0;
 	uint8_t* const changes = malloc(changesSize + 1);
 	msx.pal = getenv("PAL") != NULL;

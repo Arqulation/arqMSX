@@ -747,12 +747,18 @@ bool msxInsert(struct Msx* o, int slot, const uint8_t* rom, size_t size, enum Ca
 	return cartLoad(&o->cart[slot], rom, size, type);
 }
 
-void msxSoundCart(struct Msx* o, bool in) {
-	cartUnload(&o->cart[1]);
-	if (in && (o->msx2 || !o->disk)) {
-		o->cart[1].type = CART_SOUND;
-		o->cart[1].crc = 0x53434349;  // (its name in a state: SCCI)
-		o->cart[1].ram = o->soundRam;
+void msxSoundCart(struct Msx* o, int slot) {
+	for (int n = 0; n < 2; n++) {
+		if (o->cart[n].type == CART_SOUND) {
+			cartUnload(&o->cart[n]);
+		}
+	}
+	if (slot >= 0 && (!slot || o->msx2 || !o->disk)) {
+		struct Cart* const c = &o->cart[slot];
+		cartUnload(c);
+		c->type = CART_SOUND;
+		c->crc = 0x53434349;  // (its name in a state: SCCI)
+		c->ram = o->soundRam;
 	}
 }
 
@@ -832,6 +838,10 @@ void msxPower(struct Msx* o) {
 	msxReset(o);
 }
 
+static bool hasSoundCart(const struct Msx* o) {
+	return o->cart[0].type == CART_SOUND || o->cart[1].type == CART_SOUND;
+}
+
 // Where the sound cartridge's RAM is in a state
 static size_t soundRamAt(const struct Msx* o) {
 	return sizeof(stateMagic) + 8 + sizeof(struct MsxMachine) + (o->msx2 ? sizeof(struct Msx2Machine) : 0) +
@@ -839,7 +849,7 @@ static size_t soundRamAt(const struct Msx* o) {
 }
 
 size_t msxStateSize(const struct Msx* o) {
-	return soundRamAt(o) + (o->cart[1].type == CART_SOUND ? CART_SOUND_RAM : 0) + (o->disk ? sizeof(struct MsxDisk) : 0);
+	return soundRamAt(o) + (hasSoundCart(o) ? CART_SOUND_RAM : 0) + (o->disk ? sizeof(struct MsxDisk) : 0);
 }
 
 // What's in it beside the machine: a drive, MSX-MUSIC, both
@@ -860,7 +870,7 @@ void msxSaveState(const struct Msx* o, uint8_t* out) {
 	if (hasMusic(o)) {
 		memcpy(out + 16 + sizeof(o->m) + sizeof(o->m2), &o->f, sizeof(o->f));
 	}
-	if (o->cart[1].type == CART_SOUND) {
+	if (hasSoundCart(o)) {
 		memcpy(out + soundRamAt(o), o->soundRam, CART_SOUND_RAM);
 	}
 	if (o->disk) {
@@ -934,7 +944,7 @@ bool msxLoadState(struct Msx* o, const uint8_t* in, size_t size) {
 		f->output = f->output < -65536 || f->output > 65536 ? 0 : f->output;
 		f->used = f->used != 0;
 	}
-	if (o->cart[1].type == CART_SOUND) {
+	if (hasSoundCart(o)) {
 		memcpy(o->soundRam, in + soundRamAt(o), CART_SOUND_RAM);
 	}
 	cartLoaded(&o->cart[0], &m->cart[0]);

@@ -373,7 +373,7 @@ static void music(void) {
 static void soundCart(void) {
 	fresh();
 	msx2SetCbios(&o);
-	msxSoundCart(&o, true);
+	msxSoundCart(&o, 1);
 	msxPower(&o);
 	portWrite(&o, 0xAB, 0x82);
 	portWrite(&o, 0xA8, 0xE8);  // slot 2 in the second quarter and the third
@@ -399,7 +399,7 @@ static void soundCart(void) {
 	busWrite(&o, 0xBFFE, 0x10), busWrite(&o, 0xA000, 0x99);
 	CHECK(msxLoadState(&o, state, msxStateSize(&o)) && busRead(&o, 0xA000) == 0x55 && busRead(&o, 0xB880) == 0x44);
 	free(state);
-	msxSoundCart(&o, false);
+	msxSoundCart(&o, -1);
 }
 
 // The floppy drive's interface: its slot on both machines, its registers, a sector read and one written, Ctrl

@@ -170,9 +170,9 @@ bool msxSetDiskRom(struct Msx*, const uint8_t* rom, size_t size);
 void msxSetDisk(struct Msx*, struct ArqDisk* disk, bool protect);
 // A cartridge in slot 1 or 2 (0 or 1)
 bool msxInsert(struct Msx*, int slot, const uint8_t* rom, size_t size, enum CartType type);
-// Konami's sound cartridge in slot 2, or out of it: some games on disk play on its SCC-I. Not in an MSX with a
-// floppy drive there.
-void msxSoundCart(struct Msx*, bool in);
+// Konami's sound cartridge in slot 1 or 2 (0 or 1), in place of what's there, or in neither (-1): some games on
+// disk play on its SCC-I. An MSX's floppy drive keeps slot 2.
+void msxSoundCart(struct Msx*, int slot);
 void msxUnload(struct Msx*);
 void msxPower(struct Msx*);
 void msxReset(struct Msx*);

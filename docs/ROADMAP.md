@@ -39,7 +39,7 @@ the controller.
 - [x] The V9958, and the MSX2+ with its cartridges
 - [x] MSX-MUSIC on the YM2413 (Arqulators'), and Konami's sound cartridge with the SCC-I
 - [ ] The FM-PAC, with the memory it saves games in
-- [ ] Track images (.dmk), for disks whose format a .dsk can't hold
+- [x] Track images (.dmk), for disks whose format a .dsk can't hold
 
 ## 4. turbo R and the rest
 
