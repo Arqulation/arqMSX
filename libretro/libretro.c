@@ -57,8 +57,9 @@ static const struct KeysName keyNames[] = {
 
 static struct retro_core_option_v2_definition optionDefinitions[] = {
 	{ "arq_msx_model", "Computer", NULL,
-		"Auto: an MSX2 for the games made for one, else an MSX. MSX2 runs nearly every MSX game too. MSX2+ needs its own BIOS in the system folder. Applies on Restart.",
-		NULL, "system", { { "auto", "Auto" }, { "msx", "MSX" }, { "msx2", "MSX2" }, { "msx2plus", "MSX2+" }, { NULL, NULL } }, "auto" },
+		"Auto: an MSX2 for the games made for one, a turbo R for those known to need it, else an MSX. MSX2 runs nearly every "
+		"MSX game too. MSX2+ and turbo R need their own ROMs in the system folder. Applies on Restart.",
+		NULL, "system", { { "auto", "Auto" }, { "msx", "MSX" }, { "msx2", "MSX2" }, { "msx2plus", "MSX2+" }, { "turbor", "MSX turbo R" }, { NULL, NULL } }, "auto" },
 	{ "arq_msx_bios", "BIOS", NULL,
 		"Auto: a Japanese or international MSX BIOS from the system folder, to match the game's name, else "
 		"C-BIOS. C-BIOS: the free one built in, which runs most cartridges but not BASIC. Applies on Restart.",
@@ -117,6 +118,7 @@ static struct retro_core_option_v2_definition optionDefinitions[] = {
 	{ "arq_msx_channel_c", "PSG Channel C", NULL, "The sound chip's third channel.", NULL, "advanced", SWITCH_VALUES, "enabled" },
 	{ "arq_msx_channel_click", "Key Click", NULL, "The one-bit sound of the keys, which some games play speech on.", NULL, "advanced", SWITCH_VALUES, "enabled" },
 	{ "arq_msx_channel_music", "MSX-MUSIC Channels", NULL, "The FM sound chip's nine voices.", NULL, "advanced", SWITCH_VALUES, "enabled" },
+	{ "arq_msx_channel_pcm", "PCM", NULL, "The turbo R's sampled sound.", NULL, "advanced", SWITCH_VALUES, "enabled" },
 	{ "arq_msx_channel_cart", "Cartridge Sound", NULL, "The sound chip in a cartridge (the SCC or SCC-I).", NULL, "advanced", SWITCH_VALUES, "enabled" },
 	{ NULL, NULL, NULL, NULL, NULL, NULL, { { NULL, NULL } }, NULL },
 };
@@ -242,7 +244,7 @@ static void readOptions(void) {
 	} channels[] = {
 		{ "arq_msx_channel_a", MSX_MUTE_A }, { "arq_msx_channel_b", MSX_MUTE_B }, { "arq_msx_channel_c", MSX_MUTE_C },
 		{ "arq_msx_channel_click", MSX_MUTE_CLICK }, { "arq_msx_channel_cart", MSX_MUTE_CART },
-		{ "arq_msx_channel_music", MSX_MUTE_MUSIC },
+		{ "arq_msx_channel_music", MSX_MUTE_MUSIC }, { "arq_msx_channel_pcm", MSX_MUTE_PCM },
 	};
 	msx.muted = 0;
 	for (size_t i = 0; i < sizeof(channels) / sizeof(*channels); i++) {
@@ -433,7 +435,7 @@ void retro_run(void) {
 		retro_get_system_av_info(&info);
 		environ_cb(RETRO_ENVIRONMENT_SET_SYSTEM_AV_INFO, &info);
 	}
-	disksFrame(msx.disk && msx.d.control & 0x80);
+	disksFrame(msx.turbo ? msx.t.motors & 0x10 : msx.disk && msx.d.control & 0x80);
 	audio_batch_cb(msx.samples, (size_t) msx.soundFrames);
 	unsigned const width = shownWidth(), height = (unsigned) (MSX_HEIGHT - 2 * cropY);
 	int av = RETRO_AV_ENABLE_VIDEO;
@@ -533,6 +535,66 @@ static bool loadBios(int kind) {
 		return good;
 	}
 	return false;
+}
+
+// The turbo R: Panasonic's FS-A1GT's firmware whole, or its ROMs under their usual names, put where that has them
+static bool loadTurbo(void) {
+	static const char* const names[] = { "fs-a1gt_firmware.rom", "openmsx/fs-a1gt_firmware.rom", "a1gtfirm.rom" };
+	for (size_t i = 0; i < sizeof(names) / sizeof(*names); i++) {
+		size_t size = 0;
+		uint8_t* const rom = arqSystemFile(environ_cb, names[i], &size);
+		bool const good = rom && msxSetTurbo(&msx, rom, size);
+		free(rom);
+		if (good) {
+			return true;
+		}
+	}
+	static const struct {
+		const char* names[2];
+		uint32_t at, size;
+		bool needed;
+	} parts[] = {
+		{ { "MSXTR.ROM", "msxtr.rom" }, 0x50000, 0x8000, true }, { { "MSXTREXT.ROM", "msxtrext.rom" }, 0x70000, 0x4000, true },
+		{ { "MSXTRMUS.ROM", "msxtrmus.rom" }, 0x7C000, 0x4000, true }, { { "MSXDOS23.ROM", "msxdos23.rom" }, 0x60000, 0x10000, true },
+		{ { "MSXTROPT.ROM", "msxtropt.rom" }, 0x48000, 0x4000, false }, { { "MSXKANJI.ROM", "MSXKANJI.rom" }, 0x74000, 0x8000, false },
+	};
+	uint8_t* const firmware = malloc(0x80000);
+	bool good = firmware != NULL;
+	if (good) {
+		memset(firmware, 0xFF, 0x80000);
+	}
+	for (size_t i = 0; good && i < sizeof(parts) / sizeof(*parts); i++) {
+		bool found = false;
+		for (int n = 0; n < 2 && !found; n++) {
+			size_t size = 0;
+			uint8_t* const rom = arqSystemFile(environ_cb, parts[i].names[n], &size);
+			if (rom && size == parts[i].size) {
+				memcpy(firmware + parts[i].at, rom, size);
+				found = true;
+			}
+			free(rom);
+		}
+		good = found || !parts[i].needed;
+	}
+	good = good && msxSetTurbo(&msx, firmware, 0x80000);
+	free(firmware);
+	return good;
+}
+
+// The Kanji ROM of an MSX2+ or a turbo R
+static void loadKanji(void) {
+	static uint8_t kanji[0x40000];
+	static const char* const names[] = { "fs-a1gt_kanjifont.rom", "openmsx/fs-a1gt_kanjifont.rom", "KANJI.ROM", "KANJI.rom", "kanji.rom" };
+	msx.kanji = NULL, msx.kanjiSize = 0;
+	for (size_t i = 0; i < sizeof(names) / sizeof(*names) && msx.kanjiSize < sizeof(kanji); i++) {
+		size_t size = 0;
+		uint8_t* const rom = arqSystemFile(environ_cb, names[i], &size);
+		if (rom && (size == 0x20000 || size == sizeof(kanji)) && size > msx.kanjiSize) {
+			memcpy(kanji, rom, size);
+			msx.kanji = kanji, msx.kanjiSize = size;
+		}
+		free(rom);
+	}
 }
 
 // The floppy drive, by its interface's ROM under its usual names
@@ -650,6 +712,8 @@ static void setBiosFor(const char* path) {
 	const char* const model = optionValue(environ_cb, "arq_msx_model");
 	const char* const dot = path ? strrchr(path, '.') : NULL;
 	bool const plus = model && !strcmp(model, "msx2plus");
+	bool const cbios = optionIs(environ_cb, "arq_msx_bios", "cbios");
+	bool const known = gameOnDisk && (!model || !strcmp(model, "auto")) && msxWantsTurbo(firstDisk);
 	bool const msx2 = plus || (model && !strcmp(model, "msx2")) ? true : model && !strcmp(model, "msx") ? false :
 		gameOnDisk || msx.cart[0].msx2 || (dot && !strcasecmp(dot, ".mx2"));
 	// The MSX2's clock starts at the player's
@@ -659,18 +723,29 @@ static void setBiosFor(const char* path) {
 		int const date[7] = { t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, t->tm_wday, t->tm_hour, t->tm_min, t->tm_sec > 59 ? 59 : t->tm_sec };
 		memcpy(msx.date, date, sizeof(date));
 	}
+	if (known || (model && !strcmp(model, "turbor"))) {
+		if (loadTurbo()) {
+			msx.music = !optionIs(environ_cb, "arq_msx_music", "disabled");
+			loadKanji();
+			return;
+		}
+		if (logger) {
+			logger(RETRO_LOG_WARN, "arqMSX: %s an MSX turbo R, whose ROMs aren't in the system folder (fs-a1gt_firmware.rom)\n",
+				known ? "this game is for" : "the Computer option asks for");
+		}
+	}
 	loadMusicRom();
 	msx.music = !optionIs(environ_cb, "arq_msx_music", "disabled");
 	const char* const bios = optionValue(environ_cb, "arq_msx_bios");
-	bool const free = bios && !strcmp(bios, "cbios");
 	bool const fromJapan = bios && !strcmp(bios, "japanese") ? true : bios && !strcmp(bios, "international") ? false : japanese(path);
 	int const first = fromJapan ? BIOS_JAPANESE : BIOS_INTERNATIONAL;
 	bool (*const load)(int) = msx2 ? loadBios2 : loadBios;
-	if (plus && !free && loadBios2(BIOS_PLUS)) {
+	if (plus && !cbios && loadBios2(BIOS_PLUS)) {
 		msx.plus = true;
+		loadKanji();
 		return;
 	}
-	if (!free && (load(first) || load(!first))) {
+	if (!cbios && (load(first) || load(!first))) {
 		return;
 	}
 	if (msx2) {
@@ -681,7 +756,11 @@ static void setBiosFor(const char* path) {
 }
 
 static void setMachine(const char* path) {
+	bool const drive = msx.disk && !msx.turbo;
 	setBiosFor(path);
+	if (!drive && !msx.disk && disksCount()) {
+		loadDiskRom();  // (the turbo R's own went with it)
+	}
 	const char* const sound = optionValue(environ_cb, "arq_msx_sound_cartridge");
 	bool const in = sound && !strcmp(sound, "enabled") ? true : sound && !strcmp(sound, "disabled") ? false : gameOnDisk;
 	msxSoundCart(&msx, !in || (!gameOnDisk && msx.cart[1].type == CART_FMPAC) ? -1 : gameOnDisk ? 0 : 1);
@@ -755,11 +834,8 @@ bool retro_load_game(const struct retro_game_info* game) {
 		gameOnDisk = openDisks(game, rom ? DISKS "|" CARTRIDGES : DISKS, false);
 		firstDisk = gameOnDisk && msx.drives.disk[0] ? arqDiskCrc(msx.drives.disk[0]) : 0;
 	}
-	if (gameOnDisk && !loadDiskRom()) {
-		free(rom);
-		disksClose();
-		arqLoadError(environ_cb, logger, "arqMSX", "a game on disk needs a disk ROM in the system folder: PHILIPSDISK.ROM or DISK.ROM");
-		return false;
+	if (gameOnDisk) {
+		loadDiskRom();
 	}
 	if (!rom && !gameOnDisk) {
 		arqLoadError(environ_cb, logger, "arqMSX", "the game couldn't be read");
@@ -797,16 +873,21 @@ bool retro_load_game(const struct retro_game_info* game) {
 	}
 	insertFmPac();
 	setMachine(gamePath);
+	if (gameOnDisk && !msx.disk) {
+		retro_unload_game();
+		arqLoadError(environ_cb, logger, "arqMSX", "a game on disk needs a disk ROM in the system folder: PHILIPSDISK.ROM or DISK.ROM");
+		return false;
+	}
 	if (gameOnDisk && msx.cbios) {
 		retro_unload_game();
 		arqLoadError(environ_cb, logger, "arqMSX", "a game on disk needs an MSX2 BIOS in the system folder: MSX2.ROM and MSX2EXT.ROM");
 		return false;
 	}
 	if (gameOnDisk && logger) {
-		logger(RETRO_LOG_INFO, "arqMSX: %s, %u disk%s, %s\n", msx.plus ? "MSX2+" : msx.msx2 ? "MSX2" : "MSX", disksCount(), disksCount() == 1 ? "" : "s",
+		logger(RETRO_LOG_INFO, "arqMSX: %s, %u disk%s, %s\n", msx.turbo ? "MSX turbo R" : msx.plus ? "MSX2+" : msx.msx2 ? "MSX2" : "MSX", disksCount(), disksCount() == 1 ? "" : "s",
 			msx.pal ? "50 Hz" : "60 Hz");
 	} else if (logger) {
-		logger(RETRO_LOG_INFO, "arqMSX: %s, %08X, %s%s, %u KB, %s\n", msx.plus ? "MSX2+" : msx.msx2 ? "MSX2" : "MSX", msx.cart[0].crc, cartTypeName(msx.cart[0].type),
+		logger(RETRO_LOG_INFO, "arqMSX: %s, %08X, %s%s, %u KB, %s\n", msx.turbo ? "MSX turbo R" : msx.plus ? "MSX2+" : msx.msx2 ? "MSX2" : "MSX", msx.cart[0].crc, cartTypeName(msx.cart[0].type),
 			msx.cart[0].known ? "" : " (guessed)", msx.cart[0].fileSize >> 10, msx.pal ? "50 Hz" : "60 Hz");
 	}
 	msxPower(&msx);

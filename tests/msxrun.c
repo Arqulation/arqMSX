@@ -128,13 +128,19 @@ int main(int argc, char** argv) {
 	uint8_t* const logo = getenv("LOGO") ? readFile(getenv("LOGO"), &logoSize) : NULL;
 	size_t subSize = 0;
 	uint8_t* const sub = getenv("SUB") ? readFile(getenv("SUB"), &subSize) : NULL;
-	if (getenv("MSX2")) {
+	if (getenv("TURBO")) {
+		// (The first argument is then its firmware)
+		if (!msxSetTurbo(&msx, bios, size)) {
+			fprintf(stderr, "no turbo R firmware\n");
+			return 1;
+		}
+	} else if (getenv("MSX2")) {
 		msx2SetCbios(&msx);
 	} else if (sub ? !msx2SetBios(&msx, bios, size, sub, subSize) : !msxSetBios(&msx, bios, size, logo, logoSize)) {
 		fprintf(stderr, "no BIOS\n");
 		return 1;
 	}
-	msx.plus = msx.msx2 && getenv("PLUS");
+	msx.plus |= msx.msx2 && getenv("PLUS");
 	free(bios), free(logo), free(sub);
 	const char* const files[2] = { argv[2], getenv("CART2") };
 	for (int n = 0; n < 2; n++) {
@@ -157,9 +163,12 @@ int main(int argc, char** argv) {
 		}
 		free(rom);
 	}
-	if (getenv("DISKROM")) {
-		uint8_t* const rom = readFile(getenv("DISKROM"), &size);
-		if (!msxSetDiskRom(&msx, rom, size)) {
+	if (getenv("KANJI")) {
+		msx.kanji = readFile(getenv("KANJI"), &msx.kanjiSize);
+	}
+	if (getenv("DISKROM") || msx.turbo) {
+		uint8_t* const rom = msx.turbo ? NULL : readFile(getenv("DISKROM"), &size);
+		if (!msx.turbo && !msxSetDiskRom(&msx, rom, size)) {
 			printf("bad disk ROM\n");
 			return 1;
 		}
@@ -183,7 +192,7 @@ int main(int argc, char** argv) {
 		free(rom);
 	}
 	msxSoundCart(&msx, !getenv("SOUND") ? -1 : msx.cart[0].type == CART_NONE ? 0 : 1);
-	size_t const changesSize = disk ? arqDiskChangesMost(disk, msx.drives.cylinders, 2) : 0;
+	size_t const changesSize = disk ? arqDiskChangesMost(disk, MSX_CYLINDERS, 2) : 0;
 	uint8_t* const changes = malloc(changesSize + 1);
 	msx.pal = getenv("PAL") != NULL;
 	bool const playing = getenv("PLAY") != NULL, eachFrame = getenv("FRAMES") != NULL, states = getenv("STATES") != NULL;

@@ -1,0 +1,50 @@
+/* Copyright (c) 2026 Magnominus
+ *
+ * SPDX-License-Identifier: GPL-2.0-or-later */
+#ifndef ARQMSX_MACHINE_H
+#define ARQMSX_MACHINE_H
+
+#include "msx.h"
+
+// What msx.c and turbo.c have of each other
+
+uint8_t msxReadSlow(struct Msx*, uint16_t address);
+void msxWriteSlow(struct Msx*, uint16_t address, uint8_t v);
+uint8_t msxPortRead(struct Msx*, uint8_t port);
+void msxPortWrite(struct Msx*, uint8_t port, uint8_t v);
+void msxMapMemory(struct Msx*);
+void msxSoundTo(struct Msx*, int32_t clock);
+
+static inline uint8_t msxBusRead(struct Msx* o, uint16_t address) {
+	const uint8_t* const from = o->readFrom[address >> 13];
+	return __builtin_expect(from != NULL && address != 0xFFFF, 1) ? from[address & 0x1FFF] : msxReadSlow(o, address);
+}
+
+static inline void msxBusWrite(struct Msx* o, uint16_t address, uint8_t v) {
+	uint8_t* const to = o->writeTo[address >> 13];
+	if (__builtin_expect(to != NULL && (uint16_t) (address + 1) > 1, 1)) {
+		to[address & 0x1FFF] = v;
+	} else {
+		msxWriteSlow(o, address, v);
+	}
+}
+
+void turboPower(struct Msx*);
+void turboReset(struct Msx*);
+void turboLoaded(struct Msx*, int32_t frame);
+// The R800 until this clock, or it's switched off
+void turboRun(struct Msx*, int32_t until);
+// The frame is over, so long
+void turboFrame(struct Msx*, int32_t frame);
+// A block of the memory in slot 0 or 3, and what isn't simply memory there: false for slots 1 and 2
+void turboMap(struct Msx*, unsigned block);
+bool turboRead(struct Msx*, uint16_t address, uint8_t* v);
+bool turboWrite(struct Msx*, uint16_t address, uint8_t v);
+bool turboIn(struct Msx*, uint8_t port, uint8_t* v);
+bool turboOut(struct Msx*, uint8_t port, uint8_t v);
+void turboDiskRun(struct Msx*, uint32_t time);
+// The PCM: when its level next changes, as a clock of this frame (past the frame for not), and that done
+int32_t turboPcmDue(const struct Msx*);
+void turboPcmTurn(struct Msx*);
+
+#endif

@@ -7,8 +7,10 @@
 #include "ay8910.h"
 #include "cart.h"
 #include "opll.h"
+#include "r800.h"
 #include "rp5c01.h"
 #include "tms9918.h"
+#include "upd765.h"
 #include "v9938.h"
 #include "wd179x.h"
 #include "z80.h"
@@ -57,7 +59,7 @@ enum MsxKey {
 enum { MSX_KEY_ROWS = MSX_KEYS / 8 };
 
 // What the sound switches leave out
-enum { MSX_MUTE_A = 1, MSX_MUTE_B = 2, MSX_MUTE_C = 4, MSX_MUTE_CLICK = 8, MSX_MUTE_CART = 16, MSX_MUTE_MUSIC = 32 };
+enum { MSX_MUTE_A = 1, MSX_MUTE_B = 2, MSX_MUTE_C = 4, MSX_MUTE_CLICK = 8, MSX_MUTE_CART = 16, MSX_MUTE_MUSIC = 32, MSX_MUTE_PCM = 64 };
 
 // What's saved: everything but the ROMs
 struct MsxMachine {
@@ -85,7 +87,36 @@ struct Msx2Machine {
 	struct Rp5c01 rtc;
 	uint8_t subslots, segment[4];  // slot 3's register at FFFF, and the RAM's 16 KB in each quarter
 	uint8_t started;                // the MSX2+'s port F4, which its BIOS marks a warm start by
+	uint8_t devices;                // port F5, which lets an MSX2+'s own devices answer: bits 0 and 1 the Kanji ROM's halves
+	uint32_t kanjiAt[2];            // where each half of that is read next
 	uint8_t ram[MSX2_RAM];
+};
+
+// And the MSX turbo R's own, Panasonic's FS-A1GT's: the R800 beside the Z80, of which one runs at a time; ASCII's
+// S1990 that switches them; its timer; the PCM; 512 KB of RAM in place of the MSX2's; and a TC8566AF for the drive.
+enum { TURBO_RAM = 0x80000, TURBO_SRAM = 0x8000 };
+struct MsxTurbo {
+	struct Z80 cpu;
+	struct R800 r800;
+	uint8_t fast;            // the R800 is the one running
+	uint8_t half;            // the half of a clock it's ahead (its cycles are one and a half)
+	uint32_t cycles;         // those it's had, and when the slots' bus and the VDP are ready again
+	uint32_t busFree, vdpFree;
+	uint8_t index, reg[16];  // the S1990's registers
+	uint8_t pause;           // port A7
+	uint8_t subslots;        // slot 0's register at FFFF
+	uint64_t base, timer;    // the clocks before this frame, and when the timer was cleared
+	// The PCM: its control, the level written, the one heard, when that changes to it (0: it has) and the
+	// tick the level was written in
+	uint8_t pcm, level, heard;
+	uint64_t due, written;
+	// The drive: the controller, its two control registers, the ROM's bank and the disks changed since asked
+	struct Upd765 fdc;
+	uint8_t motors, control, diskBank, changed;
+	uint16_t bank[8];        // the firmware's 8 KB banks, their ninth bits and what of them can be read
+	uint8_t bank9, bankControl;
+	uint8_t sram[TURBO_SRAM];
+	uint8_t ram[TURBO_RAM];
 };
 
 // How far the drive's head goes
@@ -110,11 +141,12 @@ struct MsxMusic {
 
 // The floppy interfaces, each with a WD2793: Philips's, which Sony and others have too, its registers at 7FF8;
 // National's, at 7FB8; and Microsol's, on ports D0 to D4
-enum MsxDiskKind { MSX_DISK_PHILIPS, MSX_DISK_NATIONAL, MSX_DISK_MICROSOL };
+enum MsxDiskKind { MSX_DISK_PHILIPS, MSX_DISK_NATIONAL, MSX_DISK_MICROSOL, MSX_DISK_TURBO };
 
 struct Msx {
 	struct MsxMachine m;
 	struct Msx2Machine m2;
+	struct MsxTurbo t;
 	struct MsxMusic f;
 	struct MsxDisk d;
 	// MSX-MUSIC's ROM, in slot 3's fourth part: an MSX2 has it, with music set
@@ -127,6 +159,7 @@ struct Msx {
 	bool disk;
 	enum MsxDiskKind diskKind;
 	struct Wd179xDrives drives;
+	struct Upd765Drives turboDrives;  // the turbo R's
 	// Ctrl is held down from power on until this many frames after the first sector is read, 0 for not at all: the
 	// disk system then keeps no memory for a second drive. Some games need that (msxWantsCtrl) and others stop
 	// without the second drive.
@@ -134,6 +167,11 @@ struct Msx {
 	uint8_t bios[0xC000], subBios[0x4000];
 	bool cbios;       // its BIOS is C-BIOS
 	bool msx2, plus;  // an MSX2 or later, and the MSX2+ among them, with a V9958
+	bool turbo;       // and the turbo R among those
+	uint8_t* firmware;  // its ROMs, as its 4 MB have them, or the first 512 KB of that
+	size_t firmwareSize;
+	const uint8_t* kanji;  // the Kanji ROM, 128 or 256 KB, its owner's; NULL without one
+	size_t kanjiSize;
 	// 50 Hz: which VDP an MSX has; and for an MSX2 what its BIOS sets, and then what the VDP is set to
 	bool pal;
 	int date[7];  // the MSX2's clock at power on: the year, month, day, weekday, hour, minute and second
@@ -145,6 +183,7 @@ struct Msx {
 	// made again from the slots and the cartridges' banks whenever they change
 	const uint8_t* readFrom[8];
 	uint8_t* writeTo[8];
+	uint8_t bus[8];  // and what the R800 waits for there (turbo.c)
 	// The lines drawn (colours 0-15), the last of them for those not shown; and the frame's sound
 	uint8_t picture[MSX_WIDTH * (MSX_HEIGHT + 1)];
 	uint16_t picture2[MSX2_WIDTH * MSX_HEIGHT];  // the MSX2's, 5 bits each of red, green and blue
@@ -165,6 +204,10 @@ void msxSetCbios(struct Msx* o);
 // makes the machine that kind.
 bool msx2SetBios(struct Msx*, const uint8_t* bios, size_t size, const uint8_t* sub, size_t subSize);
 void msx2SetCbios(struct Msx* o);
+// The MSX turbo R, by its firmware: all 4 MB, or 512 KB with only the machine's own ROMs where that has them (its
+// BIOS at 50000, sub-ROM at 70000 and Kanji driver after it, disk system at 60000, MSX-MUSIC at 7C000 and the option
+// ROM at 48000). It brings its floppy drive and MSX-MUSIC.
+bool msxSetTurbo(struct Msx*, const uint8_t* firmware, size_t size);
 // MSX-MUSIC for an MSX2, by its ROM (16 KB), or C-BIOS's own for NULL. music in struct Msx takes it away.
 bool msxSetMusicRom(struct Msx*, const uint8_t* rom, size_t size);
 // A floppy drive, by its interface's ROM, which says which kind it is. NULL takes it away. An MSX has it in slot 2's place. False when the ROM is another kind's.
@@ -174,6 +217,8 @@ bool msxSetDiskRom(struct Msx*, const uint8_t* rom, size_t size);
 void msxSetDisk(struct Msx*, struct ArqDisk* disk, bool protect);
 // Whether a game is one to start with Ctrl held, by its first disk's arqDiskCrc
 bool msxWantsCtrl(uint32_t crc);
+// Or one that needs a turbo R
+bool msxWantsTurbo(uint32_t crc);
 // A cartridge in slot 1 or 2 (0 or 1)
 bool msxInsert(struct Msx*, int slot, const uint8_t* rom, size_t size, enum CartType type);
 // Whether an FM-PAC is in a slot: it's MSX-MUSIC for any of the machines, and an MSX2's own is then taken away. It's
@@ -182,7 +227,7 @@ bool msxHasFmPac(const struct Msx*);
 // Konami's sound cartridge in slot 1 or 2 (0 or 1), in place of what's there, or in neither (-1): some games on
 // disk play on its SCC-I. An MSX's floppy drive keeps slot 2.
 void msxSoundCart(struct Msx*, int slot);
-void msxUnload(struct Msx*);
+void msxUnload(struct Msx*);  // (the cartridges, and the turbo R's firmware)
 void msxPower(struct Msx*);
 void msxReset(struct Msx*);
 void msxRunFrame(struct Msx*);

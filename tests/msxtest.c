@@ -21,8 +21,8 @@ static void fresh(void) {
 	memset(&o, 0, sizeof(o));
 	msxSetBios(&o, bios, sizeof(bios), NULL, 0);
 	msxPower(&o);
-	portWrite(&o, 0xAB, 0x82);
-	portWrite(&o, 0xA8, 0xFF);  // RAM everywhere
+	msxPortWrite(&o, 0xAB, 0x82);
+	msxPortWrite(&o, 0xA8, 0xFF);  // RAM everywhere
 	o.m.clock = 0;
 }
 
@@ -98,37 +98,37 @@ static void ports(void) {
 	fresh();
 	// Each page from its own slot, as port A says
 	o.m.ram[0x0000] = 0x11, o.m.ram[0x4000] = 0x22, o.m.ram[0x8000] = 0x33, o.m.ram[0xC000] = 0x44;
-	portWrite(&o, 0xA8, 0xF0);
-	CHECK(portRead(&o, 0xA8) == 0xF0);
-	CHECK(busRead(&o, 0) == 0xF3 && busRead(&o, 0x4000) == 0 && busRead(&o, 0x8000) == 0x33 && busRead(&o, 0xC000) == 0x44);
-	busWrite(&o, 0, 0x55);
-	portWrite(&o, 0xA8, 0xFF);
-	CHECK(busRead(&o, 0) == 0x11);
-	portWrite(&o, 0xA8, 0xF4);
-	CHECK(busRead(&o, 0x4000) == 0xFF);  // no cartridge
+	msxPortWrite(&o, 0xA8, 0xF0);
+	CHECK(msxPortRead(&o, 0xA8) == 0xF0);
+	CHECK(msxBusRead(&o, 0) == 0xF3 && msxBusRead(&o, 0x4000) == 0 && msxBusRead(&o, 0x8000) == 0x33 && msxBusRead(&o, 0xC000) == 0x44);
+	msxBusWrite(&o, 0, 0x55);
+	msxPortWrite(&o, 0xA8, 0xFF);
+	CHECK(msxBusRead(&o, 0) == 0x11);
+	msxPortWrite(&o, 0xA8, 0xF4);
+	CHECK(msxBusRead(&o, 0x4000) == 0xFF);  // no cartridge
 	// Port C's bits one at a time, and the keyboard's row from it
-	portWrite(&o, 0xAA, 0x50);
-	portWrite(&o, 0xAB, 0x0F);
-	CHECK(portRead(&o, 0xAA) == 0xD0);
-	portWrite(&o, 0xAB, 0x0E);
-	CHECK(portRead(&o, 0xAA) == 0x50);
+	msxPortWrite(&o, 0xAA, 0x50);
+	msxPortWrite(&o, 0xAB, 0x0F);
+	CHECK(msxPortRead(&o, 0xAA) == 0xD0);
+	msxPortWrite(&o, 0xAB, 0x0E);
+	CHECK(msxPortRead(&o, 0xAA) == 0x50);
 	o.keys[MSX_KEY_SPACE >> 3] = 1u << (MSX_KEY_SPACE & 7);
-	portWrite(&o, 0xAA, 0x58);
-	CHECK(portRead(&o, 0xA9) == 0xFE);
-	portWrite(&o, 0xAA, 0x57);
-	CHECK(portRead(&o, 0xA9) == 0xFF);
+	msxPortWrite(&o, 0xAA, 0x58);
+	CHECK(msxPortRead(&o, 0xA9) == 0xFE);
+	msxPortWrite(&o, 0xAA, 0x57);
+	CHECK(msxPortRead(&o, 0xA9) == 0xFF);
 	// The joysticks through the PSG: the one port B chooses, with its pin 8 low
 	o.joystick[0] = MSX_UP | MSX_TRIGGER_A, o.joystick[1] = MSX_LEFT;
-	portWrite(&o, 0xA0, 7), portWrite(&o, 0xA1, 0x80);
-	portWrite(&o, 0xA0, 15), portWrite(&o, 0xA1, 0x0F);
-	portWrite(&o, 0xA0, 14);
-	CHECK((portRead(&o, 0xA2) & 0x3F) == (0x3F & ~(MSX_UP | MSX_TRIGGER_A)));
-	portWrite(&o, 0xA0, 15), portWrite(&o, 0xA1, 0x4F);
-	portWrite(&o, 0xA0, 14);
-	CHECK((portRead(&o, 0xA2) & 0x3F) == (0x3F & ~MSX_LEFT));
-	portWrite(&o, 0xA0, 15), portWrite(&o, 0xA1, 0x6F);
-	portWrite(&o, 0xA0, 14);
-	CHECK((portRead(&o, 0xA2) & 0x3F) == 0x3F);
+	msxPortWrite(&o, 0xA0, 7), msxPortWrite(&o, 0xA1, 0x80);
+	msxPortWrite(&o, 0xA0, 15), msxPortWrite(&o, 0xA1, 0x0F);
+	msxPortWrite(&o, 0xA0, 14);
+	CHECK((msxPortRead(&o, 0xA2) & 0x3F) == (0x3F & ~(MSX_UP | MSX_TRIGGER_A)));
+	msxPortWrite(&o, 0xA0, 15), msxPortWrite(&o, 0xA1, 0x4F);
+	msxPortWrite(&o, 0xA0, 14);
+	CHECK((msxPortRead(&o, 0xA2) & 0x3F) == (0x3F & ~MSX_LEFT));
+	msxPortWrite(&o, 0xA0, 15), msxPortWrite(&o, 0xA1, 0x6F);
+	msxPortWrite(&o, 0xA0, 14);
+	CHECK((msxPortRead(&o, 0xA2) & 0x3F) == 0x3F);
 }
 
 // A ROM whose every 8 KB says its number, in slot 1, seen in all four pages
@@ -140,10 +140,10 @@ static void insert(enum CartType type, size_t size) {
 	fresh();
 	CHECK(msxInsert(&o, 0, rom, size, type));
 	cartReset(&o.cart[0], &o.m.cart[0]);
-	portWrite(&o, 0xA8, 0x55);
+	msxPortWrite(&o, 0xA8, 0x55);
 }
-#define AT(address) busRead(&o, address)
-#define SET(address, v) busWrite(&o, address, v)
+#define AT(address) msxBusRead(&o, address)
+#define SET(address, v) msxBusWrite(&o, address, v)
 
 static void mappers(void) {
 	insert(CART_ASCII8, 0x40000);
@@ -185,10 +185,10 @@ static void mappers(void) {
 	CHECK(most > 1000 && o.soundFrames >= 746 && o.soundFrames <= 747);
 	insert(CART_PLAIN, 0x8000);
 	o.cart[0].start = 1;
-	mapMemory(&o);
+	msxMapMemory(&o);
 	CHECK(AT(0x4000) == 0 && AT(0xA000) == 3 && AT(0) == 0xFF && AT(0xC000) == 0xFF);
 	o.cart[0].repeats = true;
-	mapMemory(&o);
+	msxMapMemory(&o);
 	CHECK(AT(0) == 0 && AT(0x8000) == 0 && AT(0xE000) == 3);
 }
 
@@ -210,7 +210,7 @@ static void states(void) {
 					state[i] = (uint8_t) seed;
 				}
 				CHECK(msxLoadState(&o, state, msxStateSize(&o)));
-				portWrite(&o, 0xA8, 0x55);
+				msxPortWrite(&o, 0xA8, 0x55);
 				for (unsigned a = 0; a < 0x10000; a += 7) {
 					SET((uint16_t) (a * 13), (uint8_t) a);
 					AT((uint16_t) a);
@@ -254,22 +254,22 @@ static void msx2(void) {
 		CHECK(o.m2.vdp.line == 0 && o.m2.vdp.clock < 150);  // (an instruction past it at most)
 	}
 	CHECK(frames < 400);
-	portWrite(&o, 0xA8, 0xFF);
-	busWrite(&o, 0xFFFF, 0);
-	CHECK(busRead(&o, 0xFFFF) == 0xFF);
+	msxPortWrite(&o, 0xA8, 0xFF);
+	msxBusWrite(&o, 0xFFFF, 0);
+	CHECK(msxBusRead(&o, 0xFFFF) == 0xFF);
 	for (int i = 0; i < MSX2_RAM / 0x4000; i++) {
-		portWrite(&o, 0xFE, (uint8_t) i);
-		busWrite(&o, 0x8123, (uint8_t) (i + 1));
+		msxPortWrite(&o, 0xFE, (uint8_t) i);
+		msxBusWrite(&o, 0x8123, (uint8_t) (i + 1));
 	}
 	for (int i = 0; i < MSX2_RAM / 0x4000; i++) {
-		portWrite(&o, 0xFD, (uint8_t) i);
-		CHECK(busRead(&o, 0x4123) == i + 1 && o.m2.ram[i * 0x4000 + 0x123] == i + 1);
+		msxPortWrite(&o, 0xFD, (uint8_t) i);
+		CHECK(msxBusRead(&o, 0x4123) == i + 1 && o.m2.ram[i * 0x4000 + 0x123] == i + 1);
 	}
-	CHECK(portRead(&o, 0xFD) == 0xFF);
-	busWrite(&o, 0xFFFF, 0x01);
-	CHECK(busRead(&o, 0xFFFF) == 0xFE && busRead(&o, 0) == o.subBios[0] && busRead(&o, 0x1234) == o.subBios[0x1234]);
-	busWrite(&o, 0xFFFF, 0x04);
-	CHECK(busRead(&o, 0x4123) == 0xFF);
+	CHECK(msxPortRead(&o, 0xFD) == 0xFF);
+	msxBusWrite(&o, 0xFFFF, 0x01);
+	CHECK(msxBusRead(&o, 0xFFFF) == 0xFE && msxBusRead(&o, 0) == o.subBios[0] && msxBusRead(&o, 0x1234) == o.subBios[0x1234]);
+	msxBusWrite(&o, 0xFFFF, 0x04);
+	CHECK(msxBusRead(&o, 0x4123) == 0xFF);
 	// The board whose bank any write to 0000 sets
 	static uint8_t big[0x20000];
 	for (size_t i = 0; i < sizeof(big); i++) {
@@ -277,12 +277,12 @@ static void msx2(void) {
 	}
 	CHECK(msxInsert(&o, 0, big, sizeof(big), CART_BANK0000));
 	msxReset(&o);
-	portWrite(&o, 0xA8, 0xD4);
-	busWrite(&o, 0, 5);
-	CHECK(busRead(&o, 0x8000) == 5 && busRead(&o, 0xBFFF) == 5 && busRead(&o, 0x4000) == 0xFF);
-	portWrite(&o, 0xA8, 0xD3);
-	busWrite(&o, 0, 3);
-	CHECK(busRead(&o, 0x8000) == 3 && busRead(&o, 0) == 3);
+	msxPortWrite(&o, 0xA8, 0xD4);
+	msxBusWrite(&o, 0, 5);
+	CHECK(msxBusRead(&o, 0x8000) == 5 && msxBusRead(&o, 0xBFFF) == 5 && msxBusRead(&o, 0x4000) == 0xFF);
+	msxPortWrite(&o, 0xA8, 0xD3);
+	msxBusWrite(&o, 0, 3);
+	CHECK(msxBusRead(&o, 0x8000) == 3 && msxBusRead(&o, 0) == 3);
 	msxUnload(&o);
 	CHECK(msxInsert(&o, 0, cart, sizeof(cart), CART_PLAIN));
 	// A leap year's end of February, and the year's
@@ -328,16 +328,16 @@ static void music(void) {
 		o.music = kind != 2;
 		o.muted = kind == 1 ? MSX_MUTE_MUSIC : 0;
 		msxPower(&o);
-		portWrite(&o, 0xAB, 0x82);
-		portWrite(&o, 0xA8, 0xFC);
+		msxPortWrite(&o, 0xAB, 0x82);
+		msxPortWrite(&o, 0xA8, 0xFC);
 		if (kind < 3) {
-			busWrite(&o, 0xFFFF, 0x0C);
-			CHECK(busRead(&o, 0x401C) == (kind == 2 ? 0xFF : 'O') && busRead(&o, 0x8000) != 'A');
+			msxBusWrite(&o, 0xFFFF, 0x0C);
+			CHECK(msxBusRead(&o, 0x401C) == (kind == 2 ? 0xFF : 'O') && msxBusRead(&o, 0x8000) != 'A');
 		}
 		static const uint8_t note[][2] = { { 0x30, 0x10 }, { 0x10, 0x80 }, { 0x20, 0x19 } };
 		for (int i = 0; i < 3; i++) {
-			portWrite(&o, 0x7C, note[i][0]);
-			portWrite(&o, 0x7D, note[i][1]);
+			msxPortWrite(&o, 0x7C, note[i][0]);
+			msxPortWrite(&o, 0x7D, note[i][1]);
 		}
 		o.m.cpu.halt = 1, o.m.cpu.iff1 = 0;
 		for (int i = 0; i < 20; i++) {
@@ -386,39 +386,39 @@ static void fmPac(void) {
 		CHECK(msxInsert(&o, 1, pac, sizeof(pac), CART_NONE) && o.cart[1].type == CART_FMPAC && o.cart[1].sramSize == 0x2000);
 		CHECK(msxHasFmPac(&o));
 		msxPower(&o);
-		portWrite(&o, 0xAB, 0x82);
+		msxPortWrite(&o, 0xAB, 0x82);
 		if (kind) {
-			portWrite(&o, 0xA8, 0xFC);
-			busWrite(&o, 0xFFFF, 0x0C);
-			CHECK(busRead(&o, 0x4018) == 0xFF);
+			msxPortWrite(&o, 0xA8, 0xFC);
+			msxBusWrite(&o, 0xFFFF, 0x0C);
+			CHECK(msxBusRead(&o, 0x4018) == 0xFF);
 		}
-		portWrite(&o, 0xA8, 0xE8);
-		CHECK(busRead(&o, 0x4018) == 'P' && busRead(&o, 0x7000) == 0 && busRead(&o, 0x8000) == 0xFF);
-		busWrite(&o, 0x7FF7, 0x82);
-		CHECK(busRead(&o, 0x4000) == 2 && busRead(&o, 0x7FF5) == 2 && busRead(&o, 0x7FF7) == 2);
-		busWrite(&o, 0x4000, 0x77);
-		busWrite(&o, 0x5FFE, 0x4D);
-		CHECK(busRead(&o, 0x4000) == 2);
-		busWrite(&o, 0x5FFF, 0x69);
-		busWrite(&o, 0x4000, 0x5A), busWrite(&o, 0x5FFD, 0xA5);
-		CHECK(busRead(&o, 0x4000) == 0x5A && busRead(&o, 0x5FFD) == 0xA5 && busRead(&o, 0x6000) == 0xFF && busRead(&o, 0x5FFE) == 0x4D);
-		busWrite(&o, 0x5FFF, 0);
-		CHECK(busRead(&o, 0x4000) == 2 && o.m.cart[1].sram[0] == 0x5A);
+		msxPortWrite(&o, 0xA8, 0xE8);
+		CHECK(msxBusRead(&o, 0x4018) == 'P' && msxBusRead(&o, 0x7000) == 0 && msxBusRead(&o, 0x8000) == 0xFF);
+		msxBusWrite(&o, 0x7FF7, 0x82);
+		CHECK(msxBusRead(&o, 0x4000) == 2 && msxBusRead(&o, 0x7FF5) == 2 && msxBusRead(&o, 0x7FF7) == 2);
+		msxBusWrite(&o, 0x4000, 0x77);
+		msxBusWrite(&o, 0x5FFE, 0x4D);
+		CHECK(msxBusRead(&o, 0x4000) == 2);
+		msxBusWrite(&o, 0x5FFF, 0x69);
+		msxBusWrite(&o, 0x4000, 0x5A), msxBusWrite(&o, 0x5FFD, 0xA5);
+		CHECK(msxBusRead(&o, 0x4000) == 0x5A && msxBusRead(&o, 0x5FFD) == 0xA5 && msxBusRead(&o, 0x6000) == 0xFF && msxBusRead(&o, 0x5FFE) == 0x4D);
+		msxBusWrite(&o, 0x5FFF, 0);
+		CHECK(msxBusRead(&o, 0x4000) == 2 && o.m.cart[1].sram[0] == 0x5A);
 		// The ports only once they're let through; its own addresses always
-		portWrite(&o, 0x7C, 0x30), portWrite(&o, 0x7D, 0x10);
+		msxPortWrite(&o, 0x7C, 0x30), msxPortWrite(&o, 0x7D, 0x10);
 		CHECK(!o.f.used);
-		busWrite(&o, 0x7FF4, 0x30), busWrite(&o, 0x7FF5, 0x10);
+		msxBusWrite(&o, 0x7FF4, 0x30), msxBusWrite(&o, 0x7FF5, 0x10);
 		CHECK(o.f.used);
 		o.f.used = 0;
-		busWrite(&o, 0x7FF6, 0xFF);
-		CHECK(busRead(&o, 0x7FF6) == 0x11);
-		portWrite(&o, 0x7C, 0x30), portWrite(&o, 0x7D, 0x10);
+		msxBusWrite(&o, 0x7FF6, 0xFF);
+		CHECK(msxBusRead(&o, 0x7FF6) == 0x11);
+		msxPortWrite(&o, 0x7C, 0x30), msxPortWrite(&o, 0x7D, 0x10);
 		CHECK(o.f.used);
 		uint8_t* const state = malloc(msxStateSize(&o));
 		msxSaveState(&o, state);
 		o.f.used = 0;
-		busWrite(&o, 0x7FF7, 1);
-		CHECK(msxLoadState(&o, state, msxStateSize(&o)) && o.f.used && busRead(&o, 0x4000) == 2);
+		msxBusWrite(&o, 0x7FF7, 1);
+		CHECK(msxLoadState(&o, state, msxStateSize(&o)) && o.f.used && msxBusRead(&o, 0x4000) == 2);
 		free(state);
 		msxPower(&o);
 		CHECK(o.m.cart[1].sram[0] == 0x5A && o.m.cart[1].sram[0x1FFD] == 0xA5 && !o.m.cart[1].flags && !o.f.used);
@@ -433,29 +433,29 @@ static void soundCart(void) {
 	msx2SetCbios(&o);
 	msxSoundCart(&o, 1);
 	msxPower(&o);
-	portWrite(&o, 0xAB, 0x82);
-	portWrite(&o, 0xA8, 0xE8);  // slot 2 in the second quarter and the third
-	busWrite(&o, 0x4000, 0x55);
-	CHECK(busRead(&o, 0x4000) == 0);
-	busWrite(&o, 0xBFFE, 0x10);
-	busWrite(&o, 0x4000, 0x55), busWrite(&o, 0x5000, 0x66), busWrite(&o, 0x9800, 0x77);
-	busWrite(&o, 0xBFFE, 0);
-	CHECK(busRead(&o, 0x4000) == 0x55 && busRead(&o, 0x5000) == 0x66 && busRead(&o, 0x9800) == 0x77);
-	busWrite(&o, 0x5000, 9);
-	busWrite(&o, 0xB000, 0);
-	CHECK(!busRead(&o, 0x4000) && busRead(&o, 0xA000) == 0x55);
-	busWrite(&o, 0x9000, 0x3F);
-	busWrite(&o, 0x9860, 0x21);
-	CHECK(busRead(&o, 0x98A0) == 0x21 && o.m.cart[1].scc.wave[4][0] == 0x21);
-	busWrite(&o, 0xBFFE, 0x20);
-	CHECK(busRead(&o, 0x98A0) == 0 && busRead(&o, 0xB860) == 0);
-	busWrite(&o, 0xB000, 0x80);
-	busWrite(&o, 0xB880, 0x44);
-	CHECK(busRead(&o, 0xB880) == 0x44 && busRead(&o, 0xB860) == 0x21);
+	msxPortWrite(&o, 0xAB, 0x82);
+	msxPortWrite(&o, 0xA8, 0xE8);  // slot 2 in the second quarter and the third
+	msxBusWrite(&o, 0x4000, 0x55);
+	CHECK(msxBusRead(&o, 0x4000) == 0);
+	msxBusWrite(&o, 0xBFFE, 0x10);
+	msxBusWrite(&o, 0x4000, 0x55), msxBusWrite(&o, 0x5000, 0x66), msxBusWrite(&o, 0x9800, 0x77);
+	msxBusWrite(&o, 0xBFFE, 0);
+	CHECK(msxBusRead(&o, 0x4000) == 0x55 && msxBusRead(&o, 0x5000) == 0x66 && msxBusRead(&o, 0x9800) == 0x77);
+	msxBusWrite(&o, 0x5000, 9);
+	msxBusWrite(&o, 0xB000, 0);
+	CHECK(!msxBusRead(&o, 0x4000) && msxBusRead(&o, 0xA000) == 0x55);
+	msxBusWrite(&o, 0x9000, 0x3F);
+	msxBusWrite(&o, 0x9860, 0x21);
+	CHECK(msxBusRead(&o, 0x98A0) == 0x21 && o.m.cart[1].scc.wave[4][0] == 0x21);
+	msxBusWrite(&o, 0xBFFE, 0x20);
+	CHECK(msxBusRead(&o, 0x98A0) == 0 && msxBusRead(&o, 0xB860) == 0);
+	msxBusWrite(&o, 0xB000, 0x80);
+	msxBusWrite(&o, 0xB880, 0x44);
+	CHECK(msxBusRead(&o, 0xB880) == 0x44 && msxBusRead(&o, 0xB860) == 0x21);
 	uint8_t* const state = malloc(msxStateSize(&o));
 	msxSaveState(&o, state);
-	busWrite(&o, 0xBFFE, 0x10), busWrite(&o, 0xA000, 0x99);
-	CHECK(msxLoadState(&o, state, msxStateSize(&o)) && busRead(&o, 0xA000) == 0x55 && busRead(&o, 0xB880) == 0x44);
+	msxBusWrite(&o, 0xBFFE, 0x10), msxBusWrite(&o, 0xA000, 0x99);
+	CHECK(msxLoadState(&o, state, msxStateSize(&o)) && msxBusRead(&o, 0xA000) == 0x55 && msxBusRead(&o, 0xB880) == 0x44);
 	free(state);
 	msxSoundCart(&o, -1);
 }
@@ -483,36 +483,36 @@ static void drive(void) {
 		msxSetDisk(&o, disk, false);
 		o.holdCtrl = MSX_CTRL_FRAMES;
 		msxPower(&o);
-		portWrite(&o, 0xAB, 0x82);
-		portWrite(&o, 0xA8, kind ? 0xFC : 0xE8);  // the drive in the second quarter and the third, RAM in the last
+		msxPortWrite(&o, 0xAB, 0x82);
+		msxPortWrite(&o, 0xA8, kind ? 0xFC : 0xE8);  // the drive in the second quarter and the third, RAM in the last
 		if (kind) {
-			busWrite(&o, 0xFFFF, 0x28);
+			msxBusWrite(&o, 0xFFFF, 0x28);
 		}
-		CHECK(busRead(&o, 0x4000) == 'A' && busRead(&o, 0x7FF0) == 0 && busRead(&o, 0x8000) == 0xFF);
-		portWrite(&o, 0xAA, 6);
-		CHECK(portRead(&o, 0xA9) == 0xFD);
+		CHECK(msxBusRead(&o, 0x4000) == 'A' && msxBusRead(&o, 0x7FF0) == 0 && msxBusRead(&o, 0x8000) == 0xFF);
+		msxPortWrite(&o, 0xAA, 6);
+		CHECK(msxPortRead(&o, 0xA9) == 0xFD);
 		o.m.clock += 2000000;
 		diskRunTo(&o, o.m.clock);
-		busWrite(&o, 0x7FFC, 1);
-		busWrite(&o, 0x7FFD, 0x80);
-		CHECK(busRead(&o, 0xBFFC) == 0xFF && busRead(&o, 0x7FFD) == 0xF8);
+		msxBusWrite(&o, 0x7FFC, 1);
+		msxBusWrite(&o, 0x7FFD, 0x80);
+		CHECK(msxBusRead(&o, 0xBFFC) == 0xFF && msxBusRead(&o, 0x7FFD) == 0xF8);
 		o.m.clock += 5000000;
-		busRead(&o, 0x7FF8);
-		CHECK(busRead(&o, 0x7FFF) == 0xFF);
-		busWrite(&o, 0x7FFA, 4);
-		busWrite(&o, 0x7FF8, 0x80);
-		CHECK(portRead(&o, 0xA9) == 0xFD);
+		msxBusRead(&o, 0x7FF8);
+		CHECK(msxBusRead(&o, 0x7FFF) == 0xFF);
+		msxBusWrite(&o, 0x7FFA, 4);
+		msxBusWrite(&o, 0x7FF8, 0x80);
+		CHECK(msxPortRead(&o, 0xA9) == 0xFD);
 		o.d.read = MSX_CTRL_FRAMES;
-		CHECK(portRead(&o, 0xA9) == 0xFF);
+		CHECK(msxPortRead(&o, 0xA9) == 0xFF);
 		int got = 0;
-		for (int i = 0; i < 200000 && busRead(&o, 0xBFFF) & 0x40; i++) {
+		for (int i = 0; i < 200000 && msxBusRead(&o, 0xBFFF) & 0x40; i++) {
 			o.m.clock += 60;
-			if (!(busRead(&o, 0x7FFF) & 0x80)) {
-				CHECK(busRead(&o, 0x7FFB) == image[12 * 512 + got]);
+			if (!(msxBusRead(&o, 0x7FFF) & 0x80)) {
+				CHECK(msxBusRead(&o, 0x7FFB) == image[12 * 512 + got]);
 				got++;
 			}
 		}
-		CHECK(got == 512 && busRead(&o, 0xBFF8) == 0 && busRead(&o, 0x7FFF) == 0xFF);
+		CHECK(got == 512 && msxBusRead(&o, 0xBFF8) == 0 && msxBusRead(&o, 0x7FFF) == 0xFF);
 		size_t const size = msxStateSize(&o);
 		uint8_t* const state = malloc(size);
 		CHECK(size == sizeof(o.m) + sizeof(o.d) + 16 + (kind ? sizeof(o.m2) : 0));
@@ -537,11 +537,11 @@ static void drive(void) {
 		CHECK(msxSetDiskRom(&o, rom, sizeof(rom)) && o.diskKind == (enum MsxDiskKind) kind);
 		msxSetDisk(&o, disk, false);
 		msxPower(&o);
-		portWrite(&o, 0xAB, 0x82);
-		portWrite(&o, 0xA8, 0xE8);
-#define FD(n) (ports ? portRead(&o, (uint8_t) (0xD0 + (n))) : busRead(&o, (uint16_t) (0x7FB8 + (n))))
-#define FD_PUT(n, v) (ports ? portWrite(&o, (uint8_t) (0xD0 + (n)), v) : busWrite(&o, (uint16_t) (0xBFB8 + (n)), v))
-		CHECK(busRead(&o, 0x4000) == 'A' && busRead(&o, 0x7FF8) == 0);
+		msxPortWrite(&o, 0xAB, 0x82);
+		msxPortWrite(&o, 0xA8, 0xE8);
+#define FD(n) (ports ? msxPortRead(&o, (uint8_t) (0xD0 + (n))) : msxBusRead(&o, (uint16_t) (0x7FB8 + (n))))
+#define FD_PUT(n, v) (ports ? msxPortWrite(&o, (uint8_t) (0xD0 + (n)), v) : msxBusWrite(&o, (uint16_t) (0xBFB8 + (n)), v))
+		CHECK(msxBusRead(&o, 0x4000) == 'A' && msxBusRead(&o, 0x7FF8) == 0);
 		FD_PUT(4, ports ? 0x31 : 0x0D);
 		o.m.clock += 7000000;
 		diskRunTo(&o, o.m.clock);
@@ -566,6 +566,138 @@ static void drive(void) {
 	msxSetDiskRom(&o, NULL, 0);
 }
 
+// The turbo R on a made-up firmware: its slots, the switch between its processors, its timer, PCM and drive
+static void turbo(void) {
+	uint8_t* const rom = malloc(0x80000);
+	memset(rom, 0xFF, 0x80000);
+	memset(rom + 0x50000, 0, 0x100);
+	rom[0x5002D] = 3;
+	// The Z80 starts the R800, which starts from 0 as well: it finds the byte at C000 and goes elsewhere
+	static const uint8_t program[] = {
+		0x3E, 0xF0, 0xD3, 0xA8,        // ld a,F0h: out (A8h),a   (the RAM in the upper half)
+		0x21, 0x00, 0xC0, 0x34,        // ld hl,C000h: inc (hl)
+		0x7E, 0xFE, 0x02, 0x28, 0x0B,  // ld a,(hl): cp 2: jr z,18h
+		0x3E, 0x06, 0xD3, 0xE4,        // ld a,6: out (E4h),a
+		0x3E, 0x40, 0xD3, 0xE5,        // ld a,40h: out (E5h),a   (the R800, the ROMs still ROM)
+		0x34, 0x18, 0xFE,              // inc (hl): jr $
+		0x18, 0xFE,                    // jr $
+	};
+	memcpy(rom + 0x50000, program, sizeof(program));
+	memcpy(rom + 0x60000, "AB", 2), rom[0x64000] = 0x64;
+	rom[0x70000] = 0x70, rom[0x74000] = 0x74, rom[0x48000] = 0x48;
+	memcpy(rom + 0x7C018, "APRLOPLL", 8);
+	CHECK(!msxSetTurbo(&o, rom, 0x7FFFF) && msxSetTurbo(&o, rom, 0x80000));
+	msxPower(&o);
+	msxRunFrame(&o);
+	CHECK(o.t.fast && o.t.ram[0] == 2 && o.t.cpu.pc >= 0x18 && o.t.cpu.pc <= 0x1A);
+	CHECK(o.m.cpu.pc == 0x15);
+	// Its states go on as it does
+	size_t const size = msxStateSize(&o);
+	uint8_t* const a = malloc(size);
+	uint8_t* const b = malloc(size);
+	msxSaveState(&o, a);
+	msxRunFrame(&o);
+	msxSaveState(&o, b);
+	CHECK(msxLoadState(&o, a, size));
+	msxRunFrame(&o);
+	msxSaveState(&o, a);
+	CHECK(!memcmp(a, b, size));
+	free(a), free(b);
+	// The slots, and the ROMs' places taken by the end of the RAM, which can't be written then
+	msxPortWrite(&o, 0xA8, 0xF0);
+	msxBusWrite(&o, 0xFFFF, 0);
+	msxPortWrite(&o, 0xFE, 0x1C);
+	msxBusWrite(&o, 0x8001, 0x99);
+	CHECK(msxBusRead(&o, 0) == 0x3E && msxBusRead(&o, 0x8001) == 0x99 && msxPortRead(&o, 0xFE) == 0xFC);
+	msxPortWrite(&o, 0xE4, 6);
+	msxPortWrite(&o, 0xE5, 0);
+	CHECK(msxBusRead(&o, 1) == 0x99);
+	msxBusWrite(&o, 0x8001, 0x11);
+	CHECK(msxBusRead(&o, 0x8001) == 0x99);
+	msxPortWrite(&o, 0xE5, 0x60);
+	CHECK(!o.t.fast && msxBusRead(&o, 1) == 0xF0);
+	msxPortWrite(&o, 0xA8, 0xFF);
+	msxBusWrite(&o, 0xFFFF, 0x05);
+	CHECK(msxBusRead(&o, 0) == 0x70 && msxBusRead(&o, 0x4000) == 0x74 && msxBusRead(&o, 0xFFFF) == 0xFA);
+	msxPortWrite(&o, 0xA8, 0);
+	msxBusWrite(&o, 0xFFFF, 0x0C);
+	CHECK(msxBusRead(&o, 0x4000) == 0x48 && msxBusRead(&o, 0xFFFF) == 0xF3);
+	msxBusWrite(&o, 0xFFFF, 0);
+	// The timer, 28 of the R800's cycles to a count
+	msxPortWrite(&o, 0xE6, 0);
+	o.m.clock += 42 * 0x123 + 41;
+	CHECK(msxPortRead(&o, 0xE6) == 0x23 && msxPortRead(&o, 0xE7) == 1);
+	// The PCM: heard from the counter's next tick, or at once
+	msxPortWrite(&o, 0xA5, 2);
+	msxPortWrite(&o, 0xA4, 0xC0);
+	CHECK(o.t.heard == 0x80 && !msxPortRead(&o, 0xA4));
+	o.m.clock += 700;
+	msxSoundTo(&o, o.m.clock);
+	CHECK(o.t.heard == 0xC0 && msxPortRead(&o, 0xA4) == 1 && msxPortRead(&o, 0xA5) == 2);
+	msxPortWrite(&o, 0xA5, 3);
+	msxPortWrite(&o, 0xA4, 0x40);
+	CHECK(o.t.heard == 0x40 && msxPortRead(&o, 0xA5) == 0x83);
+	// The Kanji ROM's 32 bytes come round again, once port F5 lets it
+	uint8_t* const kanji = malloc(0x40000);
+	for (int i = 0; i < 0x40000; i++) {
+		kanji[i] = (uint8_t) (i ^ i >> 8 ^ i >> 16);
+	}
+	o.kanji = kanji, o.kanjiSize = 0x40000;
+	msxPortWrite(&o, 0xDA, 5), msxPortWrite(&o, 0xDB, 9);
+	CHECK(msxPortRead(&o, 0xDB) == 0xFF);
+	msxPortWrite(&o, 0xF5, 2);
+	int const from = 0x20000 + (9 << 11) + (5 << 5);
+	CHECK(msxPortRead(&o, 0xDB) == kanji[from]);
+	for (int i = 1; i < 32; i++) {
+		CHECK(msxPortRead(&o, 0xDB) == kanji[from + i]);
+	}
+	CHECK(msxPortRead(&o, 0xDB) == kanji[from] && msxPortRead(&o, 0xD9) == 0xFF);
+	o.kanji = NULL, o.kanjiSize = 0;
+	free(kanji);
+	// The drive: its ROM's banks, and a sector read by the controller with its end told by the control register
+	static uint8_t image[737280];
+	for (size_t i = 0; i < sizeof(image); i++) {
+		image[i] = (uint8_t) (i * 7 + (i >> 9));
+	}
+	struct ArqDisk* const disk = arqDiskOpen(image, sizeof(image));
+	msxSetDisk(&o, disk, false);
+	msxPortWrite(&o, 0xA8, 0xFC);
+	msxBusWrite(&o, 0xFFFF, 0x08);
+	CHECK(msxBusRead(&o, 0x4000) == 'A');
+	msxBusWrite(&o, 0x7FF0, 1);
+	CHECK(msxBusRead(&o, 0x4000) == 0x64);
+	CHECK(msxBusRead(&o, 0x7FF1) == 0x23 && msxBusRead(&o, 0x7FF1) == 0x33);
+	msxBusWrite(&o, 0x7FF2, 0x14);
+	o.m.clock += 9000000;
+#define COMMAND(...) do { static const uint8_t c[] = { __VA_ARGS__ }; \
+	for (size_t i = 0; i < sizeof(c); i++) { \
+		for (int k = 0; k < 1000 && (msxBusRead(&o, 0x7FF4) & 0xC0) != 0x80; k++) { o.m.clock += 500; } \
+		msxBusWrite(&o, 0x7FF5, c[i]); \
+	} } while (0)
+	COMMAND(3, 0xDF, 3);
+	COMMAND(7, 0);
+	o.m.clock += 9000000;
+	COMMAND(8);
+	CHECK(msxBusRead(&o, 0x7FF5) == 0x20 && msxBusRead(&o, 0x7FF5) == 0);
+	COMMAND(0x46, 4, 0, 1, 3, 2, 9, 0x50, 0xFF);
+	int got = 0;
+	for (int i = 0; i < 200000 && got < 512; i++) {
+		o.m.clock += 60;
+		if (msxBusRead(&o, 0x7FF4) & 0x80) {
+			CHECK(msxBusRead(&o, 0x7FF5) == image[11 * 512 + got]);
+			got++;
+		}
+	}
+	msxBusWrite(&o, 0x7FF3, 3), msxBusWrite(&o, 0x7FF3, 2);
+	for (int i = 0; i < 20000 && (msxBusRead(&o, 0x7FF4) & 0xC0) != 0xC0; i++) {
+		o.m.clock += 60;
+	}
+	CHECK(got == 512 && (msxBusRead(&o, 0x7FF5) & 0xC0) == 0);
+	msxSetDisk(&o, NULL, false);
+	arqDiskClose(disk);
+	free(rom);
+}
+
 int main(void) {
 	cbios();
 	msx2();
@@ -577,6 +709,7 @@ int main(void) {
 	fmPac();
 	soundCart();
 	drive();
+	turbo();
 	msxUnload(&o);
 	printf(failures ? "%d failures\n" : "msxtest: all passed\n", failures);
 	return failures != 0;

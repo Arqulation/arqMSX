@@ -1,0 +1,516 @@
+/* Copyright (c) 2026 Magnominus
+ *
+ * SPDX-License-Identifier: GPL-2.0-or-later */
+#include "machine.h"
+
+#include <stdlib.h>
+#include <string.h>
+
+// The MSX turbo R's own parts, after ASCII's turbo R Technical Handbook, Toshiba's TC8566AF data sheet and, for
+// where Panasonic's FS-A1GT has its ROMs and registers, MAME's notes. What the R800's accesses take is in r800.h's
+// sources: a slot's bus runs at half its clock, and it goes on while that finishes.
+
+static struct Msx* msx;
+
+enum { BUS_DRAM, BUS_ROM, BUS_SLOT };
+// The R800's cycles: a ROM's of the machine, a slot's until the R800 goes on and until the bus is free; a port's;
+// and those from one of the VDP's ports to its next
+enum { ROM_CYCLES = 3, SLOT_CYCLES = 4, SLOT_BUSY = 6, PORT_CYCLES = 6, VDP_CYCLES = 62 };
+// The timer counts every 28 of the R800's cycles
+enum { TIMER_CLOCKS = 42 };
+// Where the ROMs are in the firmware
+enum { ROM_OPTION = 0x48000, ROM_BIOS = 0x50000, ROM_DISK = 0x60000, ROM_SUB = 0x70000, ROM_KANJI = 0x74000, ROM_MUSIC = 0x7C000 };
+// The S1990's register 6: the Z80 runs, and the ROMs are read from ROM (else the last 64 KB of the RAM is in their
+// place, and can't be written)
+enum { CPU_Z80 = 0x20, CPU_ROM = 0x40 };
+// Port A5: written levels are heard at once, and the machine's sound is on
+enum { PCM_DIRECT = 0x01, PCM_ON = 0x02 };
+
+static uint64_t now(const struct Msx* o) {
+	return o->t.base + (uint64_t) (int64_t) o->m.clock;
+}
+
+// The PCM's counter, at 15.75 kHz: every 7500/11 clocks
+static uint64_t pcmTick(uint64_t time) {
+	return time * 11 / 7500;
+}
+
+// --- The memory
+
+static bool inDram(const struct Msx* o) {
+	return !(o->t.reg[6] & CPU_ROM);
+}
+
+void turboMap(struct Msx* o, unsigned block) {
+	struct MsxTurbo* const t = &o->t;
+	unsigned const page = block >> 1, slot = o->m.portA >> (page * 2) & 3, half = (block & 1) * 0x2000u;
+	o->bus[block] = BUS_SLOT;
+	if (slot == 1 || slot == 2) {
+		return;
+	}
+	const uint8_t* from = NULL;
+	uint8_t* to = NULL;
+	o->bus[block] = BUS_ROM;
+	unsigned const sub = (slot ? o->m2.subslots : t->subslots) >> (page * 2) & 3;
+	uint8_t* const shadow = t->ram + TURBO_RAM - 0x10000;
+	switch (slot << 2 | sub) {
+	case 0:
+		if (page < 2) {
+			from = (inDram(o) ? shadow : o->firmware + ROM_BIOS) + block * 0x2000;
+			o->bus[block] = inDram(o) ? BUS_DRAM : BUS_ROM;
+		}
+		break;
+	case 2:
+		if (page == 1 && o->music && !msxHasFmPac(o)) {
+			from = o->firmware + ROM_MUSIC + half;
+		}
+		break;
+	case 3:
+		if (page == 1) {
+			from = o->firmware + ROM_OPTION + half;
+		}
+		break;
+	case 12: {
+		uint8_t* const ram = t->ram + o->m2.segment[page] * 0x4000u + half;
+		from = ram;
+		to = inDram(o) && ram >= shadow ? NULL : ram;
+		o->bus[block] = BUS_DRAM;
+		break;
+	}
+	case 13:
+		if (page < 3) {
+			bool const dram = page < 2 && inDram(o);
+			from = (dram ? shadow + 0x8000 : o->firmware + ROM_SUB) + block * 0x2000;
+			o->bus[block] = dram ? BUS_DRAM : BUS_ROM;
+		}
+		break;
+	case 14:
+		// (The 8 KB with the registers in are read the slow way)
+		from = block == 2 ? o->firmware + ROM_DISK + t->diskBank * 0x4000u : NULL;
+		break;
+	case 15: {
+		unsigned const bank = t->bank[block];
+		if (bank >= 0x180) {
+			from = to = t->ram + (bank - 0x180) % (TURBO_RAM / 0x2000) * 0x2000u;
+			o->bus[block] = BUS_DRAM;
+		} else if (bank >= 0x80 && bank < 0x80 + TURBO_SRAM / 0x2000) {
+			from = to = t->sram + (bank - 0x80) * 0x2000u;
+		} else if (o->firmwareSize > 0x80000 && (bank + 1) * 0x2000u <= o->firmwareSize) {
+			from = o->firmware + bank * 0x2000u;
+		}
+		if (block == 3) {
+			to = NULL;
+			from = t->bankControl & 0x04 ? NULL : from;
+		}
+		break;
+	}
+	}
+	o->readFrom[block] = from;
+	o->writeTo[block] = to;
+}
+
+// --- The drive
+
+void turboDiskRun(struct Msx* o, uint32_t time) {
+	upd765Run(&o->t.fdc, &o->turboDrives, time);
+}
+
+static uint8_t diskIn(struct Msx* o, unsigned at) {
+	struct MsxTurbo* const t = &o->t;
+	switch (at) {
+	case 0x3FF0:
+		return t->diskBank;
+	case 0x3FF1: {
+		// (Bits 4 and 5: the drives' disks haven't been changed)
+		uint8_t const v = (uint8_t) (0x33 & ~(t->changed << 4));
+		t->changed = 0;
+		return v;
+	}
+	case 0x3FF4:
+		return upd765Status(&t->fdc);
+	case 0x3FF5:
+		return upd765Read(&t->fdc);
+	default:
+		return 0xFF;
+	}
+}
+
+static void motor(struct Msx* o) {
+	upd765Motor(&o->t.fdc, o->t.motors & 0x30);
+}
+
+static void diskOut(struct Msx* o, unsigned at, uint8_t v) {
+	struct MsxTurbo* const t = &o->t;
+	switch (at) {
+	case 0x3FF0:
+		t->diskBank = v & 3;
+		msxMapMemory(o);
+		break;
+	case 0x3FF2:
+		// Bit 2: not reset; 4 and up: the drives' motors
+		if (!(v & 4) || !(t->motors & 4)) {
+			upd765Reset(&t->fdc);
+		}
+		t->motors = v;
+		motor(o);
+		if ((v & 0x10) && !o->d.read) {
+			o->d.read = 1;
+		}
+		break;
+	case 0x3FF3:
+		// Its bits go in twos: a value and, over it, that it's to be set. Bit 0 is the end of a transfer.
+		if ((v & 3) == 3 && !(t->control & 1)) {
+			upd765Tc(&t->fdc);
+		}
+		for (unsigned i = 0; i < 8; i += 2) {
+			if (v & 2u << i) {
+				t->control = (uint8_t) ((t->control & ~(1u << i)) | (v & 1u << i));
+			}
+		}
+		break;
+	case 0x3FF5:
+		upd765Write(&t->fdc, &o->turboDrives, v);
+		break;
+	}
+}
+
+// --- What isn't simply memory
+
+static unsigned partAt(const struct Msx* o, uint16_t address) {
+	unsigned const page = address >> 14, slot = o->m.portA >> (page * 2) & 3;
+	return slot << 2 | ((slot ? o->m2.subslots : o->t.subslots) >> (page * 2) & 3);
+}
+
+static void diskTo(struct Msx* o);
+
+bool turboRead(struct Msx* o, uint16_t address, uint8_t* v) {
+	struct MsxTurbo* const t = &o->t;
+	unsigned const part = partAt(o, address), at = address & 0x3FFF, page = address >> 14;
+	if (part >= 4 && part < 12) {
+		return false;
+	}
+	*v = 0xFF;
+	if (address == 0xFFFF) {
+		*v = (uint8_t) ~(part < 4 ? t->subslots : o->m2.subslots);
+	} else if (part == 14 && (page == 1 || page == 2)) {
+		if (at >= 0x3FF0) {
+			diskTo(o);
+			*v = diskIn(o, at);
+		} else if (page == 1) {
+			*v = o->firmware[ROM_DISK + t->diskBank * 0x4000u + at];
+		}
+	} else if (part == 15 && address >> 13 == 3) {
+		// (Which banks are there, when they're to be read)
+		if (at >= 0x3FF0 && at < 0x3FF8) {
+			*v = (uint8_t) t->bank[at & 7];
+		} else if (at == 0x3FF8) {
+			*v = t->bank9;
+		} else {
+			uint8_t const kept = t->bankControl;
+			t->bankControl = 0;
+			turboMap(o, 3);
+			*v = o->readFrom[3] ? o->readFrom[3][address & 0x1FFF] : 0xFF;
+			t->bankControl = kept;
+			turboMap(o, 3);
+		}
+	}
+	return true;
+}
+
+bool turboWrite(struct Msx* o, uint16_t address, uint8_t v) {
+	struct MsxTurbo* const t = &o->t;
+	unsigned const part = partAt(o, address), at = address & 0x3FFF, page = address >> 14;
+	if (part >= 4 && part < 12) {
+		return false;
+	}
+	if (address == 0xFFFF) {
+		*(part < 4 ? &t->subslots : &o->m2.subslots) = v;
+		msxMapMemory(o);
+	} else if (part == 14 && page == 1 && at >= 0x3FF0) {
+		diskTo(o);
+		diskOut(o, at, v);
+	} else if (part == 15 && address >> 13 == 3) {
+		if (address < 0x7FF0) {
+			static const uint8_t which[8] = { 0, 1, 2, 3, 4, 6, 5, 7 };
+			unsigned const n = which[address >> 10 & 7];
+			t->bank[n] = (uint16_t) (v | (t->bankControl & 0x10 && t->bank9 >> n & 1 ? 0x100 : 0));
+		} else if (address == 0x7FF8 || address == 0x7FF9) {
+			*(address & 1 ? &t->bankControl : &t->bank9) = v;
+			for (unsigned n = 0; n < 8; n++) {
+				t->bank[n] = (uint16_t) ((t->bank[n] & 0xFF) | (t->bankControl & 0x10 && t->bank9 >> n & 1 ? 0x100 : 0));
+			}
+		}
+		msxMapMemory(o);
+	}
+	return true;
+}
+
+// The drive up to the present
+static void diskTo(struct Msx* o) {
+	struct MsxDisk* const d = &o->d;
+	if (d->clock < o->m.clock) {
+		int64_t const time = (int64_t) (o->m.clock - d->clock) * 88000 + d->rest;
+		d->clock = o->m.clock;
+		d->rest = (int32_t) (time % 945);
+		turboDiskRun(o, (uint32_t) (time / 945));
+	}
+}
+
+// --- The ports
+
+static void choose(struct Msx* o, uint8_t v) {
+	struct MsxTurbo* const t = &o->t;
+	bool const dram = (v ^ t->reg[6]) & CPU_ROM;
+	t->reg[6] = v;
+	if (t->fast == ((v & CPU_Z80) != 0)) {
+		t->fast = !(v & CPU_Z80);
+		t->busFree = t->vdpFree = t->cycles;
+	}
+	if (dram) {
+		msxMapMemory(o);
+	}
+}
+
+bool turboIn(struct Msx* o, uint8_t port, uint8_t* v) {
+	struct MsxTurbo* const t = &o->t;
+	switch (port) {
+	case 0xA4:
+		*v = (uint8_t) ((pcmTick(now(o)) - t->written) & 3);
+		return true;
+	case 0xA5:
+		// Bit 7: the level written is under the input's, which with no microphone is always in the middle
+		*v = (uint8_t) ((t->pcm & 0x1F) | (t->level < 0x80 ? 0x80 : 0));
+		return true;
+	case 0xA7:
+		*v = 0;  // (the pause key isn't down)
+		return true;
+	case 0xE4:
+		*v = t->index;
+		return true;
+	case 0xE5:
+		*v = t->index < 16 && t->index != 5 ? t->reg[t->index] : 0;  // (5: the switch for its own software, off)
+		return true;
+	case 0xE6: case 0xE7:
+		*v = (uint8_t) ((now(o) - t->timer) / TIMER_CLOCKS >> (port & 1 ? 8 : 0));
+		return true;
+	default:
+		return false;
+	}
+}
+
+bool turboOut(struct Msx* o, uint8_t port, uint8_t v) {
+	struct MsxTurbo* const t = &o->t;
+	switch (port) {
+	case 0xA4:
+		msxSoundTo(o, o->m.clock);
+		t->level = v;
+		t->written = pcmTick(now(o));
+		if (t->pcm & PCM_DIRECT) {
+			t->heard = v;
+			t->due = 0;
+		} else {
+			t->due = ((t->written + 1) * 7500 + 10) / 11;
+		}
+		return true;
+	case 0xA5:
+		msxSoundTo(o, o->m.clock);
+		t->pcm = v & 0x1F;
+		if (v & PCM_DIRECT) {
+			t->heard = t->level;
+			t->due = 0;
+		}
+		return true;
+	case 0xA7:
+		t->pause = v;
+		return true;
+	case 0xE4:
+		t->index = v;
+		return true;
+	case 0xE5:
+		if (t->index == 6) {
+			choose(o, v);
+		} else if (t->index < 16) {
+			t->reg[t->index] = v;
+		}
+		return true;
+	case 0xE6: case 0xE7:
+		t->timer = now(o);
+		return true;
+	default:
+		return false;
+	}
+}
+
+int32_t turboPcmDue(const struct Msx* o) {
+	return o->t.due ? (int32_t) (o->t.due - o->t.base) : INT32_MAX;
+}
+
+void turboPcmTurn(struct Msx* o) {
+	o->t.heard = o->t.level;
+	o->t.due = 0;
+}
+
+// --- The R800
+
+static inline void step(struct MsxTurbo* t, uint32_t cycles) {
+	uint32_t const halves = cycles * 3 + t->half;
+	msx->m.clock += (int32_t) (halves >> 1);
+	t->half = halves & 1;
+	t->cycles += cycles;
+}
+
+// When something ready at a time can next start on the slower bus, in cycles from now
+static inline uint32_t untilBus(const struct MsxTurbo* t, uint32_t ready) {
+	uint32_t const start = (int32_t) (ready - t->cycles) > 0 ? ready : t->cycles;
+	return start + (start & 1) - t->cycles;
+}
+
+static inline uint32_t accessCycles(uint16_t address, bool fresh) {
+	unsigned const bus = msx->bus[address >> 13];
+	if (__builtin_expect(bus == BUS_DRAM, 1)) {
+		return 1u + fresh;
+	}
+	if (bus == BUS_ROM) {
+		return ROM_CYCLES;
+	}
+	struct MsxTurbo* const t = &msx->t;
+	uint32_t const wait = untilBus(t, t->busFree);
+	t->busFree = t->cycles + wait + SLOT_BUSY;
+	return wait + SLOT_CYCLES;
+}
+
+static uint32_t portCycles(uint8_t port) {
+	struct MsxTurbo* const t = &msx->t;
+	bool const vdp = port >= 0x98 && port <= 0x9B;
+	uint32_t const wait = untilBus(t, vdp ? t->vdpFree : t->cycles);
+	if (vdp) {
+		t->vdpFree = t->cycles + wait + VDP_CYCLES;
+	}
+	return wait + PORT_CYCLES;
+}
+
+#define z80 (msx->t.cpu)
+#define r800 (msx->t.r800)
+#define Z80_R800
+#define Z80_STEP(n) step(&msx->t, n)
+#define Z80_READ(address) msxBusRead(msx, (uint16_t) (address))
+#define Z80_FETCH(address) msxBusRead(msx, (uint16_t) (address))
+#define Z80_WRITE(address, data) msxBusWrite(msx, (uint16_t) (address), (uint8_t) (data))
+#define Z80_IN(address) msxPortRead(msx, (uint8_t) (address))
+#define Z80_OUT(address, data) msxPortWrite(msx, (uint8_t) (address), (uint8_t) (data))
+#define R800_ACCESS(address, fresh) accessCycles(address, fresh)
+#define R800_IO(address) portCycles((uint8_t) (address))
+#include "z80.inc"
+
+void turboRun(struct Msx* o, int32_t until) {
+	struct MsxTurbo* const t = &o->t;
+	msx = o;
+	while (t->fast && o->m.clock <= until) {
+		if (o->m.irq) {
+			(void) z80Irq(0xFF);
+		}
+		if (t->cpu.halt && (!o->m.irq || !t->cpu.iff1)) {
+			// Halted until an interrupt: all the way there at once
+			int32_t const left = until + 1 - o->m.clock;
+			uint32_t const n = left > 0 ? (uint32_t) (left * 2 + 2) / 3 : 1;
+			step(t, n);
+			t->cpu.ir.byte.lo = (uint8_t) ((t->cpu.ir.byte.lo & 0x80) | ((t->cpu.ir.byte.lo + n) & 0x7F));
+			t->cpu.ei = 0;
+			continue;
+		}
+		z80Instruction();
+	}
+}
+
+void turboFrame(struct Msx* o, int32_t frame) {
+	struct MsxTurbo* const t = &o->t;
+	t->base += (uint64_t) (int64_t) frame;
+	// (The cycles come round in ten minutes)
+	t->busFree = (int32_t) (t->busFree - t->cycles) > 0 ? t->busFree : t->cycles;
+	t->vdpFree = (int32_t) (t->vdpFree - t->cycles) > 0 ? t->vdpFree : t->cycles;
+}
+
+// --- Loading, power and states
+
+bool msxSetTurbo(struct Msx* o, const uint8_t* firmware, size_t size) {
+	if (!firmware || (size != 0x400000 && size != 0x80000) || firmware[ROM_BIOS + 0x2D] != 3 || memcmp(firmware + ROM_DISK, "AB", 2) ||
+		memcmp(firmware + ROM_MUSIC + 0x18, "APRLOPLL", 8)) {
+		return false;
+	}
+	uint8_t* const copy = malloc(size);
+	if (!copy || !msx2SetBios(o, firmware + ROM_BIOS, 0x8000, firmware + ROM_SUB, 0x4000) ||
+		!msxSetMusicRom(o, firmware + ROM_MUSIC, 0x4000)) {
+		free(copy);
+		return false;
+	}
+	memcpy(copy, firmware, size);
+	free(o->firmware);
+	o->firmware = copy;
+	o->firmwareSize = size;
+	o->plus = o->turbo = true;
+	o->disk = true;
+	o->diskKind = MSX_DISK_TURBO;
+	o->turboDrives.heads[0] = 2, o->turboDrives.heads[1] = 0;
+	o->turboDrives.cylinders = MSX_CYLINDERS;
+	o->turboDrives.clock = 4000000;
+	return true;
+}
+
+void turboReset(struct Msx* o) {
+	struct MsxTurbo* const t = &o->t;
+	msx = o;
+	z80Reset();
+	(void) z80Nmi;
+	r800Power();
+	t->fast = 0;
+	memset(t->reg, 0, sizeof(t->reg));
+	t->reg[6] = CPU_Z80 | CPU_ROM;
+	t->index = t->pause = t->subslots = 0;
+	t->busFree = t->vdpFree = t->cycles;
+	t->pcm = 0;
+	t->level = t->heard = 0x80;
+	t->due = 0;
+	t->motors = t->control = t->diskBank = t->changed = 0;
+	upd765Reset(&t->fdc);
+	motor(o);
+	memset(t->bank, 0, sizeof(t->bank));
+	t->bank9 = t->bankControl = 0;
+}
+
+void turboPower(struct Msx* o) {
+	static uint8_t kept[TURBO_SRAM];
+	memcpy(kept, o->t.sram, TURBO_SRAM);
+	memset(&o->t, 0, sizeof(o->t));
+	memcpy(o->t.sram, kept, TURBO_SRAM);
+	msx = o;
+	z80Power(MOSFET_CMOS);
+}
+
+void turboLoaded(struct Msx* o, int32_t frame) {
+	struct MsxTurbo* const t = &o->t;
+	msx = o;
+	z80Loaded();
+	r800Loaded();
+	t->fast = !(t->reg[6] & CPU_Z80);
+	t->half &= 1;
+	if (t->busFree - t->cycles > SLOT_BUSY + 1) {
+		t->busFree = t->cycles;
+	}
+	if (t->vdpFree - t->cycles > VDP_CYCLES + 1) {
+		t->vdpFree = t->cycles;
+	}
+	// (Hundreds of years, and nothing that sums or multiplies can go past 64 bits)
+	uint64_t const most = UINT64_C(1) << 58;
+	t->base = t->base < most ? t->base : 0;
+	t->timer = t->timer <= t->base + (uint64_t) frame ? t->timer : 0;
+	if (t->due && (t->due < t->base || t->due > t->base + (uint64_t) frame + 2 * 7500)) {
+		t->due = 0;
+	}
+	t->diskBank &= 3;
+	t->changed &= 3;
+	for (int i = 0; i < 8; i++) {
+		t->bank[i] &= 0x1FF;
+	}
+	upd765Loaded(&t->fdc, &o->turboDrives);
+	motor(o);
+}
