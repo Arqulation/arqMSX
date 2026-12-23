@@ -311,6 +311,78 @@ static void msx2(void) {
 	free(state);
 }
 
+// The floppy drive's interface: its slot on both machines, its registers, a sector read and one written, Ctrl
+// held until then, and states filled with random bytes
+static void drive(void) {
+	static uint8_t rom[0x4000] = { 'A', 'B' }, image[737280];
+	static const uint8_t uses[] = { 0x3A, 0xFD, 0x7F, 0x21, 0xFF, 0x7F };
+	static const uint8_t boot[30] = { 0xEB, 0xFE, 0x90, 'T', 'E', 'S', 'T', ' ', ' ', ' ', ' ', 0, 2, 2, 1, 0, 2, 112, 0, 0xA0, 5, 0xF9, 3, 0, 9, 0, 2, 0, 0, 0 };
+	for (size_t i = 0; i < sizeof(image); i++) {
+		image[i] = (uint8_t) (i * 7 + (i >> 9));
+	}
+	memcpy(image, boot, sizeof(boot));
+	struct ArqDisk* const disk = arqDiskOpen(image, sizeof(image));
+	CHECK(disk && !msxSetDiskRom(&o, rom, sizeof(rom)));
+	memcpy(rom + 0x100, uses, sizeof(uses));
+	CHECK(!msxSetDiskRom(&o, rom, 0x2000));
+	for (int kind = 0; kind < 2; kind++) {
+		fresh();
+		if (kind) {
+			msx2SetCbios(&o);
+		}
+		CHECK(msxSetDiskRom(&o, rom, sizeof(rom)));
+		msxSetDisk(&o, disk, false);
+		o.holdCtrl = MSX_CTRL_FRAMES;
+		msxPower(&o);
+		portWrite(&o, 0xAB, 0x82);
+		portWrite(&o, 0xA8, kind ? 0xFC : 0xE8);  // the drive in the second quarter and the third, RAM in the last
+		if (kind) {
+			busWrite(&o, 0xFFFF, 0x28);
+		}
+		CHECK(busRead(&o, 0x4000) == 'A' && busRead(&o, 0x7FF0) == 0 && busRead(&o, 0x8000) == 0xFF);
+		portWrite(&o, 0xAA, 6);
+		CHECK(portRead(&o, 0xA9) == 0xFD);
+		o.m.clock += 2000000;
+		diskRunTo(&o, o.m.clock);
+		busWrite(&o, 0x7FFC, 1);
+		busWrite(&o, 0x7FFD, 0x80);
+		CHECK(busRead(&o, 0xBFFC) == 0xFF && busRead(&o, 0x7FFD) == 0xF8);
+		o.m.clock += 5000000;
+		busRead(&o, 0x7FF8);
+		CHECK(busRead(&o, 0x7FFF) == 0xFF);
+		busWrite(&o, 0x7FFA, 4);
+		busWrite(&o, 0x7FF8, 0x80);
+		CHECK(portRead(&o, 0xA9) == 0xFD);
+		o.d.read = MSX_CTRL_FRAMES;
+		CHECK(portRead(&o, 0xA9) == 0xFF);
+		int got = 0;
+		for (int i = 0; i < 200000 && busRead(&o, 0xBFFF) & 0x40; i++) {
+			o.m.clock += 60;
+			if (!(busRead(&o, 0x7FFF) & 0x80)) {
+				CHECK(busRead(&o, 0x7FFB) == image[12 * 512 + got]);
+				got++;
+			}
+		}
+		CHECK(got == 512 && busRead(&o, 0xBFF8) == 0 && busRead(&o, 0x7FFF) == 0xFF);
+		size_t const size = msxStateSize(&o);
+		uint8_t* const state = malloc(size);
+		CHECK(size == sizeof(o.m) + sizeof(o.d) + 16 + (kind ? sizeof(o.m2) : 0));
+		for (int i = 0; state && i < 300; i++) {
+			msxSaveState(&o, state);
+			for (size_t k = 16; k < size; k++) {
+				state[k] = rand() & 1 ? (uint8_t) rand() : state[k];
+			}
+			CHECK(msxLoadState(&o, state, size));
+			CHECK(frameClocks(&o) <= MSX_LINE * 640);
+			msxRunFrame(&o);
+		}
+		free(state);
+	}
+	msxSetDisk(&o, NULL, false);
+	arqDiskClose(disk);
+	msxSetDiskRom(&o, NULL, 0);
+}
+
 int main(void) {
 	cbios();
 	msx2();
@@ -318,6 +390,7 @@ int main(void) {
 	ports();
 	mappers();
 	states();
+	drive();
 	msxUnload(&o);
 	printf(failures ? "%d failures\n" : "msxtest: all passed\n", failures);
 	return failures != 0;

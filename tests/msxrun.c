@@ -13,6 +13,9 @@
 //   PLUS=1          that MSX2 an MSX2+ (whose BIOS and sub-ROM the two files should be)
 //   MSX2=1          an MSX2 with the C-BIOS built in
 //   CART2=file      a cartridge in slot 2
+//   DISKROM=file    a floppy drive, by its interface's ROM
+//   DISK=file       the disk in it
+//   CTRL=n          holds Ctrl until n frames after the first sector's read (1 without a cartridge, 0 with)
 //   TYPE=n          the cartridge's kind (cart.h) rather than the one found
 //   PLAY=1          plays: from frame 300 on, now and then a direction, a trigger or a key, on joystick 1
 //                   and the cursor keys and space alike, and 1 and Return
@@ -134,6 +137,26 @@ int main(int argc, char** argv) {
 			free(rom);
 		}
 	}
+	struct ArqDisk* disk = NULL;
+	if (getenv("DISKROM")) {
+		uint8_t* const rom = readFile(getenv("DISKROM"), &size);
+		if (!msxSetDiskRom(&msx, rom, size)) {
+			printf("bad disk ROM\n");
+			return 1;
+		}
+		free(rom);
+		uint8_t* const image = getenv("DISK") ? readFile(getenv("DISK"), &size) : NULL;
+		disk = image ? arqDiskOpen(image, size) : NULL;
+		if (getenv("DISK") && !disk) {
+			printf("bad disk\n");
+			return 1;
+		}
+		free(image);
+		msxSetDisk(&msx, disk, false);
+		msx.holdCtrl = (uint8_t) (getenv("CTRL") ? atoi(getenv("CTRL")) : !strcmp(argv[2], "-"));
+	}
+	size_t const changesSize = disk ? arqDiskChangesMost(disk, msx.drives.cylinders, 2) : 0;
+	uint8_t* const changes = malloc(changesSize + 1);
 	msx.pal = getenv("PAL") != NULL;
 	bool const playing = getenv("PLAY") != NULL, eachFrame = getenv("FRAMES") != NULL, states = getenv("STATES") != NULL;
 	int const shots = getenv("SHOTS") ? atoi(getenv("SHOTS")) : 0;
@@ -163,9 +186,14 @@ int main(int argc, char** argv) {
 		}
 		if (states && frame % 60 == 59) {
 			msxSaveState(&msx, state);
+			if (disk && !arqDiskChangesSave(disk, changes, changesSize)) {
+				printf("disk's changes don't fit\n");
+				return 1;
+			}
 			memset(&msx.m, 0xA5, sizeof(msx.m));
 			memset(&msx.m2, 0xA5, sizeof(msx.m2));
-			if (!msxLoadState(&msx, state, msxStateSize(&msx))) {
+			memset(&msx.d, 0xA5, sizeof(msx.d));
+			if ((disk && !arqDiskChangesLoad(disk, changes, changesSize)) || !msxLoadState(&msx, state, msxStateSize(&msx))) {
 				printf("state refused\n");
 				return 1;
 			}
@@ -242,6 +270,11 @@ int main(int argc, char** argv) {
 	if (input) {
 		fclose(input);
 	}
+	if (disk) {
+		printf("  disk: head at %d, %s\n", msx.d.fdc.cylinder[0], arqDiskChanged(disk) ? "written to" : "not written to");
+		arqDiskClose(disk);
+	}
+	free(changes);
 	free(state);
 	msxUnload(&msx);
 	return 0;

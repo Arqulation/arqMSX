@@ -209,6 +209,10 @@ bool cartLoad(struct Cart* c, const uint8_t* rom, size_t size, enum CartType typ
 	}
 	c->size = whole;
 	c->fileSize = pages ? 0xC000 : whole;
+	c->usesDisk = false;
+	for (size_t i = 0; i + 2 < size; i++) {
+		c->usesDisk |= (rom[i] == 0xCD || rom[i] == 0xC3) && rom[i + 1] == 0x7D && rom[i + 2] == 0xF3;
+	}
 	c->type = CART_NONE;
 	for (size_t low = 0, high = sizeof(known) / sizeof(*known); low < high;) {
 		size_t const middle = (low + high) / 2;

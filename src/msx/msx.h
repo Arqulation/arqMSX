@@ -9,6 +9,7 @@
 #include "rp5c01.h"
 #include "tms9918.h"
 #include "v9938.h"
+#include "wd179x.h"
 #include "z80.h"
 #include <stdbool.h>
 #include <stddef.h>
@@ -86,10 +87,33 @@ struct Msx2Machine {
 	uint8_t ram[MSX2_RAM];
 };
 
+// How far the drive's head goes
+enum { MSX_CYLINDERS = 82, MSX_CTRL_FRAMES = 120 };
+
+// A floppy drive's interface, saved after those when there is one: its WD2793, the clock that has got to (and
+// the 945ths of a nanosecond over), and its two registers, the side and the drive with its motor
+struct MsxDisk {
+	struct Wd179x fdc;
+	int32_t clock, rest;
+	uint8_t side, control;
+	uint8_t read;  // frames since the first sector was asked for after power or reset, up to MSX_CTRL_FRAMES
+};
+
 struct Msx {
 	struct MsxMachine m;
 	struct Msx2Machine m2;
+	struct MsxDisk d;
+	// The interface's ROM, in slot 3's third part on an MSX2 and slot 2 on an MSX; and the disks in its drives,
+	// which are whoever put them there's
+	uint8_t diskRom[0x4000];
+	bool disk;
+	struct Wd179xDrives drives;
+	// Ctrl is held down from power on until this many frames after the first sector is read, 0 for not at all: the
+	// disk system then keeps no memory for a second drive, which some games need. 1 lets go as the game starts to
+	// load, as some look for the key then to do something else; MSX_CTRL_FRAMES is for those that insist on it
+	uint8_t holdCtrl;
 	uint8_t bios[0xC000], subBios[0x4000];
+	bool cbios;       // its BIOS is C-BIOS
 	bool msx2, plus;  // an MSX2 or later, and the MSX2+ among them, with a V9958
 	// 50 Hz: which VDP an MSX has; and for an MSX2 what its BIOS sets, and then what the VDP is set to
 	bool pal;
@@ -122,6 +146,12 @@ void msxSetCbios(struct Msx* o);
 // makes the machine that kind.
 bool msx2SetBios(struct Msx*, const uint8_t* bios, size_t size, const uint8_t* sub, size_t subSize);
 void msx2SetCbios(struct Msx* o);
+// A floppy drive, by its interface's ROM: one with a WD2793 at 7FF8, as Philips's and Sony's have. NULL takes
+// it away. An MSX has it in slot 2's place. False when the ROM is another kind's.
+bool msxSetDiskRom(struct Msx*, const uint8_t* rom, size_t size);
+// The disk in the drive, NULL for none: from then on the machine reads and writes it. The caller keeps what's
+// written in its states (arqDiskChangesSave), and puts it back before msxLoadState.
+void msxSetDisk(struct Msx*, struct ArqDisk* disk, bool protect);
 // A cartridge in slot 1 or 2 (0 or 1)
 bool msxInsert(struct Msx*, int slot, const uint8_t* rom, size_t size, enum CartType type);
 void msxUnload(struct Msx*);

@@ -198,20 +198,96 @@ static void soundRunTo(struct Msx* o, int32_t clock) {
 	}
 }
 
+// --- The floppy drive
+
+static void diskRunTo(struct Msx* o, int32_t clock) {
+	struct MsxDisk* const d = &o->d;
+	if (d->clock < clock) {
+		// 945/88 of these clocks in a microsecond
+		int64_t const time = (int64_t) (clock - d->clock) * 88000 + d->rest;
+		d->clock = clock;
+		d->rest = (int32_t) (time % 945);
+		wd179xRun(&d->fdc, &o->drives, (uint32_t) (time / 945));
+	}
+}
+
+// The interface's registers, at 7FF8 and again at BFF8
+static inline bool diskAt(uint16_t address) {
+	return (address & 0x3FF8) == 0x3FF8 && (address >> 14 == 1 || address >> 14 == 2);
+}
+
+static uint8_t diskRead(struct Msx* o, uint16_t address) {
+	struct MsxDisk* const d = &o->d;
+	if (!diskAt(address)) {
+		return address >> 14 == 1 ? o->diskRom[address & 0x3FFF] : 0xFF;
+	}
+	diskRunTo(o, o->m.clock);
+	switch (address & 7) {
+	case 4: return (uint8_t) (0xFE | d->side);
+	case 5: return (uint8_t) ((d->control & 0x83) | 0x78);
+	case 6: return 0xFF;
+	case 7: return (uint8_t) (0x3F | (wd179xIntrq(&d->fdc) ? 0 : 0x40) | (wd179xDrq(&d->fdc) ? 0 : 0x80));
+	default: return wd179xRead(&d->fdc, &o->drives, address & 3);
+	}
+}
+
+static void diskSelect(struct Msx* o) {
+	struct MsxDisk* const d = &o->d;
+	unsigned const drive = d->control & 3;
+	wd179xSelect(&d->fdc, drive == 3 ? WD179X_NO_DRIVE : drive & 1, d->side);
+	wd179xMotor(&d->fdc, d->control & 0x80);
+}
+
+static void diskWrite(struct Msx* o, uint16_t address, uint8_t v) {
+	if (!diskAt(address)) {
+		return;
+	}
+	diskRunTo(o, o->m.clock);
+	switch (address & 7) {
+	case 4:
+		o->d.side = v & 1;
+		diskSelect(o);
+		break;
+	case 5:
+		o->d.control = v;
+		diskSelect(o);
+		break;
+	case 6: case 7:
+		break;
+	default:
+		if (!(address & 3) && (v & 0xE0) == 0x80 && !o->d.read) {
+			o->d.read = 1;
+		}
+		wd179xWrite(&o->d.fdc, &o->drives, address & 3, v);
+		break;
+	}
+}
+
 // --- The memory
 
 // Slot 0 is the BIOS, 1 and 2 the cartridges, 3 the RAM. None is expanded but the MSX2's slot 3, whose first
-// part is the RAM and second the sub-ROM; its register is at FFFF in all of them.
+// part is the RAM and second the sub-ROM, and third the floppy drive's; its register is at FFFF in all of them.
 enum { SLOT_BIOS, SLOT_CART1, SLOT_CART2, SLOT_RAM };
 
 static inline unsigned slotAt(const struct Msx* o, unsigned block) {
 	return o->m.portA >> (block & 6) & 3;
 }
 
+// Whether the floppy drive's interface is what's there
+static inline bool diskSlot(const struct Msx* o, unsigned block) {
+	unsigned const slot = slotAt(o, block);
+	return o->disk && (o->msx2 ? slot == SLOT_RAM && (o->m2.subslots >> (block & 6) & 3) == 2 : slot == SLOT_CART2);
+}
+
 static void mapMemory(struct Msx* o) {
 	for (unsigned block = 0; block < 8; block++) {
 		unsigned const slot = slotAt(o, block);
 		o->writeTo[block] = NULL;
+		if (diskSlot(o, block)) {
+			// (The 8 KB with the registers in are read the slow way)
+			o->readFrom[block] = block == 2 ? o->diskRom : NULL;
+			continue;
+		}
 		switch (slot) {
 		case SLOT_BIOS:
 			o->readFrom[block] = block < 6 ? o->bios + block * 0x2000 : NULL;
@@ -245,6 +321,9 @@ static __attribute__((noinline)) uint8_t readSlow(struct Msx* o, uint16_t addres
 		if (o->readFrom[7]) {
 			return o->readFrom[7][0x1FFF];
 		}
+	}
+	if (diskSlot(o, address >> 13)) {
+		return diskRead(o, address);
 	}
 	unsigned const slot = slotAt(o, address >> 13);
 	if (slot != SLOT_CART1 && slot != SLOT_CART2) {
@@ -286,6 +365,10 @@ static __attribute__((noinline)) void writeSlow(struct Msx* o, uint16_t address,
 			o->writeTo[0][0] = v;
 			return;
 		}
+	}
+	if (diskSlot(o, address >> 13)) {
+		diskWrite(o, address, v);
+		return;
 	}
 	unsigned const slot = slotAt(o, address >> 13);
 	if (slot != SLOT_CART1 && slot != SLOT_CART2) {
@@ -371,7 +454,8 @@ static uint8_t portRead(struct Msx* o, uint8_t port) {
 		return m->portA;
 	case 0xA9: {
 		unsigned const row = m->portC & 15;
-		return row < MSX_KEY_ROWS ? (uint8_t) ~o->keys[row] : 0xFF;
+		uint8_t const held = o->disk && o->d.read < o->holdCtrl && row == MSX_KEY_CTRL >> 3 ? 1u << (MSX_KEY_CTRL & 7) : 0;
+		return row < MSX_KEY_ROWS ? (uint8_t) ~(o->keys[row] | held) : 0xFF;
 	}
 	case 0xAA:
 		return m->portC;
@@ -503,6 +587,11 @@ void msxRunFrame(struct Msx* o) {
 	}
 	vdpRunTo(o, frame);
 	soundRunTo(o, frame);
+	if (o->disk) {
+		diskRunTo(o, frame);
+		o->d.clock -= frame;
+		o->d.read += o->d.read && o->d.read < MSX_CTRL_FRAMES;
+	}
 	m->clock -= frame;
 	m->vdpClock -= frame;
 	m->soundClock -= frame;
@@ -531,7 +620,7 @@ bool msxSetBios(struct Msx* o, const uint8_t* bios, size_t size, const uint8_t* 
 	if (logo) {
 		memcpy(o->bios + 0x8000, logo, logoSize < 0x4000 ? logoSize : 0x4000);
 	}
-	o->msx2 = o->plus = false;
+	o->msx2 = o->plus = o->cbios = false;
 	return true;
 }
 
@@ -547,7 +636,7 @@ bool msx2SetBios(struct Msx* o, const uint8_t* bios, size_t size, const uint8_t*
 	memset(o->bios, 0xFF, sizeof(o->bios));
 	memcpy(o->bios, bios, 0x8000);
 	memcpy(o->subBios, sub, 0x4000);
-	o->msx2 = true, o->plus = false;
+	o->msx2 = true, o->plus = o->cbios = false;
 	return true;
 }
 
@@ -555,13 +644,45 @@ void msx2SetCbios(struct Msx* o) {
 	setRom(o->bios, 0x8000, cbiosMain2, sizeof(cbiosMain2), cbiosMain2Fill);
 	setRom(o->bios + 0x8000, 0x4000, cbiosLogo2, sizeof(cbiosLogo2), cbiosLogo2Fill);
 	setRom(o->subBios, 0x4000, cbiosSub, sizeof(cbiosSub), cbiosSubFill);
-	o->msx2 = true, o->plus = false;
+	o->msx2 = o->cbios = true, o->plus = false;
 }
 
 void msxSetCbios(struct Msx* o) {
 	setRom(o->bios, 0x8000, cbiosMain, sizeof(cbiosMain), cbiosMainFill);
 	setRom(o->bios + 0x8000, 0x4000, cbiosLogo, sizeof(cbiosLogo), cbiosLogoFill);
-	o->msx2 = o->plus = false;
+	o->msx2 = o->plus = false, o->cbios = true;
+}
+
+bool msxSetDiskRom(struct Msx* o, const uint8_t* rom, size_t size) {
+	o->disk = false;
+	if (!rom) {
+		return true;
+	}
+	if (size != sizeof(o->diskRom) || rom[0] != 'A' || rom[1] != 'B') {
+		return false;
+	}
+	// This kind reads and writes its drive's register at 7FFD, and its lines at 7FFF
+	bool drive = false, lines = false;
+	for (size_t i = 0; i + 2 < size; i++) {
+		bool const load = rom[i] == 0x3A || rom[i] == 0x32 || rom[i] == 0x21;
+		drive |= load && rom[i + 1] == 0xFD && rom[i + 2] == 0x7F;
+		lines |= (load || rom[i] == 0x11 || rom[i] == 0x01) && rom[i + 1] == 0xFF && (rom[i + 2] == 0x7F || rom[i + 2] == 0xBF);
+	}
+	if (!drive || !lines) {
+		return false;
+	}
+	memcpy(o->diskRom, rom, size);
+	o->drives.heads[0] = 2, o->drives.heads[1] = 0;
+	o->drives.cylinders = MSX_CYLINDERS;
+	o->drives.kind = WD179X_2793;
+	o->disk = true;
+	return true;
+}
+
+void msxSetDisk(struct Msx* o, struct ArqDisk* disk, bool protect) {
+	o->drives.disk[0] = disk;
+	o->drives.protect[0] = protect;
+	wd179xChanged(&o->d.fdc);
 }
 
 bool msxInsert(struct Msx* o, int slot, const uint8_t* rom, size_t size, enum CartType type) {
@@ -597,6 +718,12 @@ void msxReset(struct Msx* o) {
 	m->control = 0x9B;
 	cartReset(&o->cart[0], &m->cart[0]);
 	cartReset(&o->cart[1], &m->cart[1]);
+	if (o->disk) {
+		o->d.side = o->d.control = o->d.read = 0;
+		o->d.clock = m->clock;
+		diskSelect(o);
+		wd179xReset(&o->d.fdc, &o->drives);
+	}
 	mapMemory(o);
 }
 
@@ -608,6 +735,7 @@ void msxPower(struct Msx* o) {
 		memcpy(kept[n], m->cart[n].sram, CART_SRAM_MAX);
 	}
 	memset(m, 0, sizeof(*m));
+	memset(&o->d, 0, sizeof(o->d));
 	for (int n = 0; n < 2; n++) {
 		memcpy(m->cart[n].sram, kept[n], CART_SRAM_MAX);
 	}
@@ -634,7 +762,8 @@ void msxPower(struct Msx* o) {
 }
 
 size_t msxStateSize(const struct Msx* o) {
-	return sizeof(stateMagic) + 8 + sizeof(struct MsxMachine) + (o->msx2 ? sizeof(struct Msx2Machine) : 0);
+	return sizeof(stateMagic) + 8 + sizeof(struct MsxMachine) + (o->msx2 ? sizeof(struct Msx2Machine) : 0) +
+		(o->disk ? sizeof(struct MsxDisk) : 0);
 }
 
 void msxSaveState(const struct Msx* o, uint8_t* out) {
@@ -646,10 +775,14 @@ void msxSaveState(const struct Msx* o, uint8_t* out) {
 		out[7] = o->plus ? '3' : '2';
 		memcpy(out + 16 + sizeof(o->m), &o->m2, sizeof(o->m2));
 	}
+	if (o->disk) {
+		out[6] = 'D';
+		memcpy(out + msxStateSize(o) - sizeof(o->d), &o->d, sizeof(o->d));
+	}
 }
 
 bool msxLoadState(struct Msx* o, const uint8_t* in, size_t size) {
-	if (size < msxStateSize(o) || memcmp(in, stateMagic, 7) || in[7] != (o->plus ? '3' : o->msx2 ? '2' : '1') || memcmp(in + 8, &o->cart[0].crc, 4) ||
+	if (size < msxStateSize(o) || memcmp(in, stateMagic, 6) || in[6] != (o->disk ? 'D' : '0') || in[7] != (o->plus ? '3' : o->msx2 ? '2' : '1') || memcmp(in + 8, &o->cart[0].crc, 4) ||
 		memcmp(in + 12, &o->cart[1].crc, 4)) {
 		return false;
 	}
@@ -674,6 +807,10 @@ bool msxLoadState(struct Msx* o, const uint8_t* in, size_t size) {
 	}
 	msxPsgLoaded(&m->psg);
 	m->psg.address &= 15;
+	// (An MSX2's frame is measured from the VDP's clock, so that's seen to first)
+	if (m->vdpClock < -MSX_LINE || m->vdpClock > MSX_LINE * (TMS9918_LINES_PAL + 1)) {
+		m->vdpClock = 0;
+	}
 	int32_t const frame = frameClocks(o);
 	int32_t* const clocks[] = { &m->clock, &m->vdpClock, &m->soundClock };
 	for (int i = 0; i < 3; i++) {
@@ -692,6 +829,16 @@ bool msxLoadState(struct Msx* o, const uint8_t* in, size_t size) {
 		}
 	}
 	m->irq = m->irq != 0;
+	if (o->disk) {
+		struct MsxDisk* const d = &o->d;
+		memcpy(d, in + msxStateSize(o) - sizeof(*d), sizeof(*d));
+		d->clock = d->clock < -MSX_LINE || d->clock > frame ? m->clock : d->clock;
+		d->rest = d->rest < 0 || d->rest >= 945 ? 0 : d->rest;
+		d->side &= 1;
+		d->read = d->read < MSX_CTRL_FRAMES ? d->read : MSX_CTRL_FRAMES;
+		wd179xLoaded(&d->fdc, &o->drives);
+		diskSelect(o);
+	}
 	cartLoaded(&o->cart[0], &m->cart[0]);
 	cartLoaded(&o->cart[1], &m->cart[1]);
 	mapMemory(o);

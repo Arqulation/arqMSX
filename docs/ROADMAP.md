@@ -32,8 +32,10 @@ the controller.
 
 ## 3. Disks and MSX2+
 
-- [ ] The WD2793 family (new in Arqulators) and the machines' ways of wiring it
-- [ ] .dsk images, with what's written kept beside the saves; disk swapping and playlists
+- [x] The WD2793 family (new in Arqulators), wired as Philips's and Sony's drives have it
+- [ ] The other makers' ways of wiring it (National's, Microsol's)
+- [x] .dsk images, with what's written kept beside the saves; disk swapping and playlists
+- [ ] Every disk game to hand starts and answers input
 - [x] The V9958, and the MSX2+ with its cartridges
 - [ ] MSX-MUSIC on the YM2413 (Arqulators'), and the SCC-I in the sound cartridges
 

@@ -52,6 +52,7 @@ struct Cart {
 	bool repeats;        // a plain one that shows all over its slot, its upper address lines not looked at
 	bool known;          // found in the table, not guessed
 	bool msx2;           // one for the MSX2, or (guessed) one that asks which machine it's on
+	bool usesDisk;       // it calls the disk system, at F37D
 	uint32_t crc;        // of the file as it came
 	uint8_t* rom;        // size bytes, a power of two; past the file it's FF
 	uint8_t* scrambled;  // CART_SWAPPED's and CART_SCRAMBLED's other reading of it

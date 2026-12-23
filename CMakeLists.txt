@@ -22,8 +22,8 @@ int main(void) { return 0; }" ARQ_MSX_THUMB2)
 	endif()
 endif()
 
-# Arqulators, from the arqulators submodule (git submodule update --init): the Z80, TMS9918, AY-3-8910 and
-# SCC, libretro.h and the libretro core's options, RetroArch's archive reading, and the app.
+# Arqulators, from the arqulators submodule (git submodule update --init): the Z80, TMS9918, AY-3-8910,
+# SCC and floppy disks, libretro.h and the libretro core's options, RetroArch's archive reading, and the app.
 if(NOT EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/arqulators/CMakeLists.txt)
 	message(FATAL_ERROR "arqMSX builds with the arqulators submodule: git submodule update --init")
 endif()
@@ -31,7 +31,7 @@ add_subdirectory(arqulators)
 
 add_library(arq_msx STATIC src/msx/msx.c src/msx/cart.c)
 target_include_directories(arq_msx PUBLIC src)
-target_link_libraries(arq_msx PUBLIC arqulators-z80 arqulators-tms9918 arqulators-v9938 arqulators-ay8910 arqulators-scc arqulators-common)
+target_link_libraries(arq_msx PUBLIC arqulators-z80 arqulators-tms9918 arqulators-v9938 arqulators-ay8910 arqulators-scc arqulators-floppy arqulators-common)
 target_compile_options(arq_msx PRIVATE -O3 -falign-functions=64)
 include(CheckIPOSupported)
 check_ipo_supported(RESULT ipo)
@@ -49,7 +49,7 @@ target_link_libraries(cartguess arq_msx)
 enable_testing()
 add_executable(msxtest tests/msxtest.c src/msx/cart.c)
 target_include_directories(msxtest PRIVATE src)
-target_link_libraries(msxtest arqulators-z80 arqulators-tms9918 arqulators-v9938 arqulators-ay8910 arqulators-scc arqulators-common)
+target_link_libraries(msxtest arqulators-z80 arqulators-tms9918 arqulators-v9938 arqulators-ay8910 arqulators-scc arqulators-floppy arqulators-common)
 add_test(NAME msx COMMAND msxtest)
 
 # The libretro core, with Arqulators' libretro pieces (core options, files) and RetroArch's archive reading
@@ -58,7 +58,7 @@ add_library(arq_msx_libretro SHARED libretro/libretro.c)
 if(ANDROID)
 	set_target_properties(arq_msx_libretro PROPERTIES OUTPUT_NAME arq_msx_libretro_android)
 endif()
-target_link_libraries(arq_msx_libretro arq_msx arqulators-libretro arqulators-archive ZLIB::ZLIB m)
+target_link_libraries(arq_msx_libretro arq_msx arqulators-disks arqulators-libretro arqulators-archive ZLIB::ZLIB m)
 set_target_properties(arq_msx_libretro PROPERTIES PREFIX "")
 target_link_options(arq_msx_libretro PRIVATE -Wl,--version-script=${ARQULATORS_LINK_SCRIPT} -Wl,--no-undefined)
 
@@ -67,7 +67,7 @@ option(ARQ_MSX_APP "Build arq_msx, the standalone SDL2 app" OFF)
 if(ARQ_MSX_APP)
 	arqulators_app(arq_msx-app DESCRIPTOR ${CMAKE_CURRENT_SOURCE_DIR}/app.cmake
 		SOURCES libretro/libretro.c app/hooks.c INCLUDES ${CMAKE_CURRENT_SOURCE_DIR}/libretro
-		LIBS arq_msx arqulators-libretro)
+		LIBS arq_msx arqulators-disks arqulators-libretro)
 endif()
 
 # Drives the libretro core like a frontend and checks save states replay exactly

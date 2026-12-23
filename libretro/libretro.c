@@ -1,6 +1,7 @@
 /* Copyright (c) 2026 Magnominus
  *
  * SPDX-License-Identifier: GPL-2.0-or-later */
+#include "disks.h"
 #include "libretro.h"
 #include "files.h"
 #include "keys.h"
@@ -93,6 +94,15 @@ static struct retro_core_option_v2_definition optionDefinitions[] = {
 		NULL, "media", { { "auto", "Auto" }, { "plain", "Plain ROM" }, { "ascii8", "ASCII 8K" }, { "ascii16", "ASCII 16K" },
 			{ "ascii8_sram", "ASCII 8K with SRAM" }, { "ascii16_sram", "ASCII 16K with SRAM" }, { "konami", "Konami" },
 			{ "konami_scc", "Konami SCC" }, { NULL, NULL } }, "auto" },
+	{ "arq_msx_drive", "Floppy Drive", NULL,
+		"Auto: for a game on disk, and for a cartridge that uses one (often to save on), which starts with a "
+		"blank disk in. On: always. Off: only for a game on disk. It needs a disk ROM in the system folder. "
+		"Applies when the game is next loaded.",
+		NULL, "media", { { "auto", "Auto" }, { "enabled", "On" }, { "disabled", "Off" }, { NULL, NULL } }, "auto" },
+	{ "arq_msx_ctrl", "Ctrl at Start", NULL,
+		"A game on disk starts with Ctrl held, which frees memory kept for a second drive. Auto: let go as the game "
+		"starts to load. While Loading: two seconds more, for a game that asks for Ctrl. Off: not held. Applies on Restart.",
+		NULL, "media", { { "auto", "Auto" }, { "loading", "While Loading" }, { "disabled", "Off" }, { NULL, NULL } }, "auto" },
 	{ "arq_msx_channel_a", "PSG Channel A", NULL, "The sound chip's first channel.", NULL, "advanced", SWITCH_VALUES, "enabled" },
 	{ "arq_msx_channel_b", "PSG Channel B", NULL, "The sound chip's second channel.", NULL, "advanced", SWITCH_VALUES, "enabled" },
 	{ "arq_msx_channel_c", "PSG Channel C", NULL, "The sound chip's third channel.", NULL, "advanced", SWITCH_VALUES, "enabled" },
@@ -106,7 +116,7 @@ static struct retro_core_option_v2_category categories[] = {
 	{ "video", "Video", "The picture's borders." },
 	{ "input", "Input", "What controller 1 is." },
 	{ "input_keys", "Input: Keys", "The keys controller 1's other buttons press." },
-	{ "media", "Media and Saves", "The cartridge in the slot." },
+	{ "media", "Media and Saves", "The cartridge in the slot, and the floppy drive." },
 	{ "advanced", "Advanced", "Switches to mute sound channels, for ripping music." },
 	{ NULL, NULL, NULL },
 };
@@ -233,6 +243,10 @@ static void readOptions(void) {
 
 // --- The frontend
 
+#define CARTRIDGES "rom|mx1|mx2"
+#define DISKS "dsk|di1|di2"
+#define GAME_FILES CARTRIDGES "|" DISKS "|m3u"
+
 void retro_set_environment(retro_environment_t cb) {
 	environ_cb = cb;
 	static const struct retro_controller_description pads[] = { { "Joystick", RETRO_DEVICE_JOYPAD } };
@@ -259,7 +273,7 @@ void retro_get_system_info(struct retro_system_info* info) {
 	memset(info, 0, sizeof(*info));
 	info->library_name = "arqMSX";
 	info->library_version = "0.1";
-	info->valid_extensions = "rom|mx1|mx2";
+	info->valid_extensions = GAME_FILES;
 	info->need_fullpath = false;
 	info->block_extract = false;
 }
@@ -407,6 +421,7 @@ void retro_run(void) {
 		retro_get_system_av_info(&info);
 		environ_cb(RETRO_ENVIRONMENT_SET_SYSTEM_AV_INFO, &info);
 	}
+	disksFrame(msx.disk && msx.d.control & 0x80);
 	audio_batch_cb(msx.samples, (size_t) msx.soundFrames);
 	unsigned const width = shownWidth(), height = (unsigned) (MSX_HEIGHT - 2 * cropY);
 	int av = RETRO_AV_ENABLE_VIDEO;
@@ -508,6 +523,41 @@ static bool loadBios(int kind) {
 	return false;
 }
 
+// The floppy drive, by its interface's ROM under its usual names
+static bool loadDiskRom(void) {
+	static const char* const names[] = { "PHILIPSDISK.ROM", "PHILIPSDISK.rom", "philipsdisk.rom", "DISK.ROM", "DISK.rom", "disk.rom" };
+	for (size_t i = 0; i < sizeof(names) / sizeof(*names); i++) {
+		size_t size = 0;
+		uint8_t* const rom = arqSystemFile(environ_cb, names[i], &size);
+		bool const good = rom && msxSetDiskRom(&msx, rom, size);
+		free(rom);
+		if (good) {
+			return true;
+		}
+	}
+	return false;
+}
+
+static void insertDisk(struct ArqDisk* disk) {
+	msxSetDisk(&msx, disk, false);
+}
+
+// 720 KB as MSX-DOS formats it, with nothing on it: a program or BASIC finds an empty disk
+static uint8_t* blankDisk(size_t* size) {
+	static const uint8_t boot[] = { 0xEB, 0xFE, 0x90, 'a', 'r', 'q', 'M', 'S', 'X', ' ', ' ', 0, 2, 2, 1, 0, 2, 112, 0, 0xA0, 5, 0xF9, 3, 0, 9, 0, 2, 0,
+		0, 0, 0xC9 };
+	static const uint8_t table[] = { 0xF9, 0xFF, 0xFF };
+	*size = 1440 * 512;
+	uint8_t* const disk = calloc(1, *size);
+	if (disk) {
+		memcpy(disk, boot, sizeof(boot));
+		memcpy(disk + 512, table, sizeof(table));
+		memcpy(disk + 4 * 512, table, sizeof(table));
+		memset(disk + 14 * 512, 0xE5, *size - 14 * 512);
+	}
+	return disk;
+}
+
 static bool nameHas(const char* path, const char* const* words) {
 	const char* const slash = path ? strrchr(path, '/') : NULL;
 	const char* const name = slash ? slash + 1 : path ? path : "";
@@ -521,7 +571,7 @@ static bool nameHas(const char* path, const char* const* words) {
 
 // The game's names for where it was sold (No-Intro's, in brackets)
 static bool japanese(const char* path) {
-	static const char* const words[] = { "Japan", "Korea", "Asia", NULL };
+	static const char* const words[] = { "Japan", "Korea", "Asia", "(JP)", "(KR)", NULL };
 	return nameHas(path, words);
 }
 
@@ -531,15 +581,19 @@ static bool european(const char* path) {
 	return !japanese(path) && nameHas(path, words);
 }
 
+static char gamePath[4096];
+static bool gameOnDisk;
+
 // Every machine setting that applies on Restart
 static void setMachine(const char* path) {
 	const char* const region = optionValue(environ_cb, "arq_msx_region");
+	msx.holdCtrl = !gameOnDisk || optionIs(environ_cb, "arq_msx_ctrl", "disabled") ? 0 : optionIs(environ_cb, "arq_msx_ctrl", "loading") ? MSX_CTRL_FRAMES : 1;
 	msx.pal = region && !strcmp(region, "pal") ? true : region && !strcmp(region, "ntsc") ? false : european(path);
 	const char* const model = optionValue(environ_cb, "arq_msx_model");
 	const char* const dot = path ? strrchr(path, '.') : NULL;
 	bool const plus = model && !strcmp(model, "msx2plus");
 	bool const msx2 = plus || (model && !strcmp(model, "msx2")) ? true : model && !strcmp(model, "msx") ? false :
-		msx.cart[0].msx2 || (dot && !strcasecmp(dot, ".mx2"));
+		gameOnDisk || msx.cart[0].msx2 || (dot && !strcasecmp(dot, ".mx2"));
 	// The MSX2's clock starts at the player's
 	time_t const now = time(NULL);
 	const struct tm* const t = localtime(&now);
@@ -566,12 +620,11 @@ static void setMachine(const char* path) {
 	}
 }
 
-static char gamePath[4096];
 
 // The game, from memory, a file or the first cartridge in an archive
 static uint8_t* readGame(const struct retro_game_info* game, size_t* size) {
 	if (game->path && path_is_compressed_file(game->path) && !strchr(game->path, '#')) {
-		struct string_list* const games = file_archive_get_file_list(game->path, "rom|mx1|mx2");
+		struct string_list* const games = file_archive_get_file_list(game->path, CARTRIDGES);
 		void* data = NULL;
 		int64_t length = 0;
 		if (games && games->size) {
@@ -597,6 +650,22 @@ static uint8_t* readGame(const struct retro_game_info* game, size_t* size) {
 	return game->path ? arqReadFile(game->path, size) : NULL;
 }
 
+// Opens the game's disks, or a blank one for a cartridge
+static bool openDisks(const struct retro_game_info* game, const char* extensions, bool blankAlone) {
+	size_t size = 0;
+	uint8_t* const blank = blankDisk(&size);
+	struct DisksGame const how = { .extensions = extensions, .cylinders = MSX_CYLINDERS, .heads = 2, .insert = insertDisk,
+		.blank = blank, .blankSize = size, .blankAlone = blankAlone };
+	bool const good = blank && disksOpen(environ_cb, logger, game, &how);
+	free(blank);
+	return good;
+}
+
+// Whether a file that says it's a cartridge is really a disk's image: just its size, and with its boot sector
+static bool diskInside(const uint8_t* data, size_t size) {
+	return (size == 737280 || size == 368640) && data[0x15] >= 0xF8 && (data[0] == 0xEB || data[0] == 0xE9) && !data[0x0B] && data[0x0C] == 2;
+}
+
 bool retro_load_game(const struct retro_game_info* game) {
 	if (!game) {
 		return false;
@@ -612,12 +681,24 @@ bool retro_load_game(const struct retro_game_info* game) {
 	readOptions();
 	snprintf(gamePath, sizeof(gamePath), "%s", game->path ? game->path : "");
 	size_t size = 0;
-	uint8_t* rom = readGame(game, &size);
-	if (!rom) {
+	disksClose();
+	msxSetDiskRom(&msx, NULL, 0);
+	gameOnDisk = false;
+	uint8_t* rom = disksIs(gamePath, DISKS) ? NULL : readGame(game, &size);
+	if (!rom || diskInside(rom, size)) {
+		gameOnDisk = openDisks(game, rom ? DISKS "|" CARTRIDGES : DISKS, false);
+	}
+	if (gameOnDisk && !loadDiskRom()) {
+		free(rom);
+		disksClose();
+		arqLoadError(environ_cb, logger, "arqMSX", "a game on disk needs a disk ROM in the system folder: PHILIPSDISK.ROM or DISK.ROM");
+		return false;
+	}
+	if (!rom && !gameOnDisk) {
 		arqLoadError(environ_cb, logger, "arqMSX", "the game couldn't be read");
 		return false;
 	}
-	if (gamePath[0]) {
+	if (!gameOnDisk && gamePath[0]) {
 		void* data = rom;
 		char patch[256] = "";
 		int const patched = patchGame(gamePath, &data, &size, patch, sizeof(patch));
@@ -636,14 +717,27 @@ bool retro_load_game(const struct retro_game_info* game) {
 	msxUnload(&msx);
 	memset(&msx.m, 0, sizeof(msx.m));
 	memset(&msx.m2, 0, sizeof(msx.m2));
-	bool const fits = msxInsert(&msx, 0, rom, size, type);
+	bool const fits = gameOnDisk || msxInsert(&msx, 0, rom, size, type);
 	free(rom);
 	if (!fits) {
 		arqLoadError(environ_cb, logger, "arqMSX", "this isn't a cartridge it knows how to run (%u bytes)", (unsigned) size);
 		return false;
 	}
+	const char* const drive = optionValue(environ_cb, "arq_msx_drive");
+	bool const wanting = drive && !strcmp(drive, "enabled") ? true : drive && !strcmp(drive, "disabled") ? false : msx.cart[0].usesDisk;
+	if (!gameOnDisk && wanting && loadDiskRom() && !openDisks(game, DISKS, true)) {
+		msxSetDiskRom(&msx, NULL, 0);
+	}
 	setMachine(gamePath);
-	if (logger) {
+	if (gameOnDisk && msx.cbios) {
+		retro_unload_game();
+		arqLoadError(environ_cb, logger, "arqMSX", "a game on disk needs an MSX2 BIOS in the system folder: MSX2.ROM and MSX2EXT.ROM");
+		return false;
+	}
+	if (gameOnDisk && logger) {
+		logger(RETRO_LOG_INFO, "arqMSX: %s, %u disk%s, %s\n", msx.plus ? "MSX2+" : msx.msx2 ? "MSX2" : "MSX", disksCount(), disksCount() == 1 ? "" : "s",
+			msx.pal ? "50 Hz" : "60 Hz");
+	} else if (logger) {
 		logger(RETRO_LOG_INFO, "arqMSX: %s, %08X, %s%s, %u KB, %s\n", msx.plus ? "MSX2+" : msx.msx2 ? "MSX2" : "MSX", msx.cart[0].crc, cartTypeName(msx.cart[0].type),
 			msx.cart[0].known ? "" : " (guessed)", msx.cart[0].fileSize >> 10, msx.pal ? "50 Hz" : "60 Hz");
 	}
@@ -661,6 +755,9 @@ bool retro_load_game_special(unsigned type, const struct retro_game_info* info, 
 }
 
 void retro_unload_game(void) {
+	disksClose();
+	msxSetDiskRom(&msx, NULL, 0);
+	gameOnDisk = false;
 	msxUnload(&msx);
 	loaded = false;
 	oskUse(NULL, 0);
@@ -678,20 +775,22 @@ void retro_reset(void) {
 }
 
 size_t retro_serialize_size(void) {
-	return loaded ? msxStateSize(&msx) + OSK_STATE_SIZE : 0;
+	return loaded ? msxStateSize(&msx) + OSK_STATE_SIZE + disksStateSize() : 0;
 }
 
 bool retro_serialize(void* data, size_t size) {
-	if (!loaded || size < msxStateSize(&msx) + OSK_STATE_SIZE) {
+	if (!loaded || size < retro_serialize_size()) {
 		return false;
 	}
 	msxSaveState(&msx, data);
 	oskSave((uint8_t*) data + msxStateSize(&msx));
-	return true;
+	return disksSave((uint8_t*) data + msxStateSize(&msx) + OSK_STATE_SIZE);
 }
 
 bool retro_unserialize(const void* data, size_t size) {
-	if (!loaded || size < msxStateSize(&msx) + OSK_STATE_SIZE || !msxLoadState(&msx, data, msxStateSize(&msx))) {
+	// (The disks first: the machine's part has a place on the one that's in)
+	if (!loaded || size < retro_serialize_size() ||
+		!disksLoad((const uint8_t*) data + msxStateSize(&msx) + OSK_STATE_SIZE, disksStateSize()) || !msxLoadState(&msx, data, msxStateSize(&msx))) {
 		return false;
 	}
 	oskLoad((const uint8_t*) data + msxStateSize(&msx), OSK_STATE_SIZE);
