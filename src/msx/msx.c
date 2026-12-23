@@ -116,7 +116,7 @@ static uint8_t psgPort(int port) {
 	}
 	lines &= (uint8_t) (0x0F | (b >> (2 * n) & 3) << 4);
 	// Bit 6: the keyboard isn't laid out by the kana's order; bit 7: the tape's input
-	return lines | 0x40;
+	return (uint8_t) (lines | 0x40 | (msx->tape ? tapeLevel(msx) << 7 : 0));
 }
 
 #define AY8910_NAME(x) msxPsg##x
@@ -519,6 +519,9 @@ static void setPortC(struct Msx* o, uint8_t v) {
 	if ((o->m.portC ^ v) & 0x80) {
 		msxSoundTo(o, o->m.clock);
 	}
+	if (o->tape && ((o->m.portC ^ v) & 0x10)) {
+		tapeTo(o, o->m.clock);
+	}
 	o->m.portC = v;
 }
 
@@ -604,7 +607,8 @@ uint8_t msxPortRead(struct Msx* o, uint8_t port) {
 	case 0xA9: {
 		unsigned const row = m->portC & 15;
 		uint8_t const held = o->disk && o->d.read < o->holdCtrl && row == MSX_KEY_CTRL >> 3 ? 1u << (MSX_KEY_CTRL & 7) : 0;
-		return row < MSX_KEY_ROWS ? (uint8_t) ~(o->keys[row] | held) : 0xFF;
+		// (A key pressed as it starts would be in the way of the tape's command)
+		return row < MSX_KEY_ROWS && !(o->tape && tapeToStart(o)) ? (uint8_t) ~(o->keys[row] | held) : 0xFF;
 	}
 	case 0xAA:
 		return m->portC;
@@ -754,6 +758,9 @@ void msxRunFrame(struct Msx* o) {
 				turboRun(o);
 				continue;
 			}
+			if (o->tape && (m->cpu.pc == o->tapeIn || m->cpu.pc == o->tapeOn)) {
+				tapeRoutine(o);
+			}
 			bool const irq = m->irq || otherIrq(o);
 			if (irq && z80Irq(0xFF)) {
 				m->clock += MSX_CPU;  // the acknowledge is an opcode fetch too
@@ -783,6 +790,9 @@ void msxRunFrame(struct Msx* o) {
 	}
 	if (o->turbo) {
 		turboFrame(o, frame);
+	}
+	if (o->tape) {
+		tapeFrame(o, frame);
 	}
 	m->clock -= frame;
 	m->vdpClock -= frame;
@@ -999,6 +1009,7 @@ void msxReset(struct Msx* o) {
 	msxOpllPower(&o->f.chip);
 	o->f.left = MUSIC_CLOCKS;
 	audioPower(o);
+	tapePower(o);
 	cartReset(&o->cart[0], &m->cart[0]);
 	cartReset(&o->cart[1], &m->cart[1]);
 	if (o->turbo) {
@@ -1075,17 +1086,21 @@ static size_t audioAt(const struct Msx* o) {
 	return musicAt(o) + (hasMusic(o) ? sizeof(struct MsxMusic) : 0);
 }
 
-static size_t soundRamAt(const struct Msx* o) {
+static size_t tapeAt(const struct Msx* o) {
 	return audioAt(o) + (o->audio ? sizeof(struct MsxAudio) : 0);
+}
+
+static size_t soundRamAt(const struct Msx* o) {
+	return tapeAt(o) + (o->tape ? sizeof(struct MsxTape) : 0);
 }
 
 size_t msxStateSize(const struct Msx* o) {
 	return soundRamAt(o) + (hasSoundCart(o) ? CART_SOUND_RAM : 0) + (o->disk ? sizeof(struct MsxDisk) : 0);
 }
 
-// What's in it beside the machine: a drive, MSX-MUSIC, both, and those with MSX-AUDIO
+// What's in it beside the machine: a drive, MSX-MUSIC, both, those with MSX-AUDIO, and all of them with a tape
 static char stateParts(const struct Msx* o) {
-	return "0DMBadmb"[(o->disk ? 1 : 0) + (hasMusic(o) ? 2 : 0) + (o->audio ? 4 : 0)];
+	return "0DMBadmbTUVWtuvw"[(o->disk ? 1 : 0) + (hasMusic(o) ? 2 : 0) + (o->audio ? 4 : 0) + (o->tape ? 8 : 0)];
 }
 
 void msxSaveState(const struct Msx* o, uint8_t* out) {
@@ -1106,6 +1121,9 @@ void msxSaveState(const struct Msx* o, uint8_t* out) {
 	}
 	if (o->audio) {
 		memcpy(out + audioAt(o), &o->a, sizeof(o->a));
+	}
+	if (o->tape) {
+		memcpy(out + tapeAt(o), &o->c, sizeof(o->c));
 	}
 	if (hasSoundCart(o)) {
 		memcpy(out + soundRamAt(o), o->soundRam, CART_SOUND_RAM);
@@ -1196,6 +1214,10 @@ bool msxLoadState(struct Msx* o, const uint8_t* in, size_t size) {
 	if (o->audio) {
 		memcpy(&o->a, in + audioAt(o), sizeof(o->a));
 		audioLoaded(o);
+	}
+	if (o->tape) {
+		memcpy(&o->c, in + tapeAt(o), sizeof(o->c));
+		tapeLoaded(o, frame);
 	}
 	if (hasSoundCart(o)) {
 		memcpy(o->soundRam, in + soundRamAt(o), CART_SOUND_RAM);

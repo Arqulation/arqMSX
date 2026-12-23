@@ -11,7 +11,7 @@ in its place from the system folder:
 
 | File | What it is |
 |---|---|
-| `msx.rom` | An international MSX's BIOS and BASIC, 32 KB |
+| `msx.rom` | An international MSX's BIOS and BASIC, 32 KB: games on tape (`.cas`) need it, or an MSX2's |
 | `msxj.rom` | A Japanese MSX's |
 | `msx.zip` | Both, under those names |
 | `MSX2.ROM` and `MSX2EXT.ROM` | An international MSX2's BIOS and its second ROM |

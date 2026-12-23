@@ -482,6 +482,72 @@ static void audio(void) {
 	free(first), free(second);
 }
 
+// A cassette: its pulses at the PSG while the motor turns, the BIOS's routines served at once, and its states
+static void tape(void) {
+	static const uint8_t image[] = { 0x1F, 0xA6, 0xDE, 0xBA, 0xCC, 0x13, 0x7D, 0x74, 0xA5, 0x5A, 0xFF,
+		0x1F, 0xA6, 0xDE, 0xBA, 0xCC, 0x13, 0x7D, 0x74, 0x42 };
+	struct ArqTape* const t = arqTapeOpen(image, sizeof(image));
+	fresh();
+	msxSetTape(&o, t);
+	msxPower(&o);
+	msxPortWrite(&o, 0xAB, 0x82);
+	msxPortWrite(&o, 0xAA, 0x50);
+	msxPortWrite(&o, 0xA0, 14);
+	// Stopped, it stays; turning, half waves of 2400 Hz, 2237 clocks each
+	int edges[2] = { 0, 0 };
+	for (int on = 0; on < 2; on++) {
+		msxPortWrite(&o, 0xAA, on ? 0x40 : 0x50);
+		uint8_t last = msxPortRead(&o, 0xA2) & 0x80;
+		for (int i = 0; i < 1000; i++) {
+			o.m.clock += 100;
+			uint8_t const now = msxPortRead(&o, 0xA2) & 0x80;
+			edges[on] += now != last;
+			last = now;
+		}
+	}
+	CHECK(edges[0] == 0 && edges[1] >= 44 && edges[1] <= 45);
+	// The BIOS's own routines, called with 1234 to come back to
+	o.fastTape = true;
+	static const int wanted[] = { -1, 0xA5, 0x5A, 0xFF, -2, -1, 0x42 };  // (-1 the header tone, -2 nothing there)
+	for (int i = 0; i < 7; i++) {
+		o.m.cpu.sp = 0xE000;
+		msxPortWrite(&o, 0xA8, 0xFC);
+		msxBusWrite(&o, 0xE000, 0x34), msxBusWrite(&o, 0xE001, 0x12);
+		uint16_t const from = o.m.cpu.pc = wanted[i] == -1 ? o.tapeOn : o.tapeIn;
+		o.m.cpu.cf = 1;
+		tapeRoutine(&o);
+		if (wanted[i] < 0) {
+			CHECK(o.m.cpu.pc == from);
+		} else {
+			CHECK(o.m.cpu.pc == 0x1234 && o.m.cpu.sp == 0xE002 && o.m.cpu.af.byte.hi == wanted[i] && !o.m.cpu.cf);
+		}
+	}
+	// No key gets there before the command that loads it
+	o.keys[0] = 1;
+	o.startTape = true, o.cbios = false;
+	CHECK(msxPortRead(&o, 0xA9) == 0xFF);
+	o.c.waited = 100;
+	CHECK(msxPortRead(&o, 0xA9) == 0xFE);
+	o.keys[0] = 0, o.startTape = false;
+	size_t const size = msxStateSize(&o);
+	uint8_t *const first = malloc(size), *const second = malloc(size);
+	msxSetTape(&o, t);
+	o.m.cpu.halt = 1, o.m.cpu.iff1 = 0;
+	msxRunFrame(&o);
+	msxSaveState(&o, first);
+	msxRunFrame(&o);
+	msxSaveState(&o, second);
+	memset(&o.c, 0xA5, sizeof(o.c));
+	CHECK(msxLoadState(&o, first, size));
+	msxRunFrame(&o);
+	msxSaveState(&o, first);
+	CHECK(!memcmp(first, second, size));
+	msxSetTape(&o, NULL);
+	CHECK(!msxLoadState(&o, second, size));
+	free(first), free(second);
+	arqTapeClose(t);
+}
+
 static void soundCart(void) {
 	fresh();
 	msx2SetCbios(&o);
@@ -788,6 +854,7 @@ int main(void) {
 	music();
 	fmPac();
 	audio();
+	tape();
 	soundCart();
 	drive();
 	turbo();

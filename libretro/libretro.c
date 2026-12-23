@@ -8,6 +8,7 @@
 #include "options.h"
 #include "osk.h"
 #include "patch.h"
+#include "tapes.h"
 #include "crc32.h"
 #include "msx/msx.h"
 
@@ -108,6 +109,13 @@ static struct retro_core_option_v2_definition optionDefinitions[] = {
 		NULL, "media", { { "auto", "Auto" }, { "plain", "Plain ROM" }, { "ascii8", "ASCII 8K" }, { "ascii16", "ASCII 16K" },
 			{ "ascii8_sram", "ASCII 8K with SRAM" }, { "ascii16_sram", "ASCII 16K with SRAM" }, { "konami", "Konami" },
 			{ "konami_scc", "Konami SCC" }, { NULL, NULL } }, "auto" },
+	{ "arq_msx_autostart", "Start Tapes", NULL,
+		"Types the command that loads a tape once BASIC is ready. Off: type it yourself. Applies on Restart.",
+		NULL, "media", SWITCH_VALUES, "enabled" },
+	{ "arq_msx_tape_loading", "Tape Loading", NULL,
+		"Fast: the computer's own loader has the tape's bytes at once, and a game's own plays the tape several times "
+		"faster. Real Time: as long as the tape took.",
+		NULL, "media", { { "fast", "Fast" }, { "real", "Real Time" }, { NULL, NULL } }, "fast" },
 	{ "arq_msx_drive", "Floppy Drive", NULL,
 		"Auto: for a game on disk, and for a cartridge that uses one (often to save on), which starts with a "
 		"blank disk in. On: always. Off: only for a game on disk. It needs a disk ROM in the system folder. "
@@ -134,7 +142,7 @@ static struct retro_core_option_v2_category categories[] = {
 	{ "audio", "Audio", "The FM sound chip and the sound cartridge." },
 	{ "input", "Input", "What controller 1 is." },
 	{ "input_keys", "Input: Keys", "The keys controller 1's other buttons press." },
-	{ "media", "Media and Saves", "The cartridge in the slot, and the floppy drive." },
+	{ "media", "Media and Saves", "The cartridge in the slot, tapes and the floppy drive." },
 	{ "advanced", "Advanced", "Switches to mute sound channels, for ripping music." },
 	{ NULL, NULL, NULL },
 };
@@ -251,6 +259,7 @@ static void readOptions(void) {
 		{ "arq_msx_channel_click", MSX_MUTE_CLICK }, { "arq_msx_channel_cart", MSX_MUTE_CART },
 		{ "arq_msx_channel_music", MSX_MUTE_MUSIC }, { "arq_msx_channel_pcm", MSX_MUTE_PCM }, { "arq_msx_channel_audio", MSX_MUTE_AUDIO },
 	};
+	msx.fastTape = !optionIs(environ_cb, "arq_msx_tape_loading", "real");
 	msx.muted = 0;
 	for (size_t i = 0; i < sizeof(channels) / sizeof(*channels); i++) {
 		msx.muted |= optionIs(environ_cb, channels[i].key, "disabled") ? channels[i].bit : 0;
@@ -264,7 +273,7 @@ static void readOptions(void) {
 
 #define CARTRIDGES "rom|mx1|mx2"
 #define DISKS "dsk|di1|di2|dmk"
-#define GAME_FILES CARTRIDGES "|" DISKS "|m3u"
+#define GAME_FILES CARTRIDGES "|" DISKS "|cas|m3u"
 
 void retro_set_environment(retro_environment_t cb) {
 	environ_cb = cb;
@@ -425,6 +434,9 @@ static void readInput(void) {
 	}
 }
 
+// Frames run for each one shown while a tape is read, with Tape Loading on Fast
+enum { FAST_FRAMES = 8 };
+
 void retro_run(void) {
 	input_poll_cb();
 	bool updated = false;
@@ -434,6 +446,9 @@ void retro_run(void) {
 	readInput();
 	bool const pal = msx.pal;
 	msxRunFrame(&msx);
+	for (int i = 1; i < FAST_FRAMES && msx.fastTape && msxTapeRuns(&msx); i++) {
+		msxRunFrame(&msx);
+	}
 	if (msx.pal != pal) {
 		// A program has changed the MSX2's VDP between 50 and 60 Hz
 		struct retro_system_av_info info;
@@ -704,7 +719,7 @@ static bool european(const char* path) {
 }
 
 static char gamePath[4096];
-static bool gameOnDisk;
+static bool gameOnDisk, gameOnTape;
 static uint32_t firstDisk;  // the CRC-32 of the disk the game started with
 
 // Every machine setting that applies on Restart
@@ -719,7 +734,7 @@ static void setBiosFor(const char* path) {
 	bool const plus = model && !strcmp(model, "msx2plus");
 	bool const cbios = optionIs(environ_cb, "arq_msx_bios", "cbios");
 	bool const known = gameOnDisk && (!model || !strcmp(model, "auto")) && msxWantsTurbo(firstDisk);
-	bool const msx2 = plus || (model && !strcmp(model, "msx2")) ? true : model && !strcmp(model, "msx") ? false :
+	bool const msx2 = plus || (model && (!strcmp(model, "msx2") || !strcmp(model, "turbor"))) ? true : model && !strcmp(model, "msx") ? false :
 		gameOnDisk || msx.cart[0].msx2 || msxWantsAudio(msx.cart[0].crc) || (dot && !strcasecmp(dot, ".mx2"));
 	// The MSX2's clock starts at the player's
 	time_t const now = time(NULL);
@@ -728,7 +743,7 @@ static void setBiosFor(const char* path) {
 		int const date[7] = { t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, t->tm_wday, t->tm_hour, t->tm_min, t->tm_sec > 59 ? 59 : t->tm_sec };
 		memcpy(msx.date, date, sizeof(date));
 	}
-	if (known || (model && !strcmp(model, "turbor"))) {
+	if (known || (model && !strcmp(model, "turbor") && !gameOnTape)) {
 		if (loadTurbo()) {
 			msx.music = !optionIs(environ_cb, "arq_msx_music", "disabled");
 			loadKanji();
@@ -766,6 +781,7 @@ static void setMachine(const char* path) {
 	if (!drive && !msx.disk && disksCount()) {
 		loadDiskRom();  // (the turbo R's own went with it)
 	}
+	msx.startTape = !optionIs(environ_cb, "arq_msx_autostart", "disabled");
 	const char* const audio = optionValue(environ_cb, "arq_msx_audio");
 	msx.audio = audio && !strcmp(audio, "enabled") ? true : audio && !strcmp(audio, "disabled") ? false : msxWantsAudio(gameOnDisk ? firstDisk : msx.cart[0].crc);
 	const char* const sound = optionValue(environ_cb, "arq_msx_sound_cartridge");
@@ -813,6 +829,10 @@ static bool openDisks(const struct retro_game_info* game, const char* extensions
 	return good;
 }
 
+static void insertTape(struct ArqTape* tape) {
+	msxSetTape(&msx, tape);
+}
+
 // Whether a file that says it's a cartridge is really a disk's image: just its size, and with its boot sector
 static bool diskInside(const uint8_t* data, size_t size) {
 	return (size == 737280 || size == 368640) && data[0x15] >= 0xF8 && (data[0] == 0xEB || data[0] == 0xE9) && !data[0x0B] && data[0x0C] == 2;
@@ -836,19 +856,22 @@ bool retro_load_game(const struct retro_game_info* game) {
 	disksClose();
 	msxSetDiskRom(&msx, NULL, 0);
 	gameOnDisk = false;
-	uint8_t* rom = disksIs(gamePath, DISKS) ? NULL : readGame(game, &size);
-	if (!rom || diskInside(rom, size)) {
+	gameOnTape = tapesOpen(environ_cb, game, insertTape);
+	uint8_t* rom = gameOnTape || disksIs(gamePath, DISKS) ? NULL : readGame(game, &size);
+	if (gameOnTape) {
+		firstDisk = 0;
+	} else if (!rom || diskInside(rom, size)) {
 		gameOnDisk = openDisks(game, rom ? DISKS "|" CARTRIDGES : DISKS, false);
 		firstDisk = gameOnDisk && msx.drives.disk[0] ? arqDiskCrc(msx.drives.disk[0]) : 0;
 	}
 	if (gameOnDisk) {
 		loadDiskRom();
 	}
-	if (!rom && !gameOnDisk) {
+	if (!rom && !gameOnDisk && !gameOnTape) {
 		arqLoadError(environ_cb, logger, "arqMSX", "the game couldn't be read");
 		return false;
 	}
-	if (!gameOnDisk && gamePath[0]) {
+	if (rom && !gameOnDisk && gamePath[0]) {
 		void* data = rom;
 		char patch[256] = "";
 		int const patched = patchGame(gamePath, &data, &size, patch, sizeof(patch));
@@ -867,7 +890,7 @@ bool retro_load_game(const struct retro_game_info* game) {
 	msxUnload(&msx);
 	memset(&msx.m, 0, sizeof(msx.m));
 	memset(&msx.m2, 0, sizeof(msx.m2));
-	bool const fits = gameOnDisk || msxInsert(&msx, 0, rom, size, type);
+	bool const fits = gameOnDisk || gameOnTape || msxInsert(&msx, 0, rom, size, type);
 	free(rom);
 	if (!fits) {
 		arqLoadError(environ_cb, logger, "arqMSX", "this isn't a cartridge it knows how to run (%u bytes)", (unsigned) size);
@@ -885,12 +908,19 @@ bool retro_load_game(const struct retro_game_info* game) {
 		arqLoadError(environ_cb, logger, "arqMSX", "a game on disk needs a disk ROM in the system folder: PHILIPSDISK.ROM or DISK.ROM");
 		return false;
 	}
+	if (gameOnTape && msx.cbios) {
+		retro_unload_game();
+		arqLoadError(environ_cb, logger, "arqMSX", "a game on tape needs an MSX's BIOS in the system folder: msx.rom, or MSX2.ROM and MSX2EXT.ROM");
+		return false;
+	}
 	if (gameOnDisk && msx.cbios) {
 		retro_unload_game();
 		arqLoadError(environ_cb, logger, "arqMSX", "a game on disk needs an MSX2 BIOS in the system folder: MSX2.ROM and MSX2EXT.ROM");
 		return false;
 	}
-	if (gameOnDisk && logger) {
+	if (gameOnTape && logger) {
+		logger(RETRO_LOG_INFO, "arqMSX: %s, %u tape%s, %s\n", msx.plus ? "MSX2+" : msx.msx2 ? "MSX2" : "MSX", tapesCount(), tapesCount() == 1 ? "" : "s", msx.pal ? "50 Hz" : "60 Hz");
+	} else if (gameOnDisk && logger) {
 		logger(RETRO_LOG_INFO, "arqMSX: %s, %u disk%s, %s\n", msx.turbo ? "MSX turbo R" : msx.plus ? "MSX2+" : msx.msx2 ? "MSX2" : "MSX", disksCount(), disksCount() == 1 ? "" : "s",
 			msx.pal ? "50 Hz" : "60 Hz");
 	} else if (logger) {
@@ -912,6 +942,8 @@ bool retro_load_game_special(unsigned type, const struct retro_game_info* info, 
 
 void retro_unload_game(void) {
 	disksClose();
+	tapesClose();
+	gameOnTape = false;
 	msxSetDiskRom(&msx, NULL, 0);
 	gameOnDisk = false;
 	msxUnload(&msx);
@@ -931,7 +963,7 @@ void retro_reset(void) {
 }
 
 size_t retro_serialize_size(void) {
-	return loaded ? msxStateSize(&msx) + OSK_STATE_SIZE + disksStateSize() : 0;
+	return loaded ? msxStateSize(&msx) + OSK_STATE_SIZE + disksStateSize() + (gameOnTape ? 1 : 0) : 0;
 }
 
 bool retro_serialize(void* data, size_t size) {
@@ -940,12 +972,15 @@ bool retro_serialize(void* data, size_t size) {
 	}
 	msxSaveState(&msx, data);
 	oskSave((uint8_t*) data + msxStateSize(&msx));
+	if (gameOnTape) {
+		((uint8_t*) data)[retro_serialize_size() - 1] = tapesSave();
+	}
 	return disksSave((uint8_t*) data + msxStateSize(&msx) + OSK_STATE_SIZE);
 }
 
 bool retro_unserialize(const void* data, size_t size) {
-	// (The disks first: the machine's part has a place on the one that's in)
-	if (!loaded || size < retro_serialize_size() ||
+	// (The disks and the tape first: the machine's part has a place on the one that's in)
+	if (!loaded || size < retro_serialize_size() || (gameOnTape && !tapesLoad(((const uint8_t*) data)[retro_serialize_size() - 1])) ||
 		!disksLoad((const uint8_t*) data + msxStateSize(&msx) + OSK_STATE_SIZE, disksStateSize()) || !msxLoadState(&msx, data, msxStateSize(&msx))) {
 		return false;
 	}

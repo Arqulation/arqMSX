@@ -10,6 +10,7 @@
 #include "opll.h"
 #include "r800.h"
 #include "rp5c01.h"
+#include "tape.h"
 #include "tms9918.h"
 #include "upd765.h"
 #include "v9938.h"
@@ -160,6 +161,15 @@ struct MsxAudio {
 	uint8_t memory[MSX_AUDIO_RAM];
 };
 
+// The cassette, saved after that: where it is, the clock it has got to and those until its next pulse; what it gives;
+// the times it was listened to in this frame and the last; and the frames BASIC has waited for a command
+struct MsxTape {
+	struct ArqTapeAt at;
+	int32_t clock, left;
+	uint8_t level, ended, waited;
+	uint16_t reads, busy;
+};
+
 // The floppy interfaces, each with a WD2793: Philips's, which Sony and others have too, its registers at 7FF8;
 // National's, at 7FB8; and Microsol's, on ports D0 to D4
 enum MsxDiskKind { MSX_DISK_PHILIPS, MSX_DISK_NATIONAL, MSX_DISK_MICROSOL, MSX_DISK_TURBO };
@@ -170,11 +180,16 @@ struct Msx {
 	struct MsxTurbo t;
 	struct MsxMusic f;
 	struct MsxAudio a;
+	struct MsxTape c;
 	struct MsxDisk d;
 	// MSX-MUSIC's ROM, in slot 3's fourth part: an MSX2 has it, with music set
 	uint8_t musicRom[0x4000];
 	bool music;
 	bool audio;  // MSX-AUDIO is there
+	// The tape in the recorder, its owner's (msxSetTape). Its bytes are to come at once, and it's to be started at BASIC
+	struct ArqTape* tape;
+	bool fastTape, startTape;
+	uint16_t tapeOn, tapeIn;  // the BIOS's routines for a header tone and a byte
 	uint8_t soundRam[CART_SOUND_RAM];  // the sound cartridge's, saved with it there
 	// The interface's ROM, in slot 3's third part on an MSX2 and slot 2 on an MSX; and the disks in its drives,
 	// which are whoever put them there's
@@ -239,6 +254,10 @@ bool msxSetDiskRom(struct Msx*, const uint8_t* rom, size_t size);
 // The disk in the drive, NULL for none: from then on the machine reads and writes it. The caller keeps what's
 // written in its states (arqDiskChangesSave), and puts it back before msxLoadState.
 void msxSetDisk(struct Msx*, struct ArqDisk* disk, bool protect);
+// A cassette, at its start, NULL for none. The turbo R has nowhere for one.
+void msxSetTape(struct Msx*, struct ArqTape* tape);
+// Whether a program is listening to it, for a frontend that would run faster then
+bool msxTapeRuns(const struct Msx*);
 // Whether a game is one to start with Ctrl held, by its first disk's arqDiskCrc
 bool msxWantsCtrl(uint32_t crc);
 // Or one that needs a turbo R

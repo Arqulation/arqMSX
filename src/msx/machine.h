@@ -66,6 +66,20 @@ static inline bool audioIrq(const struct Msx* o) {
 	return o->audio && (o->a.chip.status & 0x78);
 }
 
+// The cassette (tape.c), all only with one in: up to a clock of this frame; what it gives the port now; the processor at
+// one of the BIOS's two routines; the frame over; and at the start, stopped
+void tapeTo(struct Msx*, int32_t clock);
+uint8_t tapeLevel(struct Msx*);
+void tapeRoutine(struct Msx*);
+void tapeFrame(struct Msx*, int32_t frame);
+void tapePower(struct Msx*);
+void tapeLoaded(struct Msx*, int32_t frame);
+// Whether the command that loads it is still to be typed
+enum { TAPE_TYPE_AFTER = 20 };  // frames BASIC has waited for one
+static inline bool tapeToStart(const struct Msx* o) {
+	return o->startTape && !o->cbios && o->c.waited <= TAPE_TYPE_AFTER;
+}
+
 // The interrupts beside the VDP's
 static inline bool otherIrq(const struct Msx* o) {
 	return (o->turbo && turboIrq(o)) || audioIrq(o);

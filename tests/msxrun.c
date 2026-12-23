@@ -15,6 +15,7 @@
 //   CART2=file      a cartridge in slot 2
 //   DISKROM=file    a floppy drive, by its interface's ROM
 //   DISK=file       the disk in it
+//   TAPE=file       a cassette, started at BASIC's prompt; REALTAPE=1 plays it as long as it is
 //   SOUND=1         Konami's sound cartridge, in slot 1 without another there, else 2
 //   PAC=file        the FM-PAC, by its ROM, in slot 2; what it saved is told of at the end
 //   MUSIC=file      MSX-MUSIC, by its ROM, or C-BIOS's for "-"
@@ -164,6 +165,17 @@ int main(int argc, char** argv) {
 		free(rom);
 	}
 	msx.audio = getenv("AUDIO") != NULL;
+	if (getenv("TAPE")) {
+		uint8_t* const image = readFile(getenv("TAPE"), &size);
+		struct ArqTape* const tape = image ? arqTapeOpen(image, size) : NULL;
+		free(image);
+		if (!tape) {
+			printf("bad tape\n");
+			return 1;
+		}
+		msxSetTape(&msx, tape);
+		msx.startTape = true, msx.fastTape = !getenv("REALTAPE");
+	}
 	if (getenv("KANJI")) {
 		msx.kanji = readFile(getenv("KANJI"), &msx.kanjiSize);
 	}
@@ -206,6 +218,7 @@ int main(int argc, char** argv) {
 	uLong pictures = crc32(0, NULL, 0), sounds = pictures, last = 0;
 	static uLong seen[300];
 	int different = 0, at = -1, best = 0, bestAt = 0;
+	int lastTape = 0, tapeFrames = 0;
 	char line[128];
 	for (int frame = 0; frame < frames; frame++) {
 		while (input && at <= frame) {
@@ -220,7 +233,7 @@ int main(int argc, char** argv) {
 			at = fgets(line, sizeof(line), input) ? atoi(line) : frames;
 		}
 		if (playing) {
-			play(frame);
+			play(msx.tape ? frame - lastTape - 1 : frame);  // (300 frames after the tape was last listened to)
 		}
 		if (states && frame % 60 == 59) {
 			msxSaveState(&msx, state);
@@ -231,12 +244,21 @@ int main(int argc, char** argv) {
 			memset(&msx.m, 0xA5, sizeof(msx.m));
 			memset(&msx.m2, 0xA5, sizeof(msx.m2));
 			memset(&msx.d, 0xA5, sizeof(msx.d));
+			memset(&msx.t, 0xA5, sizeof(msx.t));
+			memset(&msx.f, 0xA5, sizeof(msx.f));
+			memset(&msx.a, 0xA5, sizeof(msx.a));
+			memset(&msx.c, 0xA5, sizeof(msx.c));
+			memset(msx.soundRam, 0xA5, sizeof(msx.soundRam));
 			if ((disk && !arqDiskChangesLoad(disk, changes, changesSize)) || !msxLoadState(&msx, state, msxStateSize(&msx))) {
 				printf("state refused\n");
 				return 1;
 			}
 		}
 		msxRunFrame(&msx);
+		if (msx.tape && (msx.c.waited <= 20 || msxTapeRuns(&msx))) {
+			lastTape = frame;
+			tapeFrames += msxTapeRuns(&msx);
+		}
 		size_t const bytes = (size_t) msx.soundFrames * 4;
 		uLong const soundNow = crc32(crc32(0, NULL, 0), (const Bytef*) msx.samples, (uInt) bytes);
 		sounds = crc32(sounds, (const Bytef*) msx.samples, (uInt) bytes);
@@ -329,6 +351,12 @@ int main(int argc, char** argv) {
 			bytes += msx.m.cart[1].sram[i] != 0;
 		}
 		printf("  FM-PAC: %d bytes kept, its chip %s\n", bytes, msx.f.used ? "used" : "not used");
+	}
+	if (msx.tape) {
+		unsigned const line = msxPeek(&msx, 0xF41C) | (unsigned) msxPeek(&msx, 0xF41D) << 8;
+		printf("  %s, last error %u in %u\n", line == 0xFFFF && !msx.m.cpu.iff1 == 0 ? "at BASIC's prompt or in machine code" : "a BASIC program runs, or none", msxPeek(&msx, 0xF414), msxPeek(&msx, 0xF6B3) | (unsigned) msxPeek(&msx, 0xF6B4) << 8);
+		printf("  tape: block %u of %u, byte %u of %u, %s, %d frames of it%s\n", msx.c.at.block, msx.tape->count, msx.c.at.byte,
+			msx.c.at.block < msx.tape->count ? msx.tape->blocks[msx.c.at.block].size : 0, msx.m.portC & 0x10 ? "stopped" : "turning", tapeFrames, msx.c.waited > 20 ? "" : ", never started");
 	}
 	if (msx.audio) {
 		int sample = 0;
