@@ -33,7 +33,7 @@ the controller.
 ## 3. Disks and MSX2+
 
 - [x] The WD2793 family (new in Arqulators), wired as Philips's and Sony's drives have it
-- [ ] The other makers' ways of wiring it (National's, Microsol's)
+- [x] The other makers' ways of wiring it (National's, Microsol's)
 - [x] .dsk images, with what's written kept beside the saves; disk swapping and playlists
 - [ ] Every disk game to hand starts and answers input
       1,506 first disks were tried. These still stop or show nothing: 02B05C62, 02644601, 2990B188, 33575926,
@@ -42,7 +42,7 @@ the controller.
       60FED079
 - [x] The V9958, and the MSX2+ with its cartridges
 - [x] MSX-MUSIC on the YM2413 (Arqulators'), and Konami's sound cartridge with the SCC-I
-- [ ] The FM-PAC, with the memory it saves games in
+- [x] The FM-PAC, with the memory it saves games in
 - [x] Track images (.dmk), for disks whose format a .dsk can't hold
 
 ## 4. turbo R and the rest

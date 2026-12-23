@@ -32,6 +32,7 @@ enum CartType {
 	CART_WRITE_ONCE,      // ASCII's 8 KB banks, each set once until 9000 is written
 	CART_SWAPPED,         // plain, three data lines exchanged when bit 2 of a write says so
 	CART_SCRAMBLED,       // 8 KB banks, its data lines scrambled once its program has started
+	CART_FMPAC,           // the FM-PAC: MSX-MUSIC, 16 KB banks of ROM and the 8 KB games are saved in
 	CART_SOUND,           // no ROM: Konami's sound cartridge, 128 KB of RAM and the SCC-I
 	CART_TYPES,
 };

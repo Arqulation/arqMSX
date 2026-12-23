@@ -18,7 +18,8 @@ in its place from the system folder:
 | `MSX2J.rom` and `MSX2JEXT.rom` | A Japanese MSX2's |
 | `MSX2P.ROM` and `MSX2PEXT.ROM` | An MSX2+'s, for the Computer option's MSX2+ |
 | `MSX2PMUS.ROM` | MSX-MUSIC's, which a few games need for their FM music |
-| `PHILIPSDISK.ROM` or `DISK.ROM` | A floppy drive's, for games on disk (with an MSX2's two) |
+| `FMPAC.ROM` | The FM-PAC's, for the MSX-MUSIC option's FM-PAC |
+| `PHILIPSDISK.ROM` or `DISK.ROM` | A floppy drive's, for games on disk (with an MSX2's two). `NATIONALDISK.ROM` and `MICROSOLDISK.ROM` are used without either |
 
 ## Building
 

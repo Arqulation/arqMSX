@@ -100,13 +100,17 @@ struct MsxDisk {
 	uint8_t read;  // frames since the first sector was asked for after power or reset, up to MSX_CTRL_FRAMES
 };
 
-// MSX-MUSIC, saved before the drive: its YM2413, the clocks until its next sample and the one it's giving.
+// MSX-MUSIC, an MSX2's own or an FM-PAC's in its place, saved before the drive: its YM2413, the clocks until its next sample and the one it's giving.
 // It's left still until a program first writes to it
 struct MsxMusic {
 	struct Opll chip;
 	int32_t left, output;
 	uint8_t used;
 };
+
+// The floppy interfaces, each with a WD2793: Philips's, which Sony and others have too, its registers at 7FF8;
+// National's, at 7FB8; and Microsol's, on ports D0 to D4
+enum MsxDiskKind { MSX_DISK_PHILIPS, MSX_DISK_NATIONAL, MSX_DISK_MICROSOL };
 
 struct Msx {
 	struct MsxMachine m;
@@ -121,6 +125,7 @@ struct Msx {
 	// which are whoever put them there's
 	uint8_t diskRom[0x4000];
 	bool disk;
+	enum MsxDiskKind diskKind;
 	struct Wd179xDrives drives;
 	// Ctrl is held down from power on until this many frames after the first sector is read, 0 for not at all: the
 	// disk system then keeps no memory for a second drive. Some games need that (msxWantsCtrl) and others stop
@@ -162,8 +167,7 @@ bool msx2SetBios(struct Msx*, const uint8_t* bios, size_t size, const uint8_t* s
 void msx2SetCbios(struct Msx* o);
 // MSX-MUSIC for an MSX2, by its ROM (16 KB), or C-BIOS's own for NULL. music in struct Msx takes it away.
 bool msxSetMusicRom(struct Msx*, const uint8_t* rom, size_t size);
-// A floppy drive, by its interface's ROM: one with a WD2793 at 7FF8, as Philips's and Sony's have. NULL takes
-// it away. An MSX has it in slot 2's place. False when the ROM is another kind's.
+// A floppy drive, by its interface's ROM, which says which kind it is. NULL takes it away. An MSX has it in slot 2's place. False when the ROM is another kind's.
 bool msxSetDiskRom(struct Msx*, const uint8_t* rom, size_t size);
 // The disk in the drive, NULL for none: from then on the machine reads and writes it. The caller keeps what's
 // written in its states (arqDiskChangesSave), and puts it back before msxLoadState.
@@ -172,6 +176,9 @@ void msxSetDisk(struct Msx*, struct ArqDisk* disk, bool protect);
 bool msxWantsCtrl(uint32_t crc);
 // A cartridge in slot 1 or 2 (0 or 1)
 bool msxInsert(struct Msx*, int slot, const uint8_t* rom, size_t size, enum CartType type);
+// Whether an FM-PAC is in a slot: it's MSX-MUSIC for any of the machines, and an MSX2's own is then taken away. It's
+// put in with msxInsert (CART_FMPAC).
+bool msxHasFmPac(const struct Msx*);
 // Konami's sound cartridge in slot 1 or 2 (0 or 1), in place of what's there, or in neither (-1): some games on
 // disk play on its SCC-I. An MSX's floppy drive keeps slot 2.
 void msxSoundCart(struct Msx*, int slot);

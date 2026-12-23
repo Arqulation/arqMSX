@@ -195,7 +195,7 @@ static void mappers(void) {
 // Every kind of cartridge at every size it takes, its state and the machine's filled with random bytes,
 // loaded and run on: built with the sanitizers, a read outside anything stops it
 static void states(void) {
-	uint8_t* const state = malloc(msxStateSize(&o));
+	uint8_t* const state = malloc(msxStateSize(&o) + sizeof(struct MsxMusic));  // (the FM-PAC's has it too)
 	uint32_t seed = 1;
 	for (int type = CART_PLAIN; type < CART_SOUND; type++) {
 		for (size_t size = 0x2000; size <= sizeof(rom); size *= 2) {
@@ -369,6 +369,64 @@ static void music(void) {
 	o.muted = 0;
 }
 
+// The FM-PAC: its banks, the key to its RAM, its chip by the ports and by its own addresses, on each machine,
+// with the battery's memory kept over power and an MSX2's own ROM gone
+static void fmPac(void) {
+	static uint8_t pac[0x10000];
+	for (size_t i = 0; i < sizeof(pac); i++) {
+		pac[i] = (uint8_t) (i >> 14);
+	}
+	memcpy(pac + 0x18, "PAC2OPLL", 8);
+	for (int kind = 0; kind < 2; kind++) {
+		fresh();
+		if (kind) {
+			msx2SetCbios(&o);
+		}
+		CHECK(msxSetMusicRom(&o, NULL, 0));
+		CHECK(msxInsert(&o, 1, pac, sizeof(pac), CART_NONE) && o.cart[1].type == CART_FMPAC && o.cart[1].sramSize == 0x2000);
+		CHECK(msxHasFmPac(&o));
+		msxPower(&o);
+		portWrite(&o, 0xAB, 0x82);
+		if (kind) {
+			portWrite(&o, 0xA8, 0xFC);
+			busWrite(&o, 0xFFFF, 0x0C);
+			CHECK(busRead(&o, 0x4018) == 0xFF);
+		}
+		portWrite(&o, 0xA8, 0xE8);
+		CHECK(busRead(&o, 0x4018) == 'P' && busRead(&o, 0x7000) == 0 && busRead(&o, 0x8000) == 0xFF);
+		busWrite(&o, 0x7FF7, 0x82);
+		CHECK(busRead(&o, 0x4000) == 2 && busRead(&o, 0x7FF5) == 2 && busRead(&o, 0x7FF7) == 2);
+		busWrite(&o, 0x4000, 0x77);
+		busWrite(&o, 0x5FFE, 0x4D);
+		CHECK(busRead(&o, 0x4000) == 2);
+		busWrite(&o, 0x5FFF, 0x69);
+		busWrite(&o, 0x4000, 0x5A), busWrite(&o, 0x5FFD, 0xA5);
+		CHECK(busRead(&o, 0x4000) == 0x5A && busRead(&o, 0x5FFD) == 0xA5 && busRead(&o, 0x6000) == 0xFF && busRead(&o, 0x5FFE) == 0x4D);
+		busWrite(&o, 0x5FFF, 0);
+		CHECK(busRead(&o, 0x4000) == 2 && o.m.cart[1].sram[0] == 0x5A);
+		// The ports only once they're let through; its own addresses always
+		portWrite(&o, 0x7C, 0x30), portWrite(&o, 0x7D, 0x10);
+		CHECK(!o.f.used);
+		busWrite(&o, 0x7FF4, 0x30), busWrite(&o, 0x7FF5, 0x10);
+		CHECK(o.f.used);
+		o.f.used = 0;
+		busWrite(&o, 0x7FF6, 0xFF);
+		CHECK(busRead(&o, 0x7FF6) == 0x11);
+		portWrite(&o, 0x7C, 0x30), portWrite(&o, 0x7D, 0x10);
+		CHECK(o.f.used);
+		uint8_t* const state = malloc(msxStateSize(&o));
+		msxSaveState(&o, state);
+		o.f.used = 0;
+		busWrite(&o, 0x7FF7, 1);
+		CHECK(msxLoadState(&o, state, msxStateSize(&o)) && o.f.used && busRead(&o, 0x4000) == 2);
+		free(state);
+		msxPower(&o);
+		CHECK(o.m.cart[1].sram[0] == 0x5A && o.m.cart[1].sram[0x1FFD] == 0xA5 && !o.m.cart[1].flags && !o.f.used);
+	}
+	msxUnload(&o);
+	o.music = false;
+}
+
 // The sound cartridge: its RAM read only until the mode register says, its banks, the SCC-I's two layouts, states
 static void soundCart(void) {
 	fresh();
@@ -469,6 +527,40 @@ static void drive(void) {
 		}
 		free(state);
 	}
+	// National's and Microsol's: a sector of the second side by their own registers, and none with no drive chosen
+	for (int kind = MSX_DISK_NATIONAL; kind <= MSX_DISK_MICROSOL; kind++) {
+		static const uint8_t national[] = { 0x3A, 0xBC, 0x7F }, microsol[] = { 0xDB, 0xD0, 0xD3, 0xD4 };
+		bool const ports = kind == MSX_DISK_MICROSOL;
+		memset(rom + 0x100, 0, sizeof(uses));
+		memcpy(rom + 0x100, ports ? microsol : national, ports ? sizeof(microsol) : sizeof(national));
+		fresh();
+		CHECK(msxSetDiskRom(&o, rom, sizeof(rom)) && o.diskKind == (enum MsxDiskKind) kind);
+		msxSetDisk(&o, disk, false);
+		msxPower(&o);
+		portWrite(&o, 0xAB, 0x82);
+		portWrite(&o, 0xA8, 0xE8);
+#define FD(n) (ports ? portRead(&o, (uint8_t) (0xD0 + (n))) : busRead(&o, (uint16_t) (0x7FB8 + (n))))
+#define FD_PUT(n, v) (ports ? portWrite(&o, (uint8_t) (0xD0 + (n)), v) : busWrite(&o, (uint16_t) (0xBFB8 + (n)), v))
+		CHECK(busRead(&o, 0x4000) == 'A' && busRead(&o, 0x7FF8) == 0);
+		FD_PUT(4, ports ? 0x31 : 0x0D);
+		o.m.clock += 7000000;
+		diskRunTo(&o, o.m.clock);
+		FD(0);
+		CHECK(FD(4) == 0x7F && o.d.side == 1 && o.d.fdc.drive == 0);
+		FD_PUT(2, 3);
+		FD_PUT(0, 0x8A);
+		int got = 0;
+		for (int i = 0; i < 200000 && !(FD(4) & 0x80); i++) {
+			o.m.clock += 60;
+			if (!(FD(4) & 0x40)) {
+				CHECK(FD(3) == image[11 * 512 + got]);
+				got++;
+			}
+		}
+		CHECK(got == 512 && FD(4) == 0xFF && FD(0) == 0 && FD(4) == 0x7F);
+		FD_PUT(4, 0);
+		CHECK(o.d.fdc.drive == WD179X_NO_DRIVE);
+	}
 	msxSetDisk(&o, NULL, false);
 	arqDiskClose(disk);
 	msxSetDiskRom(&o, NULL, 0);
@@ -482,6 +574,7 @@ int main(void) {
 	mappers();
 	states();
 	music();
+	fmPac();
 	soundCart();
 	drive();
 	msxUnload(&o);

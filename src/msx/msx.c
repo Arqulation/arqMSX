@@ -143,8 +143,12 @@ enum { FILTER_POLE = 65470 };
 // The YM2413 makes a sample every 72 of the Z80's clocks
 enum { MUSIC_CLOCKS = 72 * MSX_CPU };
 
+bool msxHasFmPac(const struct Msx* o) {
+	return o->cart[0].type == CART_FMPAC || o->cart[1].type == CART_FMPAC;
+}
+
 static inline bool hasMusic(const struct Msx* o) {
-	return o->music && o->msx2;
+	return (o->music && o->msx2) || msxHasFmPac(o);
 }
 
 // So many clocks of it: what it gave, added up over them
@@ -244,56 +248,80 @@ static void diskRunTo(struct Msx* o, int32_t clock) {
 	}
 }
 
-// The interface's registers, at 7FF8 and again at BFF8
-static inline bool diskAt(uint16_t address) {
-	return (address & 0x3FF8) == 0x3FF8 && (address >> 14 == 1 || address >> 14 == 2);
+// The interface's registers as numbers, -1 for an address that's none: 0-3 are the controller's own. 4 and 5 are
+// the side and the drive, and 7 its two lines, on Philips's; the others have all of that in 4.
+static inline int diskAt(const struct Msx* o, uint16_t address) {
+	unsigned const page = address >> 14, at = address & 0x3FFF;
+	if (page != 1 && page != 2) {
+		return -1;
+	}
+	return o->diskKind == MSX_DISK_PHILIPS && at >= 0x3FF8 ? (int) (at & 7) :
+		o->diskKind == MSX_DISK_NATIONAL && at >= 0x3FB8 && at < 0x3FBD ? (int) (at & 7) : -1;
 }
 
-static uint8_t diskRead(struct Msx* o, uint16_t address) {
+static uint8_t diskRegister(struct Msx* o, int n) {
 	struct MsxDisk* const d = &o->d;
-	if (!diskAt(address)) {
-		return address >> 14 == 1 ? o->diskRom[address & 0x3FFF] : 0xFF;
-	}
 	diskRunTo(o, o->m.clock);
-	switch (address & 7) {
+	if (n < 4) {
+		return wd179xRead(&d->fdc, &o->drives, (unsigned) n);
+	}
+	if (o->diskKind != MSX_DISK_PHILIPS) {
+		return (uint8_t) (0x3F | (wd179xDrq(&d->fdc) ? 0 : 0x40) | (wd179xIntrq(&d->fdc) ? 0x80 : 0));
+	}
+	switch (n) {
 	case 4: return (uint8_t) (0xFE | d->side);
 	case 5: return (uint8_t) ((d->control & 0x83) | 0x78);
 	case 6: return 0xFF;
-	case 7: return (uint8_t) (0x3F | (wd179xIntrq(&d->fdc) ? 0 : 0x40) | (wd179xDrq(&d->fdc) ? 0 : 0x80));
-	default: return wd179xRead(&d->fdc, &o->drives, address & 3);
+	default: return (uint8_t) (0x3F | (wd179xIntrq(&d->fdc) ? 0 : 0x40) | (wd179xDrq(&d->fdc) ? 0 : 0x80));
 	}
+}
+
+static uint8_t diskRead(struct Msx* o, uint16_t address) {
+	int const n = diskAt(o, address);
+	return n >= 0 ? diskRegister(o, n) : address >> 14 == 1 ? o->diskRom[address & 0x3FFF] : 0xFF;
 }
 
 static void diskSelect(struct Msx* o) {
 	struct MsxDisk* const d = &o->d;
-	unsigned const drive = d->control & 3;
+	unsigned drive = d->control & 3;
+	bool motor = d->control & 0x80;
+	if (o->diskKind != MSX_DISK_PHILIPS) {
+		// A bit for each drive, then the side and the motor
+		unsigned const drives = o->diskKind == MSX_DISK_NATIONAL ? 2 : 4, chosen = d->control & ((1u << drives) - 1);
+		drive = chosen == 1 ? 0 : chosen == 2 ? 1 : 3;
+		d->side = d->control >> drives & 1;
+		motor = d->control >> drives & 2;
+	}
 	wd179xSelect(&d->fdc, drive == 3 ? WD179X_NO_DRIVE : drive & 1, d->side);
-	wd179xMotor(&d->fdc, d->control & 0x80);
+	wd179xMotor(&d->fdc, motor);
+}
+
+static void diskSetRegister(struct Msx* o, int n, uint8_t v) {
+	diskRunTo(o, o->m.clock);
+	if (n < 4) {
+		if (!n && (v & 0xE0) == 0x80 && !o->d.read) {
+			o->d.read = 1;
+		}
+		wd179xWrite(&o->d.fdc, &o->drives, (unsigned) n, v);
+	} else if (o->diskKind != MSX_DISK_PHILIPS || n == 5) {
+		o->d.control = v;
+		diskSelect(o);
+	} else if (n == 4) {
+		o->d.side = v & 1;
+		diskSelect(o);
+	}
 }
 
 static void diskWrite(struct Msx* o, uint16_t address, uint8_t v) {
-	if (!diskAt(address)) {
-		return;
+	int const n = diskAt(o, address);
+	if (n >= 0) {
+		diskSetRegister(o, n, v);
 	}
-	diskRunTo(o, o->m.clock);
-	switch (address & 7) {
-	case 4:
-		o->d.side = v & 1;
-		diskSelect(o);
-		break;
-	case 5:
-		o->d.control = v;
-		diskSelect(o);
-		break;
-	case 6: case 7:
-		break;
-	default:
-		if (!(address & 3) && (v & 0xE0) == 0x80 && !o->d.read) {
-			o->d.read = 1;
-		}
-		wd179xWrite(&o->d.fdc, &o->drives, address & 3, v);
-		break;
-	}
+}
+
+// Microsol's has them on ports instead
+static inline bool diskPort(const struct Msx* o, uint8_t port) {
+	return port >= 0xD0 && port < 0xD5 && o->disk && o->diskKind == MSX_DISK_MICROSOL;
 }
 
 // --- The memory
@@ -334,7 +362,7 @@ static void mapMemory(struct Msx* o) {
 						o->m2.ram + (o->m2.segment[page] * 0x4000u + (block & 1) * 0x2000u) % MSX2_RAM;
 				} else if (sub == 1 && !page) {
 					o->readFrom[block] = o->subBios + block * 0x2000;
-				} else if (sub == 3 && page == 1 && o->music) {
+				} else if (sub == 3 && page == 1 && o->music && !msxHasFmPac(o)) {
 					o->readFrom[block] = o->musicRom + (block & 1) * 0x2000;
 				}
 				break;
@@ -345,6 +373,16 @@ static void mapMemory(struct Msx* o) {
 			o->readFrom[block] = cartBlock(&o->cart[slot - 1], &o->m.cart[slot - 1], block);
 			break;
 		}
+	}
+}
+
+static void musicWrite(struct Msx* o, unsigned address, uint8_t v) {
+	soundRunTo(o, o->m.clock);
+	if (address & 1) {
+		o->f.used = 1;
+		msxOpllWrite(&o->f.chip, v);
+	} else {
+		msxOpllAddress(&o->f.chip, v);
 	}
 }
 
@@ -414,6 +452,10 @@ static __attribute__((noinline)) void writeSlow(struct Msx* o, uint16_t address,
 	if (cartSccAt(c, s, address) || c->type == CART_KONAMI_DAC) {
 		soundRunTo(o, o->m.clock);
 	}
+	if (c->type == CART_FMPAC && (address & 0xFFFE) == 0x7FF4) {
+		musicWrite(o, address, v);  // (whether or not 7FF6 lets the ports through)
+		return;
+	}
 	if (cartWrite(c, s, address, v)) {
 		mapMemory(o);
 	}
@@ -461,6 +503,9 @@ static inline void vdpHold(struct Msx* o, uint8_t port) {
 
 static uint8_t portRead(struct Msx* o, uint8_t port) {
 	struct MsxMachine* const m = &o->m;
+	if (diskPort(o, port)) {
+		return diskRegister(o, port & 7);
+	}
 	if (o->msx2) {
 		vdpHold(o, port);
 		switch (port) {
@@ -503,6 +548,10 @@ static uint8_t portRead(struct Msx* o, uint8_t port) {
 
 static void portWrite(struct Msx* o, uint8_t port, uint8_t v) {
 	struct MsxMachine* const m = &o->m;
+	if (diskPort(o, port)) {
+		diskSetRegister(o, port & 7, v);
+		return;
+	}
 	if (o->msx2) {
 		vdpHold(o, port);
 		switch (port) {
@@ -531,17 +580,6 @@ static void portWrite(struct Msx* o, uint8_t port, uint8_t v) {
 		case 0xB5:
 			rp5c01Write(&o->m2.rtc, v);
 			return;
-		case 0x7C: case 0x7D:
-			if (o->music) {
-				soundRunTo(o, m->clock);
-				if (port & 1) {
-					o->f.used = 1;
-					msxOpllWrite(&o->f.chip, v);
-				} else {
-					msxOpllAddress(&o->f.chip, v);
-				}
-			}
-			return;
 		case 0xFC: case 0xFD: case 0xFE: case 0xFF:
 			o->m2.segment[port & 3] = v & (MSX2_RAM / 0x4000 - 1);
 			mapMemory(o);
@@ -549,6 +587,13 @@ static void portWrite(struct Msx* o, uint8_t port, uint8_t v) {
 		}
 	}
 	switch (port) {
+	case 0x7C: case 0x7D:
+		// An FM-PAC listens to them with bit 0 of 7FF6
+		if (msxHasFmPac(o) ? (o->cart[0].type == CART_FMPAC && (m->cart[0].flags & 1)) || (o->cart[1].type == CART_FMPAC && (m->cart[1].flags & 1)) :
+			hasMusic(o)) {
+			musicWrite(o, port, v);
+		}
+		break;
 	case 0x98:
 		msxVdpDataWrite(o, v);
 		break;
@@ -719,14 +764,23 @@ bool msxSetDiskRom(struct Msx* o, const uint8_t* rom, size_t size) {
 	if (size != sizeof(o->diskRom) || rom[0] != 'A' || rom[1] != 'B') {
 		return false;
 	}
-	// This kind reads and writes its drive's register at 7FFD, and its lines at 7FFF
-	bool drive = false, lines = false;
+	// Whose it is shows in where its program looks for the registers
+	bool drive = false, lines = false, national = false, status = false, control = false;
 	for (size_t i = 0; i + 2 < size; i++) {
 		bool const load = rom[i] == 0x3A || rom[i] == 0x32 || rom[i] == 0x21;
 		drive |= load && rom[i + 1] == 0xFD && rom[i + 2] == 0x7F;
+		national |= load && rom[i + 1] == 0xBC && rom[i + 2] == 0x7F;
 		lines |= (load || rom[i] == 0x11 || rom[i] == 0x01) && rom[i + 1] == 0xFF && (rom[i + 2] == 0x7F || rom[i + 2] == 0xBF);
+		status |= rom[i] == 0xDB && rom[i + 1] == 0xD0;
+		control |= rom[i] == 0xD3 && rom[i + 1] == 0xD4;
 	}
-	if (!drive || !lines) {
+	if (drive && lines) {
+		o->diskKind = MSX_DISK_PHILIPS;
+	} else if (national) {
+		o->diskKind = MSX_DISK_NATIONAL;
+	} else if (status && control) {
+		o->diskKind = MSX_DISK_MICROSOL;
+	} else {
 		return false;
 	}
 	memcpy(o->diskRom, rom, size);
@@ -854,10 +908,13 @@ static bool hasSoundCart(const struct Msx* o) {
 	return o->cart[0].type == CART_SOUND || o->cart[1].type == CART_SOUND;
 }
 
-// Where the sound cartridge's RAM is in a state
+// Where MSX-MUSIC and the sound cartridge's RAM are in a state
+static size_t musicAt(const struct Msx* o) {
+	return sizeof(stateMagic) + 8 + sizeof(struct MsxMachine) + (o->msx2 ? sizeof(struct Msx2Machine) : 0);
+}
+
 static size_t soundRamAt(const struct Msx* o) {
-	return sizeof(stateMagic) + 8 + sizeof(struct MsxMachine) + (o->msx2 ? sizeof(struct Msx2Machine) : 0) +
-		(hasMusic(o) ? sizeof(struct MsxMusic) : 0);
+	return musicAt(o) + (hasMusic(o) ? sizeof(struct MsxMusic) : 0);
 }
 
 size_t msxStateSize(const struct Msx* o) {
@@ -880,7 +937,7 @@ void msxSaveState(const struct Msx* o, uint8_t* out) {
 	}
 	out[6] = (uint8_t) stateParts(o);
 	if (hasMusic(o)) {
-		memcpy(out + 16 + sizeof(o->m) + sizeof(o->m2), &o->f, sizeof(o->f));
+		memcpy(out + musicAt(o), &o->f, sizeof(o->f));
 	}
 	if (hasSoundCart(o)) {
 		memcpy(out + soundRamAt(o), o->soundRam, CART_SOUND_RAM);
@@ -950,7 +1007,7 @@ bool msxLoadState(struct Msx* o, const uint8_t* in, size_t size) {
 	}
 	if (hasMusic(o)) {
 		struct MsxMusic* const f = &o->f;
-		memcpy(f, in + 16 + sizeof(*m) + sizeof(o->m2), sizeof(*f));
+		memcpy(f, in + musicAt(o), sizeof(*f));
 		msxOpllLoaded(&f->chip);
 		f->left = f->left < 1 || f->left > MUSIC_CLOCKS ? MUSIC_CLOCKS : f->left;
 		f->output = f->output < -65536 || f->output > 65536 ? 0 : f->output;

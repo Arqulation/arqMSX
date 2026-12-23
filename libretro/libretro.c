@@ -72,11 +72,12 @@ static struct retro_core_option_v2_definition optionDefinitions[] = {
 		NULL, "video", { { "full", "Full" }, { "small", "Small" }, { "none", "None" }, { NULL, NULL } }, "small" },
 	{ "arq_msx_music", "MSX-MUSIC", NULL,
 		"The FM sound chip many MSX2 games play their music on. A few need its ROM (MSX2PMUS.ROM) in the system "
-		"folder. Off: their music for the computer's own sound chip. Applies on Restart.",
-		NULL, "audio", SWITCH_VALUES, "enabled" },
+		"folder. FM-PAC: on Panasonic's cartridge in slot 2, which some games also save in, kept with this game. It "
+		"needs FMPAC.ROM. Off: the computer's own sound chip only. FM-PAC applies when the game is next loaded, the rest on Restart.",
+		NULL, "audio", { { "enabled", "On" }, { "fmpac", "FM-PAC" }, { "disabled", "Off" }, { NULL, NULL } }, "enabled" },
 	{ "arq_msx_sound_cartridge", "Sound Cartridge", NULL,
 		"Konami's sound cartridge in a free slot: 128 KB of memory and the SCC-I, for a few of their games on disk. "
-		"Auto: with every game on disk. Applies on Restart.",
+		"Auto: with every game on disk. An FM-PAC with a cartridge game leaves no slot for it. Applies on Restart.",
 		NULL, "audio", { { "auto", "Auto" }, { "enabled", "On" }, { "disabled", "Off" }, { NULL, NULL } }, "auto" },
 	{ "arq_msx_controller", "Controller 1", NULL,
 		"Joystick and Keys: the pad is joystick 1, and presses the cursor keys, Space (A) and the keys below "
@@ -536,7 +537,8 @@ static bool loadBios(int kind) {
 
 // The floppy drive, by its interface's ROM under its usual names
 static bool loadDiskRom(void) {
-	static const char* const names[] = { "PHILIPSDISK.ROM", "PHILIPSDISK.rom", "philipsdisk.rom", "DISK.ROM", "DISK.rom", "disk.rom" };
+	static const char* const names[] = { "PHILIPSDISK.ROM", "PHILIPSDISK.rom", "philipsdisk.rom", "DISK.ROM", "DISK.rom", "disk.rom",
+		"NATIONALDISK.ROM", "NATIONALDISK.rom", "nationaldisk.rom", "MICROSOLDISK.ROM", "MICROSOLDISK.rom", "microsoldisk.rom" };
 	for (size_t i = 0; i < sizeof(names) / sizeof(*names); i++) {
 		size_t size = 0;
 		uint8_t* const rom = arqSystemFile(environ_cb, names[i], &size);
@@ -562,6 +564,32 @@ static void loadMusicRom(void) {
 		}
 	}
 	msxSetMusicRom(&msx, NULL, 0);
+}
+
+// The FM-PAC in slot 2, if it's asked for and its ROM is there
+static void insertFmPac(void) {
+	static const char* const names[] = { "FMPAC.ROM", "FMPAC.rom", "fmpac.rom" };
+	if (!optionIs(environ_cb, "arq_msx_music", "fmpac") || msxHasFmPac(&msx)) {
+		return;
+	}
+	for (size_t i = 0; i < sizeof(names) / sizeof(*names); i++) {
+		size_t size = 0;
+		uint8_t* const rom = arqSystemFile(environ_cb, names[i], &size);
+		bool const good = rom && msxInsert(&msx, 1, rom, size, CART_NONE) && msx.cart[1].type == CART_FMPAC;
+		free(rom);
+		if (good) {
+			return;
+		}
+		cartUnload(&msx.cart[1]);
+	}
+	if (logger) {
+		logger(RETRO_LOG_WARN, "arqMSX: no FMPAC.ROM in the system folder, so MSX-MUSIC is the computer's own\n");
+	}
+}
+
+// The slot whose cartridge has a battery: the game's, else the FM-PAC's
+static int savingSlot(void) {
+	return msx.cart[0].sramSize ? 0 : 1;
 }
 
 static void insertDisk(struct ArqDisk* disk, unsigned side) {
@@ -656,7 +684,7 @@ static void setMachine(const char* path) {
 	setBiosFor(path);
 	const char* const sound = optionValue(environ_cb, "arq_msx_sound_cartridge");
 	bool const in = sound && !strcmp(sound, "enabled") ? true : sound && !strcmp(sound, "disabled") ? false : gameOnDisk;
-	msxSoundCart(&msx, !in ? -1 : gameOnDisk ? 0 : 1);
+	msxSoundCart(&msx, !in || (!gameOnDisk && msx.cart[1].type == CART_FMPAC) ? -1 : gameOnDisk ? 0 : 1);
 }
 
 // The game, from memory, a file or the first cartridge in an archive
@@ -767,6 +795,7 @@ bool retro_load_game(const struct retro_game_info* game) {
 	if (!gameOnDisk && wanting && loadDiskRom() && !openDisks(game, DISKS, true)) {
 		msxSetDiskRom(&msx, NULL, 0);
 	}
+	insertFmPac();
 	setMachine(gamePath);
 	if (gameOnDisk && msx.cbios) {
 		retro_unload_game();
@@ -843,10 +872,10 @@ void retro_cheat_set(unsigned index, bool enabled, const char* code) {
 
 void* retro_get_memory_data(unsigned id) {
 	return !loaded ? NULL : id == RETRO_MEMORY_SYSTEM_RAM ? (msx.msx2 ? msx.m2.ram : msx.m.ram) : id == RETRO_MEMORY_VIDEO_RAM ? (msx.msx2 ? msx.m2.vdp.vram : msx.m.vdp.vram) :
-		id == RETRO_MEMORY_SAVE_RAM && msx.cart[0].sramSize ? msx.m.cart[0].sram : NULL;
+		id == RETRO_MEMORY_SAVE_RAM && msx.cart[savingSlot()].sramSize ? msx.m.cart[savingSlot()].sram : NULL;
 }
 
 size_t retro_get_memory_size(unsigned id) {
 	return !loaded ? 0 : id == RETRO_MEMORY_SYSTEM_RAM ? (msx.msx2 ? sizeof(msx.m2.ram) : sizeof(msx.m.ram)) : id == RETRO_MEMORY_VIDEO_RAM ? (msx.msx2 ? sizeof(msx.m2.vdp.vram) : sizeof(msx.m.vdp.vram)) :
-		id == RETRO_MEMORY_SAVE_RAM ? msx.cart[0].sramSize : 0;
+		id == RETRO_MEMORY_SAVE_RAM ? msx.cart[savingSlot()].sramSize : 0;
 }

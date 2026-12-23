@@ -25,7 +25,7 @@ static const struct Known known[] = {
 static const char* const typeNames[CART_TYPES] = {
 	"none", "plain", "ascii8", "ascii16", "ascii8_sram", "ascii16_sram", "konami", "konami_scc", "konami_sram", "konami_dac",
 	"fixed15", "bank4045", "halves", "bank8000", "bank8000_2", "bank0000", "multi_25", "multi_80", "multi_90", "multi_126", "write_once",
-	"swapped", "scrambled", "sound",
+	"swapped", "scrambled", "fmpac", "sound",
 };
 
 const char* cartTypeName(enum CartType type) {
@@ -33,7 +33,7 @@ const char* cartTypeName(enum CartType type) {
 }
 
 // flags: the write-once kind's banks already set (bits 0-3), the swapped and scrambled kinds' other reading
-// (bit 0); the sound cartridge's mode register
+// (bit 0); the FM-PAC's register at 7FF6; the sound cartridge's mode register
 enum { FLAG_OTHER = 1 };
 
 // --- What an unknown one is
@@ -174,7 +174,7 @@ static bool sizeFits(enum CartType type, uint32_t size) {
 	case CART_SWAPPED: case CART_KONAMI_DAC: return size == 0x8000;
 	case CART_KONAMI_SRAM: return size == 0x20000;
 	case CART_FIXED15: return size == 0x80000;
-	case CART_BANK4045: case CART_BANK8000_2: return size == 0x10000;
+	case CART_BANK4045: case CART_BANK8000_2: case CART_FMPAC: return size == 0x10000;
 	case CART_ASCII8: case CART_ASCII8_SRAM: case CART_KONAMI: case CART_KONAMI_SCC: case CART_SCRAMBLED:
 	case CART_WRITE_ONCE: case CART_MULTI_25: case CART_MULTI_80: return size >= 0x8000 && size <= 256 * 0x2000;
 	default: return size >= 0x8000 && size <= CART_ROM_MAX;
@@ -244,13 +244,16 @@ bool cartLoad(struct Cart* c, const uint8_t* rom, size_t size, enum CartType typ
 		c->known = c->repeats = false;
 		c->start = type == CART_PLAIN ? plainStart(c->rom, c->fileSize) : 0;
 		c->sramSize = 0;
+	} else if (c->type == CART_NONE && size == 0x10000 && !memcmp(rom + 0x18, "PAC2OPLL", 8)) {
+		c->type = CART_FMPAC;  // (what programs look for too)
 	} else if (c->type == CART_NONE) {
 		c->type = cartGuess(c->rom, c->fileSize, &c->start);
 	}
 	if (c->type == CART_PLAIN && c->fileSize == 0x10000) {
 		c->start = 0;
 	}
-	bool const keeps = c->type == CART_ASCII8_SRAM || c->type == CART_ASCII16_SRAM || c->type == CART_KONAMI_SRAM;
+	bool const keeps = c->type == CART_ASCII8_SRAM || c->type == CART_ASCII16_SRAM || c->type == CART_KONAMI_SRAM ||
+		c->type == CART_FMPAC;
 	if (!keeps) {
 		c->sramSize = 0;
 	} else if (!c->sramSize || c->sramSize > CART_SRAM_MAX) {
@@ -305,7 +308,9 @@ void cartReset(const struct Cart* c, struct CartState* s) {
 }
 
 void cartLoaded(const struct Cart* c, struct CartState* s) {
-	(void) c;
+	if (c->type == CART_FMPAC) {
+		s->bank[0] &= 3, s->flags &= 0x11;
+	}
 	sccChipLoaded(&s->scc);
 }
 
@@ -324,6 +329,11 @@ static uint8_t* soundRam(const struct Cart* c, const struct CartState* s, unsign
 
 static bool soundWrites(const struct CartState* s, unsigned n) {
 	return (s->flags & 0x10) || (n < 2 && (s->flags >> n & 1)) || (n == 2 && (s->flags & 0x24) == 0x24);
+}
+
+// The FM-PAC's RAM is in its first 8 KB's place while 5FFE and 5FFF have these written to them (banks 1 and 2 here)
+static bool pacRam(const struct CartState* s) {
+	return s->bank[1] == 0x4D && s->bank[2] == 0x69;
 }
 
 static const uint8_t* rom8(const struct Cart* c, unsigned bank) {
@@ -415,6 +425,8 @@ const uint8_t* cartBlock(const struct Cart* c, const struct CartState* s, unsign
 		return !middle ? NULL : (s->flags & FLAG_OTHER ? c->scrambled : c->rom) + n * 0x2000;
 	case CART_SCRAMBLED:
 		return !middle || !(s->flags & FLAG_OTHER) ? NULL : c->scrambled + ((s->bank[n] * 0x2000u) & (c->size - 1));
+	case CART_FMPAC:  // (the 8 KB with the registers in are read the slow way)
+		return block != 2 || pacRam(s) ? NULL : rom16(c, s->bank[0], block);
 	case CART_SOUND:
 		return !middle || (n >= 2 && cartSccAt(c, s, (uint16_t) (block * 0x2000 + 0x1800))) ? NULL : soundRam(c, s, n);
 	default:
@@ -435,6 +447,17 @@ uint8_t cartRead(const struct Cart* c, struct CartState* s, uint16_t address) {
 		}
 		return cartSccAt(c, s, address) ? sccChipReadI(&s->scc, address, s->flags & 0x20) :
 			soundRam(c, s, (address >> 13) - 2u)[address & 0x1FFF];
+	case CART_FMPAC:
+		if ((address & 0xC000) != 0x4000) {
+			return 0xFF;
+		}
+		if (address >= 0x7FF6 && address < 0x7FF8) {
+			return address & 1 ? s->bank[0] : s->flags;
+		}
+		if (!pacRam(s)) {
+			return rom16(c, s->bank[0], address >> 13)[address & 0x1FFF];
+		}
+		return address >= 0x6000 ? 0xFF : address >= 0x5FFE ? s->bank[1 + (address & 1)] : s->sram[address & 0x1FFF];
 	case CART_ASCII16_SRAM:
 		// 2 KB (or 8) over and over
 		return (address & 0xC000) == 0x8000 ? s->sram[address & (c->sramSize - 1)] : 0xFF;
@@ -480,6 +503,22 @@ bool cartWrite(const struct Cart* c, struct CartState* s, uint16_t address, uint
 		}
 		if (c->type == CART_ASCII16_SRAM && (address & 0xC000) == 0x8000 && (s->bank[1] & sramBit(c, 0x4000))) {
 			s->sram[address & (c->sramSize - 1)] = data;
+		}
+		return false;
+	case CART_FMPAC:
+		// (The machine has its sound chip, at 7FF4 and 7FF5)
+		if (address == 0x7FF6) {
+			s->flags = data & 0x11;
+			return false;
+		}
+		if (address == 0x7FF7) {
+			return setBank(s, 0, data & 3);
+		}
+		if (address == 0x5FFE || address == 0x5FFF) {
+			return setBank(s, 1 + (address & 1), data);
+		}
+		if (block == 2 && pacRam(s)) {
+			s->sram[address & 0x1FFF] = data;
 		}
 		return false;
 	case CART_SOUND: {
