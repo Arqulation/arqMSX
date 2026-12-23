@@ -371,6 +371,8 @@ void msxRunFrame(struct Msx* o) {
 
 // --- Loading, power and states
 
+#include "cbios.inc"
+
 bool msxSetBios(struct Msx* o, const uint8_t* bios, size_t size, const uint8_t* logo, size_t logoSize) {
 	if (!bios || size < 0x8000) {
 		return false;
@@ -381,6 +383,14 @@ bool msxSetBios(struct Msx* o, const uint8_t* bios, size_t size, const uint8_t* 
 		memcpy(o->bios + 0x8000, logo, logoSize < 0x4000 ? logoSize : 0x4000);
 	}
 	return true;
+}
+
+void msxSetCbios(struct Msx* o) {
+	uint8_t* const logo = o->bios + 0x8000;
+	memset(o->bios, cbiosMainFill, 0x8000);
+	memcpy(o->bios, cbiosMain, sizeof(cbiosMain));
+	memset(logo, cbiosLogoFill, 0x4000);
+	memcpy(logo, cbiosLogo, sizeof(cbiosLogo));
 }
 
 bool msxInsert(struct Msx* o, int slot, const uint8_t* rom, size_t size, enum CartType type) {

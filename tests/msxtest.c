@@ -223,7 +223,23 @@ static void states(void) {
 	free(state);
 }
 
+// C-BIOS built in: it starts a cartridge, which says so in RAM
+static void cbios(void) {
+	static const uint8_t cart[0x2000] = { 'A', 'B', 0x10, 0x40, [0x10] = 0x3E, 0x5A, 0x32, 0x00, 0xE0, 0x18, 0xFE };
+	msxUnload(&o);
+	memset(&o, 0, sizeof(o));
+	msxSetCbios(&o);
+	CHECK(msxInsert(&o, 0, cart, sizeof(cart), CART_PLAIN));
+	o.cart[0].start = 1;
+	msxPower(&o);
+	for (int i = 0; i < 400 && o.m.ram[0xE000] != 0x5A; i++) {
+		msxRunFrame(&o);
+	}
+	CHECK(o.m.ram[0xE000] == 0x5A);
+}
+
 int main(void) {
+	cbios();
 	timing();
 	ports();
 	mappers();

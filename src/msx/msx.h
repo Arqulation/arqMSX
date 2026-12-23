@@ -94,6 +94,8 @@ extern const uint32_t msxColors[16];
 
 // The BIOS, 32 KB, and C-BIOS's logo (16 KB, NULL without it), which it has at 8000
 bool msxSetBios(struct Msx*, const uint8_t* bios, size_t size, const uint8_t* logo, size_t logoSize);
+// C-BIOS, the free one built in: it runs cartridges but has no BASIC
+void msxSetCbios(struct Msx* o);
 // A cartridge in slot 1 or 2 (0 or 1)
 bool msxInsert(struct Msx*, int slot, const uint8_t* rom, size_t size, enum CartType type);
 void msxUnload(struct Msx*);

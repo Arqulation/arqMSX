@@ -65,7 +65,7 @@ enum { KEY_CHOICES = sizeof(keyChoices) / sizeof(*keyChoices) };
 static struct retro_core_option_v2_definition optionDefinitions[] = {
 	{ "arq_msx_bios", "BIOS", NULL,
 		"Auto: a Japanese or international MSX BIOS from the system folder, to match the game's name, else "
-		"C-BIOS. C-BIOS: the free one, which runs cartridges only. Applies on Restart.",
+		"C-BIOS. C-BIOS: the free one built in, which runs most cartridges but not BASIC. Applies on Restart.",
 		NULL, "system", { { "auto", "Auto" }, { "international", "International" }, { "japanese", "Japanese" }, { "cbios", "C-BIOS" }, { NULL, NULL } }, "auto" },
 	{ "arq_msx_region", "Region", NULL,
 		"Auto: 50 Hz for a game whose name has a European country or Europe and not Japan, else 60 Hz. NTSC: 60 "
@@ -419,24 +419,6 @@ static bool loadBios(int kind) {
 	return false;
 }
 
-static bool loadCbios(void) {
-	static const char* const folders[] = { "", "Machines/MSX - C-BIOS/", "Machines/Shared Roms/" };
-	for (size_t i = 0; i < sizeof(folders) / sizeof(*folders); i++) {
-		char name[128];
-		size_t size = 0, logoSize = 0;
-		snprintf(name, sizeof(name), "%scbios_main_msx1.rom", folders[i]);
-		uint8_t* const bios = arqSystemFile(environ_cb, name, &size);
-		snprintf(name, sizeof(name), "%scbios_logo_msx1.rom", folders[i]);
-		uint8_t* const logo = arqSystemFile(environ_cb, name, &logoSize);
-		bool const good = bios && setBios(bios, size, logo, logoSize);
-		free(bios), free(logo);
-		if (good) {
-			return true;
-		}
-	}
-	return false;
-}
-
 static bool nameHas(const char* path, const char* const* words) {
 	const char* const slash = path ? strrchr(path, '/') : NULL;
 	const char* const name = slash ? slash + 1 : path ? path : "";
@@ -460,17 +442,20 @@ static bool european(const char* path) {
 	return !japanese(path) && nameHas(path, words);
 }
 
-// Every machine setting that applies on Restart; false without a BIOS
-static bool setMachine(const char* path) {
+// Every machine setting that applies on Restart
+static void setMachine(const char* path) {
 	const char* const region = optionValue(environ_cb, "arq_msx_region");
 	msx.pal = region && !strcmp(region, "pal") ? true : region && !strcmp(region, "ntsc") ? false : european(path);
 	const char* const bios = optionValue(environ_cb, "arq_msx_bios");
 	if (bios && !strcmp(bios, "cbios")) {
-		return loadCbios() || loadBios(BIOS_INTERNATIONAL) || loadBios(BIOS_JAPANESE);
+		msxSetCbios(&msx);
+		return;
 	}
 	bool const fromJapan = bios && !strcmp(bios, "japanese") ? true : bios && !strcmp(bios, "international") ? false : japanese(path);
 	int const first = fromJapan ? BIOS_JAPANESE : BIOS_INTERNATIONAL;
-	return loadBios(first) || loadBios(!first) || loadCbios();
+	if (!loadBios(first) && !loadBios(!first)) {
+		msxSetCbios(&msx);
+	}
 }
 
 static char gamePath[4096];
@@ -548,12 +533,7 @@ bool retro_load_game(const struct retro_game_info* game) {
 		arqLoadError(environ_cb, logger, "arqMSX", "this isn't a cartridge it knows how to run (%u bytes)", (unsigned) size);
 		return false;
 	}
-	if (!setMachine(gamePath)) {
-		arqLoadError(environ_cb, logger, "arqMSX", "no BIOS for the MSX: put msx.rom, or C-BIOS's cbios_main_msx1.rom and "
-			"cbios_logo_msx1.rom, in the system folder");
-		msxUnload(&msx);
-		return false;
-	}
+	setMachine(gamePath);
 	if (logger) {
 		logger(RETRO_LOG_INFO, "arqMSX: %08X, %s%s, %u KB, %s\n", msx.cart[0].crc, cartTypeName(msx.cart[0].type),
 			msx.cart[0].known ? "" : " (guessed)", msx.cart[0].fileSize >> 10, msx.pal ? "50 Hz" : "60 Hz");
