@@ -720,7 +720,7 @@ static void setBiosFor(const char* path) {
 	bool const cbios = optionIs(environ_cb, "arq_msx_bios", "cbios");
 	bool const known = gameOnDisk && (!model || !strcmp(model, "auto")) && msxWantsTurbo(firstDisk);
 	bool const msx2 = plus || (model && !strcmp(model, "msx2")) ? true : model && !strcmp(model, "msx") ? false :
-		gameOnDisk || msx.cart[0].msx2 || (dot && !strcasecmp(dot, ".mx2"));
+		gameOnDisk || msx.cart[0].msx2 || msxWantsAudio(msx.cart[0].crc) || (dot && !strcasecmp(dot, ".mx2"));
 	// The MSX2's clock starts at the player's
 	time_t const now = time(NULL);
 	const struct tm* const t = localtime(&now);
