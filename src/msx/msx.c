@@ -274,6 +274,19 @@ static __attribute__((noinline)) void writeSlow(struct Msx* o, uint16_t address,
 			return;
 		}
 	}
+	if (!address) {
+		// One cartridge's board sees this wherever it goes
+		for (int n = 0; n < 2; n++) {
+			if (o->cart[n].type == CART_BANK0000) {
+				o->m.cart[n].bank[1] = v;
+				mapMemory(o);
+			}
+		}
+		if (o->writeTo[0]) {
+			o->writeTo[0][0] = v;
+			return;
+		}
+	}
 	unsigned const slot = slotAt(o, address >> 13);
 	if (slot != SLOT_CART1 && slot != SLOT_CART2) {
 		return;
@@ -295,7 +308,7 @@ static inline uint8_t busRead(struct Msx* o, uint16_t address) {
 
 static inline void busWrite(struct Msx* o, uint16_t address, uint8_t v) {
 	uint8_t* const to = o->writeTo[address >> 13];
-	if (__builtin_expect(to != NULL && address != 0xFFFF, 1)) {
+	if (__builtin_expect(to != NULL && (uint16_t) (address + 1) > 1, 1)) {
 		to[address & 0x1FFF] = v;
 	} else {
 		writeSlow(o, address, v);

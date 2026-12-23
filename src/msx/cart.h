@@ -27,6 +27,7 @@ enum CartType {
 	CART_HALVES,            // halves of 32 KB banks, chosen at 6000 and 7000
 	CART_BANK8000,        // one 16 KB bank at 8000 chosen at 8000
 	CART_BANK8000_2,      // the same, the bank in bits 2-1
+	CART_BANK0000,        // one 16 KB bank at 8000, chosen by any write to 0000, whichever slot is there
 	CART_MULTI_25, CART_MULTI_80, CART_MULTI_90, CART_MULTI_126,
 	CART_WRITE_ONCE,      // ASCII's 8 KB banks, each set once until 9000 is written
 	CART_SWAPPED,         // plain, three data lines exchanged when bit 2 of a write says so

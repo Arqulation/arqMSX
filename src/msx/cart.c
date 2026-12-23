@@ -24,7 +24,7 @@ static const struct Known known[] = {
 
 static const char* const typeNames[CART_TYPES] = {
 	"none", "plain", "ascii8", "ascii16", "ascii8_sram", "ascii16_sram", "konami", "konami_scc", "konami_sram", "konami_dac",
-	"fixed15", "bank4045", "halves", "bank8000", "bank8000_2", "multi_25", "multi_80", "multi_90", "multi_126", "write_once",
+	"fixed15", "bank4045", "halves", "bank8000", "bank8000_2", "bank0000", "multi_25", "multi_80", "multi_90", "multi_126", "write_once",
 	"swapped", "scrambled",
 };
 
@@ -374,6 +374,8 @@ const uint8_t* cartBlock(const struct Cart* c, const struct CartState* s, unsign
 		return rom8(c, n ? s->bank[n] & 15u : 0);
 	case CART_FIXED15:
 		return !middle ? NULL : rom16(c, n < 2 ? 15 : s->bank[1], block);
+	case CART_BANK0000:
+		return n - 2u < 2 ? rom16(c, s->bank[1], block) : NULL;
 	case CART_BANK4045: case CART_BANK8000: case CART_BANK8000_2:
 		return !middle ? NULL : rom16(c, n < 2 ? 0 : s->bank[1], block);
 	case CART_MULTI_126:

@@ -270,6 +270,21 @@ static void msx2(void) {
 	CHECK(busRead(&o, 0xFFFF) == 0xFE && busRead(&o, 0) == o.subBios[0] && busRead(&o, 0x1234) == o.subBios[0x1234]);
 	busWrite(&o, 0xFFFF, 0x04);
 	CHECK(busRead(&o, 0x4123) == 0xFF);
+	// The board whose bank any write to 0000 sets
+	static uint8_t big[0x20000];
+	for (size_t i = 0; i < sizeof(big); i++) {
+		big[i] = (uint8_t) (i >> 14);
+	}
+	CHECK(msxInsert(&o, 0, big, sizeof(big), CART_BANK0000));
+	msxReset(&o);
+	portWrite(&o, 0xA8, 0xD4);
+	busWrite(&o, 0, 5);
+	CHECK(busRead(&o, 0x8000) == 5 && busRead(&o, 0xBFFF) == 5 && busRead(&o, 0x4000) == 0xFF);
+	portWrite(&o, 0xA8, 0xD3);
+	busWrite(&o, 0, 3);
+	CHECK(busRead(&o, 0x8000) == 3 && busRead(&o, 0) == 3);
+	msxUnload(&o);
+	CHECK(msxInsert(&o, 0, cart, sizeof(cart), CART_PLAIN));
 	// A leap year's end of February, and the year's
 	struct Rp5c01 c = { 0 };
 	rp5c01Set(&c, 2024, 2, 28, 3, 23, 59, 59);
