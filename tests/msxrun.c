@@ -1,0 +1,192 @@
+/* Copyright (c) 2026 Magnominus
+ *
+ * SPDX-License-Identifier: GPL-2.0-or-later */
+
+// Headless runner: msxrun <bios.rom> <game.rom, or - for none> <frames> [picture.ppm] [sound.raw]
+// Runs a cartridge for a number of frames and prints a line about it: its CRC-32, its kind, the CRC-32s of
+// the last picture, of every picture and of the sound, how many different pictures there were in the last
+// 300 frames, how many colours are in the last one, and the Z80's PC. It writes the last picture as a PPM
+// and the sound as raw 16-bit stereo. In the environment:
+//   LOGO=file       C-BIOS's logo ROM
+//   PAL=1           a 50 Hz machine
+//   CART2=file      a cartridge in slot 2
+//   TYPE=n          the cartridge's kind (cart.h) rather than the one found
+//   PLAY=1          plays: from frame 300 on, now and then a direction, a trigger or a key, on joystick 1
+//                   and the cursor keys and space alike, and 1 and Return
+//   INPUT=file      lines "frame joy hex" or "frame key n held" from which joystick 1's lines (MSX_UP...)
+//                   or a key (enum MsxKey) change
+//   FRAMES=1        a line a frame: its number, and its picture's and sound's CRC-32
+//   SHOTS=n         keeps every nth picture too, as picture.ppm.<frame>
+//   STATES=1        saves and loads a state every 60 frames, through a machine filled with other bytes
+#include "msx/msx.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <zlib.h>
+
+static uint8_t* readFile(const char* path, size_t* size) {
+	FILE* f = fopen(path, "rb");
+	if (!f) {
+		return NULL;
+	}
+	fseek(f, 0, SEEK_END);
+	long const length = ftell(f);
+	fseek(f, 0, SEEK_SET);
+	uint8_t* data = malloc(length > 0 ? (size_t) length : 1);
+	if (data && fread(data, 1, (size_t) length, f) != (size_t) length) {
+		free(data);
+		data = NULL;
+	}
+	fclose(f);
+	*size = (size_t) length;
+	return data;
+}
+
+static void writePicture(const struct Msx* o, const char* path) {
+	FILE* f = fopen(path, "wb");
+	if (!f) {
+		return;
+	}
+	fprintf(f, "P6\n%d %d\n255\n", MSX_WIDTH, MSX_HEIGHT);
+	for (int i = 0; i < MSX_WIDTH * MSX_HEIGHT; i++) {
+		uint32_t const c = msxColors[o->picture[i] & 15];
+		uint8_t const rgb[3] = { (uint8_t) (c >> 16), (uint8_t) (c >> 8), (uint8_t) c };
+		fwrite(rgb, 1, 3, f);
+	}
+	fclose(f);
+}
+
+static struct Msx msx;
+
+static void key(int k, bool held) {
+	if (held) {
+		msx.keys[k >> 3] |= (uint8_t) (1u << (k & 7));
+	} else {
+		msx.keys[k >> 3] &= (uint8_t) ~(1u << (k & 7));
+	}
+}
+
+// A second and a half's round, over and over: each thing held a while, then let go
+static void play(int frame) {
+	static const uint8_t held[] = { MSX_TRIGGER_A, 0, 0x80, MSX_RIGHT, MSX_RIGHT | MSX_TRIGGER_A, MSX_UP, 0x40, MSX_LEFT, MSX_DOWN | MSX_TRIGGER_B, 0 };
+	memset(msx.keys, 0, sizeof(msx.keys));
+	msx.joystick[0] = 0;
+	if (frame < 300) {
+		return;
+	}
+	unsigned const now = (unsigned) (frame - 300);
+	uint8_t const what = now % 15 < 9 ? held[now / 15 % sizeof(held)] : 0;
+	msx.joystick[0] = what & 0x3F;
+	key(MSX_KEY_UP, what & MSX_UP), key(MSX_KEY_DOWN, what & MSX_DOWN), key(MSX_KEY_LEFT, what & MSX_LEFT);
+	key(MSX_KEY_RIGHT, what & MSX_RIGHT), key(MSX_KEY_SPACE, what & MSX_TRIGGER_A);
+	key(MSX_KEY_1, what & 0x80), key(MSX_KEY_RETURN, what & 0x40);
+}
+
+int main(int argc, char** argv) {
+	if (argc < 4) {
+		fprintf(stderr, "msxrun <bios.rom> <game.rom or -> <frames> [picture.ppm] [sound.raw]\n");
+		return 2;
+	}
+	size_t size = 0, logoSize = 0;
+	uint8_t* const bios = readFile(argv[1], &size);
+	uint8_t* const logo = getenv("LOGO") ? readFile(getenv("LOGO"), &logoSize) : NULL;
+	if (!msxSetBios(&msx, bios, size, logo, logoSize)) {
+		fprintf(stderr, "no BIOS\n");
+		return 1;
+	}
+	free(bios), free(logo);
+	const char* const files[2] = { argv[2], getenv("CART2") };
+	for (int n = 0; n < 2; n++) {
+		if (files[n] && strcmp(files[n], "-")) {
+			uint8_t* const rom = readFile(files[n], &size);
+			enum CartType const type = !n && getenv("TYPE") ? (enum CartType) atoi(getenv("TYPE")) : CART_NONE;
+			if (!rom || !msxInsert(&msx, n, rom, size, type)) {
+				printf("bad cartridge\n");
+				return 1;
+			}
+			free(rom);
+		}
+	}
+	msx.pal = getenv("PAL") != NULL;
+	bool const playing = getenv("PLAY") != NULL, eachFrame = getenv("FRAMES") != NULL, states = getenv("STATES") != NULL;
+	int const shots = getenv("SHOTS") ? atoi(getenv("SHOTS")) : 0;
+	FILE* const input = getenv("INPUT") ? fopen(getenv("INPUT"), "r") : NULL;
+	FILE* const sound = argc > 5 ? fopen(argv[5], "wb") : NULL;
+	msxPower(&msx);
+	uint8_t* const state = malloc(msxStateSize());
+	int const frames = atoi(argv[3]);
+	uLong pictures = crc32(0, NULL, 0), sounds = pictures, last = 0;
+	static uLong seen[300];
+	int different = 0, at = -1;
+	char line[128];
+	for (int frame = 0; frame < frames; frame++) {
+		while (input && at <= frame) {
+			if (at >= 0) {
+				unsigned a = 0, b = 0;
+				if (sscanf(line, "%*d joy %x", &a) == 1) {
+					msx.joystick[0] = (uint8_t) a;
+				} else if (sscanf(line, "%*d key %u %u", &a, &b) == 2 && a < MSX_KEYS) {
+					key((int) a, b);
+				}
+			}
+			at = fgets(line, sizeof(line), input) ? atoi(line) : frames;
+		}
+		if (playing) {
+			play(frame);
+		}
+		if (states && frame % 60 == 59) {
+			msxSaveState(&msx, state);
+			memset(&msx.m, 0xA5, sizeof(msx.m));
+			if (!msxLoadState(&msx, state, msxStateSize())) {
+				printf("state refused\n");
+				return 1;
+			}
+		}
+		msxRunFrame(&msx);
+		size_t const bytes = (size_t) msx.soundFrames * 4;
+		uLong const soundNow = crc32(crc32(0, NULL, 0), (const Bytef*) msx.samples, (uInt) bytes);
+		sounds = crc32(sounds, (const Bytef*) msx.samples, (uInt) bytes);
+		last = crc32(crc32(0, NULL, 0), msx.picture, MSX_WIDTH * MSX_HEIGHT);
+		pictures = crc32(pictures, (const Bytef*) &last, sizeof(last));
+		if (eachFrame) {
+			printf("%d %08lx %08lx\n", frame, last, soundNow);
+		}
+		if (frame >= frames - 300) {
+			int i = 0;
+			while (i < different && seen[i] != last) {
+				i++;
+			}
+			if (i == different) {
+				seen[different++] = last;
+			}
+		}
+		if (sound) {
+			fwrite(msx.samples, 1, bytes, sound);
+		}
+		if (shots > 0 && argc > 4 && (frame + 1) % shots == 0) {
+			char path[4096];
+			snprintf(path, sizeof(path), "%s.%d", argv[4], frame + 1);
+			writePicture(&msx, path);
+		}
+	}
+	unsigned colours = 0;
+	for (int i = 0; i < MSX_WIDTH * MSX_HEIGHT; i++) {
+		colours |= 1u << msx.picture[i];
+	}
+	const struct Cart* const c = &msx.cart[0];
+	printf("%08x %s%s start=%u size=%uK last=%08lx all=%08lx sound=%08lx moving=%d colours=%d pc=%04x\n", c->crc, cartTypeName(c->type),
+		c->known ? "" : "?", c->start, c->fileSize >> 10, last, pictures, sounds, different, __builtin_popcount(colours), msx.m.cpu.pc);
+	if (argc > 4) {
+		writePicture(&msx, argv[4]);
+	}
+	if (sound) {
+		fclose(sound);
+	}
+	if (input) {
+		fclose(input);
+	}
+	free(state);
+	msxUnload(&msx);
+	return 0;
+}

@@ -1,0 +1,484 @@
+/* Copyright (c) 2026 Magnominus
+ *
+ * SPDX-License-Identifier: GPL-2.0-or-later */
+#include "cart.h"
+
+#include "crc32.h"
+#include <stdlib.h>
+#include <string.h>
+
+#define SCC_NAME(x) sccChip##x
+#include "scc.inc"
+
+// The cartridges known by their CRC-32: the kind, and the page a plain one starts at or the size of a RAM
+// in 2 KB, with REPEATS for a ROM that's there more than once. Made by tools/carts.py from MAME's software lists (CC0).
+struct Known {
+	uint32_t crc;
+	uint8_t type, arg;
+};
+enum { REPEATS = 0x80 };
+static const struct Known known[] = {
+#include "carts.inc"
+};
+
+static const char* const typeNames[CART_TYPES] = {
+	"none", "plain", "ascii8", "ascii16", "ascii8_sram", "ascii16_sram", "konami", "konami_scc", "konami_sram", "konami_dac",
+	"fixed15", "bank4045", "halves", "bank8000", "bank8000_2", "multi_25", "multi_80", "multi_90", "multi_126", "write_once",
+	"swapped", "scrambled",
+};
+
+const char* cartTypeName(enum CartType type) {
+	return type < CART_TYPES ? typeNames[type] : "?";
+}
+
+// flags: the write-once kind's banks already set (bits 0-3), the swapped and scrambled kinds' other reading
+// (bit 0)
+enum { FLAG_OTHER = 1 };
+
+// --- What an unknown one is
+
+static unsigned word(const uint8_t* p) {
+	return p[0] | (unsigned) p[1] << 8;
+}
+
+// The page a ROM without a mapper starts at. The BIOS looks for "AB" at 4000 and 8000 and calls the address
+// after it, so a ROM up to 16 KB belongs where its own start address is; BASIC programs (no start address, a
+// pointer to the text at offset 8) are at 8000. One that starts under 4000 is a whole slot's first page,
+// for a machine without a BIOS or a cartridge that takes over. A larger one starts at 4000 unless its "AB"
+// is 16 KB in, with a start address that says that part is at 4000.
+static uint8_t plainStart(const uint8_t* rom, size_t size) {
+	if (size > 0xC000) {
+		return 0;
+	}
+	bool const first = rom[0] == 'A' && rom[1] == 'B', second = size > 0x4000 && rom[0x4000] == 'A' && rom[0x4001] == 'B';
+	if (!first && !second) {
+		return 0;
+	}
+	const uint8_t* const header = first ? rom : rom + 0x4000;
+	unsigned const init = word(header + 2), statement = word(header + 4), text = word(header + 8);
+	unsigned const at = init ? init : statement ? statement : text;
+	if (!first) {
+		return (at & 0xC000) == 0x8000 && size <= 0x8000 ? 1 : 0;
+	}
+	if (at && at < 0x4000) {
+		return 0;
+	}
+	return size <= 0x4000 && (at & 0xC000) == 0x8000 ? 2 : 1;
+}
+
+// A mapper is told by the addresses the program writes its banks to: every "LD (nnnn),A" in the ROM counts
+// for the kinds that have a register there. The count is over the whole ROM, once, so it's bounded; data
+// that looks like the instruction is spread over all addresses and falls out.
+enum CartType cartGuess(const uint8_t* rom, size_t size, uint8_t* start) {
+	*start = 0;
+	if (size <= 0x10000 && (size < 0x10000 || (rom[0x4000] == 'A' && rom[0x4001] == 'B') || rom[0] != 'A' || rom[1] != 'B')) {
+		*start = plainStart(rom, size);
+		return CART_PLAIN;
+	}
+	unsigned konami = 0, scc = 0, ascii8 = 0, ascii16 = 0, sccOnly = 0;
+	for (size_t i = 0; i + 2 < size; i++) {
+		if (rom[i] != 0x32) {
+			continue;
+		}
+		switch (word(rom + i + 1)) {
+		case 0x5000:
+			scc++, sccOnly |= 1;
+			break;
+		case 0x9000:
+			scc++, sccOnly |= 2;
+			break;
+		case 0xB000:
+			scc++, sccOnly |= 4;
+			break;
+		case 0x4000: case 0x8000: case 0xA000:
+			konami++;
+			break;
+		case 0x6000:
+			konami++, ascii8++, ascii16++;
+			break;
+		case 0x6800: case 0x7800: case 0x67FF: case 0x6FFF: case 0x7FFF:
+			ascii8++;
+			break;
+		case 0x7000:
+			scc++, ascii8++, ascii16++;
+			break;
+		case 0x77FF:
+			ascii8++, ascii16++;
+			break;
+		default:
+			break;
+		}
+	}
+	// One register of the SCC's alone is chance: it has four, and a program needs at least two
+	if (!(sccOnly & (sccOnly - 1))) {
+		scc = 0;
+	}
+	// The registers ASCII's two kinds share say 16 KB banks when no other is used; none found at all is
+	// most often a program that reaches ASCII's 8 KB banks through pointers
+	unsigned most = ascii16;
+	enum CartType type = most ? CART_ASCII16 : CART_ASCII8;
+	if (ascii8 > most) {
+		most = ascii8, type = CART_ASCII8;
+	}
+	if (konami > most) {
+		most = konami, type = CART_KONAMI;
+	}
+	if (scc > most) {
+		type = CART_KONAMI_SCC;
+	}
+	return type;
+}
+
+// --- Loading
+
+static uint8_t exchange(uint8_t v, const uint8_t from[8]) {
+	uint8_t out = 0;
+	for (int i = 0; i < 8; i++) {
+		out = (uint8_t) (out << 1 | (v >> from[i] & 1));
+	}
+	return out;
+}
+
+static bool sizeFits(enum CartType type, uint32_t size) {
+	switch (type) {
+	case CART_PLAIN: return size <= 0x10000;
+	case CART_SWAPPED: case CART_KONAMI_DAC: return size == 0x8000;
+	case CART_KONAMI_SRAM: return size == 0x20000;
+	case CART_FIXED15: return size == 0x80000;
+	case CART_BANK4045: case CART_BANK8000_2: return size == 0x10000;
+	case CART_ASCII8: case CART_ASCII8_SRAM: case CART_KONAMI: case CART_KONAMI_SCC: case CART_SCRAMBLED:
+	case CART_WRITE_ONCE: case CART_MULTI_25: case CART_MULTI_80: return size >= 0x8000 && size <= 256 * 0x2000;
+	default: return size >= 0x8000 && size <= CART_ROM_MAX;
+	}
+}
+
+bool cartLoad(struct Cart* c, const uint8_t* rom, size_t size, enum CartType type) {
+	cartUnload(c);
+	if (!size || size > CART_ROM_MAX) {
+		return false;
+	}
+	c->crc = arqCrc32(rom, size);
+	// A few bytes past a whole block are what a dumper left behind
+	if (size > 0x2000 && (size & 0x1FFF) && (size & 0x1FFF) < 0x80) {
+		size &= ~(size_t) 0x1FFF;
+	}
+	uint32_t whole = 0x2000;
+	while (whole < size) {
+		whole *= 2;
+	}
+	// (A 48 KB one stays 48 KB: it's three pages)
+	bool const pages = size > 0x8000 && size <= 0xC000;
+	c->rom = malloc(whole);
+	if (!c->rom) {
+		return false;
+	}
+	memset(c->rom, 0xFF, whole);
+	memcpy(c->rom, rom, size);
+	// One under 8 KB repeats, its unused address lines not looked at
+	for (size_t i = size; size < 0x2000 && i < 0x2000; i++) {
+		c->rom[i] = rom[i % size];
+	}
+	c->size = whole;
+	c->fileSize = pages ? 0xC000 : whole;
+	c->type = CART_NONE;
+	for (size_t low = 0, high = sizeof(known) / sizeof(*known); low < high;) {
+		size_t const middle = (low + high) / 2;
+		if (known[middle].crc == c->crc) {
+			c->type = (enum CartType) known[middle].type;
+			bool const plain = c->type == CART_PLAIN;
+			c->start = plain ? known[middle].arg & 3 : 0;
+			c->repeats = known[middle].arg & REPEATS;
+			c->sramSize = plain ? 0 : (known[middle].arg & (REPEATS - 1)) * 0x800u;
+			c->known = true;
+			break;
+		}
+		if (known[middle].crc < c->crc) {
+			low = middle + 1;
+		} else {
+			high = middle;
+		}
+	}
+	if (type != CART_NONE && type != c->type) {
+		c->type = type;
+		c->known = c->repeats = false;
+		c->start = type == CART_PLAIN ? plainStart(c->rom, c->fileSize) : 0;
+		c->sramSize = 0;
+	} else if (c->type == CART_NONE) {
+		c->type = cartGuess(c->rom, c->fileSize, &c->start);
+	}
+	if (c->type == CART_PLAIN && c->fileSize == 0x10000) {
+		c->start = 0;
+	}
+	bool const keeps = c->type == CART_ASCII8_SRAM || c->type == CART_ASCII16_SRAM || c->type == CART_KONAMI_SRAM;
+	if (!keeps) {
+		c->sramSize = 0;
+	} else if (!c->sramSize || c->sramSize > CART_SRAM_MAX) {
+		c->sramSize = c->type == CART_ASCII16_SRAM ? 0x800 : 0x2000;
+	}
+	if (!sizeFits(c->type, c->size)) {
+		cartUnload(c);
+		return false;
+	}
+	if (c->type == CART_SWAPPED || c->type == CART_SCRAMBLED) {
+		static const uint8_t swapped[8] = { 7, 6, 5, 4, 3, 1, 0, 2 }, scrambled[8] = { 6, 2, 4, 0, 1, 5, 7, 3 };
+		c->scrambled = malloc(whole);
+		if (!c->scrambled) {
+			cartUnload(c);
+			return false;
+		}
+		for (uint32_t i = 0; i < whole; i++) {
+			c->scrambled[i] = c->type == CART_SWAPPED ? exchange(c->rom[i], swapped) : exchange(c->rom[i], scrambled) ^ 0x4D;
+		}
+	}
+	return true;
+}
+
+void cartUnload(struct Cart* c) {
+	free(c->rom);
+	free(c->scrambled);
+	memset(c, 0, sizeof(*c));
+}
+
+void cartReset(const struct Cart* c, struct CartState* s) {
+	static const uint8_t counted[4] = { 0, 1, 2, 3 };
+	memset(s->bank, 0, sizeof(s->bank));
+	s->flags = 0;
+	s->dac = 0x80;
+	sccChipPower(&s->scc);
+	switch (c->type) {
+	case CART_KONAMI: case CART_KONAMI_SCC: case CART_MULTI_80: case CART_WRITE_ONCE:
+		memcpy(s->bank, counted, 4);
+		break;
+	case CART_KONAMI_SRAM:
+		s->bank[1] = 1, s->bank[2] = 2, s->bank[3] = 3;
+		break;
+	case CART_BANK4045: case CART_MULTI_126:
+		s->bank[1] = 1;
+		break;
+	case CART_MULTI_25:
+		memset(s->bank, 0xFF, 4);
+		break;
+	default:
+		break;
+	}
+}
+
+void cartLoaded(const struct Cart* c, struct CartState* s) {
+	(void) c;
+	sccChipLoaded(&s->scc);
+}
+
+int32_t cartSccRun(struct CartState* s, uint32_t clocks) {
+	return sccChipRun(&s->scc, clocks);
+}
+
+// --- The memory
+
+static const uint8_t* rom8(const struct Cart* c, unsigned bank) {
+	return c->rom + ((bank * 0x2000u) & (c->size - 1));
+}
+
+static const uint8_t* rom16(const struct Cart* c, unsigned bank, unsigned block) {
+	return c->rom + ((bank * 0x4000u + (block & 1) * 0x2000u) & (c->size - 1));
+}
+
+// The bit of a bank number that asks for the RAM of the ASCII kinds: the first above the ROM's banks
+static unsigned sramBit(const struct Cart* c, unsigned bankSize) {
+	return (c->size << c->repeats) / bankSize;
+}
+
+const uint8_t* cartBlock(const struct Cart* c, const struct CartState* s, unsigned block) {
+	bool const middle = block >= 2 && block < 6;  // 4000-BFFF
+	unsigned const n = block - 2;                 // the 8 KB bank there
+	switch (c->type) {
+	case CART_PLAIN: {
+		unsigned const at = c->start * 2u;
+		if (c->repeats) {
+			return c->rom + block * 0x2000 % c->fileSize;
+		}
+		return block >= at && (block - at) * 0x2000 < c->fileSize ? c->rom + (block - at) * 0x2000 : NULL;
+	}
+	case CART_KONAMI_DAC:
+		return middle ? c->rom + n * 0x2000 : NULL;
+	case CART_ASCII8: case CART_WRITE_ONCE: case CART_MULTI_25: case CART_MULTI_80:
+		if (c->type == CART_MULTI_25 && !block) {
+			return rom8(c, c->size / 0x2000 - 1);
+		}
+		return middle ? rom8(c, s->bank[n]) : NULL;
+	case CART_ASCII8_SRAM:
+		if (middle && n >= 2 && (s->bank[n] & sramBit(c, 0x2000))) {
+			return s->sram + ((s->bank[n] * 0x2000u) & (c->sramSize - 1));
+		}
+		return middle ? rom8(c, s->bank[n]) : NULL;
+	case CART_ASCII16:
+		return middle ? rom16(c, s->bank[n >> 1], block) : NULL;
+	case CART_ASCII16_SRAM:
+		if (block >= 4 && (s->bank[1] & sramBit(c, 0x4000))) {
+			return NULL;
+		}
+		return middle ? rom16(c, s->bank[n >> 1], block) : NULL;
+	case CART_KONAMI:
+		// The banks show again in the other two pages, A14 and A15 not both looked at
+		return rom8(c, s->bank[block < 2 ? block : middle ? n : block - 4]);
+	case CART_KONAMI_SCC:
+		if (block == 4 && (s->bank[2] & 0x3F) == 0x3F) {
+			return NULL;
+		}
+		return rom8(c, s->bank[block < 2 ? block + 2 : middle ? n : block - 6]);
+	case CART_KONAMI_SRAM:
+		if (!middle || (n && (s->bank[n] & 0x10))) {
+			return NULL;
+		}
+		return rom8(c, n ? s->bank[n] & 15u : 0);
+	case CART_FIXED15:
+		return !middle ? NULL : rom16(c, n < 2 ? 15 : s->bank[1], block);
+	case CART_BANK4045: case CART_BANK8000: case CART_BANK8000_2:
+		return !middle ? NULL : rom16(c, n < 2 ? 0 : s->bank[1], block);
+	case CART_MULTI_126:
+		return !middle ? NULL : rom16(c, s->bank[n >> 1], block);
+	case CART_HALVES:
+		return !middle ? NULL : rom16(c, s->bank[n >> 1] * 2u + (n >> 1), block);
+	case CART_MULTI_90: {
+		// Bit 7: a 32 KB pair rather than one bank twice; bit 6 with it: the bank's halves exchanged at 8000
+		if (!middle) {
+			return NULL;
+		}
+		unsigned bank = s->bank[0];
+		if ((bank & 0xC0) == 0x80) {
+			bank &= 0xFE;
+		}
+		if (n < 2) {
+			return rom16(c, bank, block);
+		}
+		return rom16(c, bank + (bank >> 7), (bank & 0xC0) == 0xC0 ? block ^ 1 : block);
+	}
+	case CART_SWAPPED:
+		return !middle ? NULL : (s->flags & FLAG_OTHER ? c->scrambled : c->rom) + n * 0x2000;
+	case CART_SCRAMBLED:
+		return !middle || !(s->flags & FLAG_OTHER) ? NULL : c->scrambled + ((s->bank[n] * 0x2000u) & (c->size - 1));
+	default:
+		return NULL;
+	}
+}
+
+uint8_t cartRead(const struct Cart* c, struct CartState* s, uint16_t address) {
+	switch (c->type) {
+	case CART_KONAMI_SCC:
+		if ((address & 0xE000) == 0x8000) {
+			return cartSccAt(c, s, address) ? sccChipRead(&s->scc, address) : rom8(c, s->bank[2])[address & 0x1FFF];
+		}
+		return 0xFF;
+	case CART_ASCII16_SRAM:
+		// 2 KB (or 8) over and over
+		return (address & 0xC000) == 0x8000 ? s->sram[address & (c->sramSize - 1)] : 0xFF;
+	case CART_KONAMI_SRAM: {
+		unsigned const n = (address >> 13) - 2u;
+		return n >= 1 && n < 4 && (s->bank[n] & 0x10) ? s->sram[(address & 0xFFF) | (s->bank[n] & 0x20) << 7] : 0xFF;
+	}
+	case CART_SCRAMBLED:
+		if (address < 0x4000 || address >= 0xC000 || (s->flags & FLAG_OTHER)) {
+			return 0xFF;
+		}
+		// Its ROM is read as it stands until its program starts
+		if (address == word(c->rom + 2)) {
+			s->flags |= FLAG_OTHER;
+		}
+		return c->rom[(address - 0x4000) & (c->size - 1)];
+	default:
+		return 0xFF;
+	}
+}
+
+static bool setBank(struct CartState* s, unsigned n, uint8_t v) {
+	bool const changed = s->bank[n] != v;
+	s->bank[n] = v;
+	return changed;
+}
+
+bool cartWrite(const struct Cart* c, struct CartState* s, uint16_t address, uint8_t data) {
+	unsigned const block = address >> 13;
+	switch (c->type) {
+	case CART_ASCII8: case CART_ASCII8_SRAM:
+		if (block == 3) {
+			return setBank(s, address >> 11 & 3, data);
+		}
+		if (c->type == CART_ASCII8_SRAM && (block == 4 || block == 5) && (s->bank[block - 2] & sramBit(c, 0x2000))) {
+			s->sram[((s->bank[block - 2] * 0x2000u) & (c->sramSize - 1)) | (address & 0x1FFF)] = data;
+		}
+		return false;
+	case CART_ASCII16: case CART_ASCII16_SRAM:
+		if ((address & 0xE800) == 0x6000) {
+			return setBank(s, address >> 12 & 1, data);
+		}
+		if (c->type == CART_ASCII16_SRAM && (address & 0xC000) == 0x8000 && (s->bank[1] & sramBit(c, 0x4000))) {
+			s->sram[address & (c->sramSize - 1)] = data;
+		}
+		return false;
+	case CART_KONAMI:
+		return block >= 3 && block < 6 ? setBank(s, block - 2, data) : false;
+	case CART_KONAMI_SCC:
+		if (cartSccAt(c, s, address)) {
+			sccChipWrite(&s->scc, address, data);
+			return false;
+		}
+		return block >= 2 && block < 6 && (address & 0x1800) == 0x1000 ? setBank(s, block - 2, data) : false;
+	case CART_KONAMI_SRAM:
+		if (block >= 3 && block < 6 && !(address & 0x1000)) {
+			return setBank(s, block - 2, data);
+		}
+		if (block == 5 && (s->bank[3] & 0x10)) {
+			s->sram[(address & 0xFFF) | (s->bank[3] & 0x20) << 7] = data;
+		}
+		return false;
+	case CART_KONAMI_DAC:
+		if ((address & 0xC010) == 0x4000) {
+			s->dac = data;
+		}
+		return false;
+	case CART_FIXED15:
+		// 24 banks: the last eight on a chip of their own
+		return (address & 0xF000) == 0x7000 ? setBank(s, 1, data & (data & 0x10 ? 0x17 : 0x0F)) : false;
+	case CART_BANK4045:
+		return address == 0x4045 ? setBank(s, 1, data & 3 ? data & 3 : 1) : false;
+	case CART_HALVES:
+		return (address & 0xEFFF) == 0x6000 ? setBank(s, address >> 12 & 1, data) : false;
+	case CART_BANK8000:
+		return address == 0x8000 ? setBank(s, 1, data) : false;
+	case CART_BANK8000_2:
+		return address == 0x8000 ? setBank(s, 1, data >> 1 & 3) : false;
+	case CART_MULTI_25:
+		if (address) {
+			return false;
+		}
+		for (int i = 0; i < 4; i++) {
+			s->bank[i] = (uint8_t) (data - i);
+		}
+		return true;
+	case CART_MULTI_80:
+		return (address & 0xFFFC) == 0x4000 ? setBank(s, address & 3, data) : false;
+	case CART_MULTI_126:
+		return (address & 0xFFFE) == 0x4000 ? setBank(s, address & 1, data) : false;
+	case CART_WRITE_ONCE:
+		if (address == 0x9000) {
+			s->flags = 0;
+		} else if ((address & 0xE7FF) == 0x6000 && !(s->flags >> (address >> 11 & 3) & 1)) {
+			s->flags |= (uint8_t) (1u << (address >> 11 & 3));
+			return setBank(s, address >> 11 & 3, data);
+		}
+		return false;
+	case CART_SWAPPED:
+		if (block >= 2 && block < 6) {
+			s->flags = data & 4 ? FLAG_OTHER : 0;
+			return true;
+		}
+		return false;
+	case CART_SCRAMBLED:
+		return (s->flags & FLAG_OTHER) && (address & 0xF3FF) == 0x5000 ? setBank(s, address >> 10 & 3, data) : false;
+	default:
+		return false;
+	}
+}
+
+bool cartOut(const struct Cart* c, struct CartState* s, uint8_t port, uint8_t data) {
+	return c->type == CART_MULTI_90 && port == 0x77 ? setBank(s, 0, data) : false;
+}

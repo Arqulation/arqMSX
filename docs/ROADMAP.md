@@ -1,0 +1,47 @@
+# Roadmap
+
+arqMSX emulates ASCII's MSX computers: MSX, MSX2, MSX2+ and turbo R. Each milestone is done when the test
+programs for its chips pass, or their failures are listed here, and every game of its kind starts and answers
+the controller.
+
+## 1. MSX cartridges
+
+- [x] The Z80 (Arqulators') with the MSX's wait on every opcode fetch
+- [x] The TMS9918A and TMS9929A (Arqulators'), 60 and 50 Hz
+- [x] The AY-3-8910 (Arqulators'), the joysticks through it, the key click
+- [x] The 8255: slots, keyboard
+- [x] Mappers: ASCII 8K and 16K, with battery RAM; Konami with and without the SCC; the single-game boards.
+      Known cartridges by CRC-32, others guessed from what their program writes
+- [x] The SCC (Arqulators')
+- [ ] Every cartridge in the set starts and answers input
+- [ ] The Z80 and VDP test programs
+- [ ] The TMS9918's access slots: a byte written too soon after the last is lost
+- [ ] The undocumented mixes of its modes
+- [ ] The on-screen keyboard (arqZ80's, shared); until then the pad's buttons press keys
+- [ ] A second cartridge, for the ones that work with another
+
+## 2. MSX2 cartridges
+
+- [ ] The V9938 (new in Arqulators): its modes, sprites, palette, commands and their timing
+- [ ] The memory mapper, expanded slots and the sub-ROM
+- [ ] The RP5C01 clock and its saved settings
+- [ ] Paddles, the mouse and the trackball
+
+## 3. Disks and MSX2+
+
+- [ ] The WD2793 family (new in Arqulators) and the machines' ways of wiring it
+- [ ] .dsk images, with what's written kept beside the saves; disk swapping and playlists
+- [ ] The V9958
+- [ ] MSX-MUSIC on the YM2413 (Arqulators'), and the SCC-I in the sound cartridges
+
+## 4. turbo R and the rest
+
+- [ ] The R800, as a variant of the shared Z80, and the S1990
+- [ ] The TC8566AF disk controller, on arqZ80's uPD765, and the PCM
+- [ ] MSX-AUDIO (Y8950) and cassettes
+- [ ] Kanji ROMs
+
+## How the hardware is decided
+
+As Arqulators' docs/STRUCTURE.md says: the makers' manuals first, then tests on the hardware. What isn't
+settled is in the comments of the part it's about.

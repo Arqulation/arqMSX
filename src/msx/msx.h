@@ -1,0 +1,107 @@
+/* Copyright (c) 2026 Magnominus
+ *
+ * SPDX-License-Identifier: GPL-2.0-or-later */
+#ifndef ARQMSX_MSX_H
+#define ARQMSX_MSX_H
+
+#include "ay8910.h"
+#include "cart.h"
+#include "tms9918.h"
+#include "z80.h"
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+// The MSX: a Z80 at 3.58 MHz with one wait on every opcode fetch, a TMS9918A or TMS9929A with 16 KB of its
+// own, an AY-3-8910 that also reads the joysticks, an 8255 for the slots, the keyboard and the key click,
+// and four slots of 64 KB to put in each quarter of the Z80's memory. After ASCII's MSX Technical Data
+// Book.
+//
+// Time is counted in clocks of the VDP's 10.738635 MHz crystal: the Z80 runs at a third of it, the PSG's
+// steps take 48 (8 of its own clocks, at a sixth), and a line 684.
+enum { MSX_CPU = 3, MSX_PSG_STEP = 48, MSX_LINE = 684 };
+#define MSX_CRYSTAL (315000000.0 / 88.0 * 3.0)
+// The PSG's steps in a sample, 44,744 samples a second
+enum { MSX_SAMPLE_STEPS = 5 };
+// The picture: a line's 284 dots, and the 192 lines with 24 of border above and below
+enum { MSX_WIDTH = TMS9918_DOTS, MSX_BORDER = 24, MSX_HEIGHT = 192 + 2 * MSX_BORDER };
+enum { MSX_SOUND_MAX = MSX_LINE * TMS9918_LINES_PAL / (MSX_PSG_STEP * MSX_SAMPLE_STEPS) + 8 };
+
+// A joystick's lines, as they're given to the machine; held is 1
+enum { MSX_UP = 0x01, MSX_DOWN = 0x02, MSX_LEFT = 0x04, MSX_RIGHT = 0x08, MSX_TRIGGER_A = 0x10, MSX_TRIGGER_B = 0x20 };
+
+// The keyboard's matrix: a key is its row times 8 and its bit (the international layout's legends)
+enum MsxKey {
+	MSX_KEY_0, MSX_KEY_1, MSX_KEY_2, MSX_KEY_3, MSX_KEY_4, MSX_KEY_5, MSX_KEY_6, MSX_KEY_7,
+	MSX_KEY_8, MSX_KEY_9, MSX_KEY_MINUS, MSX_KEY_EQUALS, MSX_KEY_BACKSLASH, MSX_KEY_LEFT_BRACKET, MSX_KEY_RIGHT_BRACKET, MSX_KEY_SEMICOLON,
+	MSX_KEY_QUOTE, MSX_KEY_BACKQUOTE, MSX_KEY_COMMA, MSX_KEY_PERIOD, MSX_KEY_SLASH, MSX_KEY_DEAD, MSX_KEY_A, MSX_KEY_B,
+	MSX_KEY_C, MSX_KEY_D, MSX_KEY_E, MSX_KEY_F, MSX_KEY_G, MSX_KEY_H, MSX_KEY_I, MSX_KEY_J,
+	MSX_KEY_K, MSX_KEY_L, MSX_KEY_M, MSX_KEY_N, MSX_KEY_O, MSX_KEY_P, MSX_KEY_Q, MSX_KEY_R,
+	MSX_KEY_S, MSX_KEY_T, MSX_KEY_U, MSX_KEY_V, MSX_KEY_W, MSX_KEY_X, MSX_KEY_Y, MSX_KEY_Z,
+	MSX_KEY_SHIFT, MSX_KEY_CTRL, MSX_KEY_GRAPH, MSX_KEY_CAPS, MSX_KEY_CODE, MSX_KEY_F1, MSX_KEY_F2, MSX_KEY_F3,
+	MSX_KEY_F4, MSX_KEY_F5, MSX_KEY_ESC, MSX_KEY_TAB, MSX_KEY_STOP, MSX_KEY_BACKSPACE, MSX_KEY_SELECT, MSX_KEY_RETURN,
+	MSX_KEY_SPACE, MSX_KEY_HOME, MSX_KEY_INSERT, MSX_KEY_DELETE, MSX_KEY_LEFT, MSX_KEY_UP, MSX_KEY_DOWN, MSX_KEY_RIGHT,
+	MSX_KEY_PAD_MULTIPLY, MSX_KEY_PAD_PLUS, MSX_KEY_PAD_DIVIDE, MSX_KEY_PAD_0, MSX_KEY_PAD_1, MSX_KEY_PAD_2, MSX_KEY_PAD_3, MSX_KEY_PAD_4,
+	MSX_KEY_PAD_5, MSX_KEY_PAD_6, MSX_KEY_PAD_7, MSX_KEY_PAD_8, MSX_KEY_PAD_9, MSX_KEY_PAD_MINUS, MSX_KEY_PAD_COMMA, MSX_KEY_PAD_PERIOD,
+	MSX_KEYS,
+};
+enum { MSX_KEY_ROWS = MSX_KEYS / 8 };
+
+// What the sound switches leave out
+enum { MSX_MUTE_A = 1, MSX_MUTE_B = 2, MSX_MUTE_C = 4, MSX_MUTE_CLICK = 8, MSX_MUTE_CART = 16 };
+
+// What's saved: everything but the ROMs
+struct MsxMachine {
+	struct Z80 cpu;
+	struct Tms9918 vdp;
+	struct Ay8910 psg;
+	// The Z80's, the VDP's and the PSG's times in this frame, and the frames since power
+	int32_t clock, vdpClock, soundClock;
+	uint32_t frame;
+	uint8_t irq;
+	// The 8255's three ports as last written (A the slots, C the keyboard's row, the lights and the click)
+	// and its control word
+	uint8_t portA, portC, control;
+	// The sample being added up: its sum and the steps in it; and the high-pass filter's last input and output
+	int32_t sampleSum, sampleSteps;
+	int32_t filterIn, filterOut;
+	uint8_t ram[0x10000];
+	struct CartState cart[2];
+};
+
+struct Msx {
+	struct MsxMachine m;
+	uint8_t bios[0xC000];
+	bool pal;
+	struct Cart cart[2];
+	uint8_t joystick[2];
+	uint8_t keys[MSX_KEY_ROWS];  // held is 1
+	uint8_t muted;
+	// What each 8 KB of the Z80's memory reads from and writes to, NULL where it isn't simply memory;
+	// made again from the slots and the cartridges' banks whenever they change
+	const uint8_t* readFrom[8];
+	uint8_t* writeTo[8];
+	// The lines drawn (colours 0-15), the last of them for those not shown; and the frame's sound
+	uint8_t picture[MSX_WIDTH * (MSX_HEIGHT + 1)];
+	int16_t samples[MSX_SOUND_MAX * 2];
+	int soundFrames;
+};
+
+double msxFps(bool pal);
+double msxSoundHz(void);
+// The colours 0 to 15 as 0xRRGGBB
+extern const uint32_t msxColors[16];
+
+// The BIOS, 32 KB, and C-BIOS's logo (16 KB, NULL without it), which it has at 8000
+bool msxSetBios(struct Msx*, const uint8_t* bios, size_t size, const uint8_t* logo, size_t logoSize);
+// A cartridge in slot 1 or 2 (0 or 1)
+bool msxInsert(struct Msx*, int slot, const uint8_t* rom, size_t size, enum CartType type);
+void msxUnload(struct Msx*);
+void msxPower(struct Msx*);
+void msxReset(struct Msx*);
+void msxRunFrame(struct Msx*);
+size_t msxStateSize(void);
+void msxSaveState(const struct Msx*, uint8_t* out);
+bool msxLoadState(struct Msx*, const uint8_t* in, size_t size);
+
+#endif
