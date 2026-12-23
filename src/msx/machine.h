@@ -32,8 +32,14 @@ static inline void msxBusWrite(struct Msx* o, uint16_t address, uint8_t v) {
 void turboPower(struct Msx*);
 void turboReset(struct Msx*);
 void turboLoaded(struct Msx*, int32_t frame);
-// The R800 until this clock, or it's switched off
-void turboRun(struct Msx*, int32_t until);
+// The R800 until runUntil, or it's switched off
+void turboRun(struct Msx*);
+// The MIDI's timer: its next tick as a clock of this frame, for runUntil; those there have been; and its interrupt
+int32_t turboTimerDue(const struct Msx*);
+void turboTimer(struct Msx*);
+static inline bool turboIrq(const struct Msx* o) {
+	return o->t.tick && (o->t.serial & 0x02);  // (the 8251's DTR lets it through)
+}
 // The frame is over, so long
 void turboFrame(struct Msx*, int32_t frame);
 // A block of the memory in slot 0 or 3, and what isn't simply memory there: false for slots 1 and 2

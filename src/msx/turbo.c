@@ -259,6 +259,9 @@ static void diskTo(struct Msx* o) {
 
 // --- The ports
 
+static uint8_t midiIn(struct Msx* o, uint8_t port);
+static void midiOut(struct Msx* o, uint8_t port, uint8_t v);
+
 static void choose(struct Msx* o, uint8_t v) {
 	struct MsxTurbo* const t = &o->t;
 	bool const dram = (v ^ t->reg[6]) & CPU_ROM;
@@ -295,6 +298,10 @@ bool turboIn(struct Msx* o, uint8_t port, uint8_t* v) {
 		*v = (uint8_t) ((now(o) - t->timer) / TIMER_CLOCKS >> (port & 1 ? 8 : 0));
 		return true;
 	default:
+		if (port >= 0xE8 && port <= 0xEF) {
+			*v = midiIn(o, port);
+			return true;
+		}
 		return false;
 	}
 }
@@ -338,8 +345,161 @@ bool turboOut(struct Msx* o, uint8_t port, uint8_t v) {
 		t->timer = now(o);
 		return true;
 	default:
+		if (port >= 0xE8 && port <= 0xEF) {
+			midiOut(o, port, v);
+			return true;
+		}
 		return false;
 	}
+}
+
+// --- The MIDI
+
+// The GT's MIDI is Intel's 8251 (ports E8 and E9) and 8254 (EC to EF) at 4 MHz: counter 0 is the 8251's clock,
+// counter 2 the timer, whose ticks interrupt, and counter 1 counts those. EA clears the interrupt. Nothing is
+// plugged in: what's sent goes nowhere, and nothing comes.
+enum { MIDI_BYTE = 3436 };  // ten bits at 31,250 a second
+
+// The 8254's own ticks so many clocks long, 352 to every 945; and the first clock by which so many are over
+static uint64_t ticksIn(uint64_t clocks) {
+	return clocks / 945 * 352 + clocks % 945 * 352 / 945;
+}
+
+static uint64_t clocksOf(uint64_t ticks) {
+	return ticks / 352 * 945 + (ticks % 352 * 945 + 351) / 352;
+}
+
+// How many times the timer's output has risen since it was loaded: every time round, or once in modes 0, 1, 4 and 5
+static uint64_t rises(const struct Msx* o, uint64_t time) {
+	uint32_t const count = o->t.counter[2].count;
+	unsigned const mode = o->t.counter[2].mode & 3;
+	if (!count || time < o->t.counter[2].from) {
+		return 0;
+	}
+	uint64_t const n = ticksIn(time - o->t.counter[2].from) / count;
+	return mode >= 2 ? n : n != 0;
+}
+
+int32_t turboTimerDue(const struct Msx* o) {
+	const struct MsxTurbo* const t = &o->t;
+	uint32_t const count = t->counter[2].count;
+	if (!count || t->tick || ((t->counter[2].mode & 3) < 2 && t->ticked)) {
+		return INT32_MAX;
+	}
+	uint64_t const due = t->counter[2].from + clocksOf((t->ticked + 1) * count) - t->base;
+	return due < INT32_MAX ? (int32_t) due : INT32_MAX;
+}
+
+void turboTimer(struct Msx* o) {
+	struct MsxTurbo* const t = &o->t;
+	uint64_t const n = rises(o, now(o));
+	if (n > t->ticked) {
+		t->tick = 1;
+	}
+	t->ticked = n;
+}
+
+static uint8_t counterIn(struct Msx* o, unsigned n) {
+	struct MsxTurbo* const t = &o->t;
+	uint16_t value = t->counter[n].latch;
+	if (!t->counter[n].latched) {
+		uint32_t const count = t->counter[n].count;
+		uint64_t const past = n == 1 ? rises(o, now(o)) - t->counter[1].from : ticksIn(now(o) - t->counter[n].from);
+		value = count ? (uint16_t) (count - past % count) : 0;
+	}
+	bool const high = t->counter[n].bytes == 2 || (t->counter[n].bytes == 3 && (t->counter[n].second & 2));
+	t->counter[n].second ^= t->counter[n].bytes == 3 ? 2 : 0;
+	if (t->counter[n].bytes != 3 || high) {
+		t->counter[n].latched = 0;
+	}
+	return (uint8_t) (high ? value >> 8 : value);
+}
+
+static void counterOut(struct Msx* o, unsigned n, uint8_t v) {
+	struct MsxTurbo* const t = &o->t;
+	unsigned const bytes = t->counter[n].bytes;
+	if (bytes == 3 && !(t->counter[n].second & 1)) {
+		t->counter[n].low = v;
+		t->counter[n].second |= 1;
+		return;
+	}
+	t->counter[n].second &= 2;
+	unsigned const value = bytes == 1 ? v : v << 8 | (bytes == 3 ? t->counter[n].low : 0);
+	t->counter[n].count = value ? value : 0x10000;
+	t->counter[n].from = n == 1 ? rises(o, now(o)) : now(o);
+	t->ticked = n == 2 ? 0 : t->ticked;
+}
+
+static uint8_t midiIn(struct Msx* o, uint8_t port) {
+	struct MsxTurbo* const t = &o->t;
+	turboTimer(o);
+	switch (port) {
+	case 0xE9:
+		// Ready for another byte, all sent, and the timer's tick on DSR
+		return (uint8_t) ((now(o) + MIDI_BYTE >= t->sent ? 0x01 : 0) | (now(o) >= t->sent ? 0x04 : 0) | (t->tick ? 0x80 : 0));
+	case 0xEC: case 0xED: case 0xEE:
+		return counterIn(o, port & 3);
+	default:
+		return port == 0xE8 ? 0 : 0xFF;
+	}
+}
+
+static void midiOut(struct Msx* o, uint8_t port, uint8_t v) {
+	struct MsxTurbo* const t = &o->t;
+	turboTimer(o);
+	switch (port) {
+	case 0xE8:
+		if (t->serial & 1) {
+			uint64_t const from = now(o) > t->sent ? now(o) : t->sent;
+			t->sent = from + MIDI_BYTE > now(o) + 2 * MIDI_BYTE ? now(o) + 2 * MIDI_BYTE : from + MIDI_BYTE;
+		}
+		break;
+	case 0xE9:
+		if (t->serialNext) {
+			t->serialNext = 0;  // (its mode: only MIDI's own is of use)
+		} else if (v & 0x40) {
+			t->serial = 0;
+			t->serialNext = 1;
+		} else {
+			t->serial = v;
+		}
+		break;
+	case 0xEA: case 0xEB:
+		t->tick = 0;
+		break;
+	case 0xEF: {
+		unsigned const n = v >> 6;
+		if (n == 3) {
+			// The 8254's read-back: only its latching of counts
+			for (unsigned i = 0; i < 3 && !(v & 0x20); i++) {
+				if (v & 2u << i && !t->counter[i].latched) {
+					uint8_t const kept[2] = { t->counter[i].bytes, t->counter[i].second };
+					t->counter[i].bytes = 1, t->counter[i].second = 0;
+					uint8_t const low = counterIn(o, i);
+					t->counter[i].bytes = 2;
+					t->counter[i].latch = (uint16_t) (counterIn(o, i) << 8 | low);
+					t->counter[i].bytes = kept[0], t->counter[i].second = kept[1];
+					t->counter[i].latched = 1;
+				}
+			}
+		} else if (!(v & 0x30)) {
+			midiOut(o, 0xEF, (uint8_t) (0xD0 | 2u << n));
+		} else {
+			t->counter[n].bytes = v >> 4 & 3;
+			t->counter[n].mode = v >> 1 & 7;
+			t->counter[n].second = t->counter[n].latched = 0;
+			t->counter[n].count = 0;
+			t->ticked = n == 2 ? 0 : t->ticked;
+		}
+		break;
+	}
+	default:
+		counterOut(o, port & 3, v);
+		break;
+	}
+	// (It may tick, or interrupt, sooner than was looked for)
+	int32_t const due = turboIrq(o) ? o->m.clock : turboTimerDue(o);
+	o->runUntil = due < o->runUntil ? due : o->runUntil;
 }
 
 int32_t turboPcmDue(const struct Msx* o) {
@@ -403,16 +563,17 @@ static uint32_t portCycles(uint8_t port) {
 #define R800_IO(address) portCycles((uint8_t) (address))
 #include "z80.inc"
 
-void turboRun(struct Msx* o, int32_t until) {
+void turboRun(struct Msx* o) {
 	struct MsxTurbo* const t = &o->t;
 	msx = o;
-	while (t->fast && o->m.clock <= until) {
-		if (o->m.irq) {
+	while (t->fast && o->m.clock <= o->runUntil) {
+		bool const irq = o->m.irq || turboIrq(o);
+		if (irq) {
 			(void) z80Irq(0xFF);
 		}
-		if (t->cpu.halt && (!o->m.irq || !t->cpu.iff1)) {
+		if (t->cpu.halt && (!irq || !t->cpu.iff1)) {
 			// Halted until an interrupt: all the way there at once
-			int32_t const left = until + 1 - o->m.clock;
+			int32_t const left = o->runUntil + 1 - o->m.clock;
 			uint32_t const n = left > 0 ? (uint32_t) (left * 2 + 2) / 3 : 1;
 			step(t, n);
 			t->cpu.ir.byte.lo = (uint8_t) ((t->cpu.ir.byte.lo & 0x80) | ((t->cpu.ir.byte.lo + n) & 0x7F));
@@ -474,6 +635,10 @@ void turboReset(struct Msx* o) {
 	t->motors = t->control = t->diskBank = t->changed = 0;
 	upd765Reset(&t->fdc);
 	motor(o);
+	memset(t->counter, 0, sizeof(t->counter));
+	t->ticked = t->sent = 0;
+	t->serial = t->tick = 0;
+	t->serialNext = 1;
 	memset(t->bank, 0, sizeof(t->bank));
 	t->bank9 = t->bankControl = 0;
 }
@@ -507,6 +672,16 @@ void turboLoaded(struct Msx* o, int32_t frame) {
 	if (t->due && (t->due < t->base || t->due > t->base + (uint64_t) frame + 2 * 7500)) {
 		t->due = 0;
 	}
+	for (int i = 0; i < 3; i++) {
+		if (t->counter[i].count > 0x10000 || t->counter[i].from > t->base + (uint64_t) frame) {
+			t->counter[i].count = 0;
+			t->counter[i].from = 0;
+		}
+		t->counter[i].bytes &= 3;
+		t->counter[i].mode &= 7;
+	}
+	t->ticked = rises(o, t->base > 0 ? t->base : 0) < t->ticked ? rises(o, t->base) : t->ticked;
+	t->sent = t->sent > t->base + (uint64_t) frame + 2 * MIDI_BYTE ? 0 : t->sent;
 	t->diskBank &= 3;
 	t->changed &= 3;
 	for (int i = 0; i < 8; i++) {

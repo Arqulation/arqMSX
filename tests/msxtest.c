@@ -627,6 +627,31 @@ static void turbo(void) {
 	msxPortWrite(&o, 0xE6, 0);
 	o.m.clock += 42 * 0x123 + 41;
 	CHECK(msxPortRead(&o, 0xE6) == 0x23 && msxPortRead(&o, 0xE7) == 1);
+	// The MIDI: nothing comes, what's sent takes its time, and the timer's ticks interrupt when DTR lets them
+	CHECK(msxPortRead(&o, 0xE9) == 0x05);
+	msxPortWrite(&o, 0xE9, 0x4E), msxPortWrite(&o, 0xE9, 0x01);
+	msxPortWrite(&o, 0xE8, 0x90);
+	CHECK(msxPortRead(&o, 0xE9) == 0x01);
+	msxPortWrite(&o, 0xE8, 0x40);
+	CHECK(msxPortRead(&o, 0xE9) == 0x00);
+	o.m.clock += 2 * 3436;
+	CHECK(msxPortRead(&o, 0xE9) == 0x05);
+	msxPortWrite(&o, 0xEF, 0xB4);
+	msxPortWrite(&o, 0xEE, 0x20), msxPortWrite(&o, 0xEE, 0x4E);  // 20000: every 5 ms
+	CHECK(turboTimerDue(&o) == o.m.clock + 53694 && !turboIrq(&o));
+	o.m.clock += 53693;
+	CHECK(msxPortRead(&o, 0xE9) == 0x05);
+	o.m.clock += 1;
+	CHECK(msxPortRead(&o, 0xE9) == 0x85 && !turboIrq(&o));
+	msxPortWrite(&o, 0xE9, 0x03);
+	CHECK(turboIrq(&o));
+	msxPortWrite(&o, 0xEA, 0);
+	CHECK(!turboIrq(&o) && msxPortRead(&o, 0xE9) == 0x05);
+	o.m.clock += 26847;
+	msxPortWrite(&o, 0xEF, 0x80);
+	int const half = msxPortRead(&o, 0xEE);
+	CHECK((half | msxPortRead(&o, 0xEE) << 8) == 10000);
+	msxPortWrite(&o, 0xE9, 0), msxPortWrite(&o, 0xEF, 0xB4);
 	// The PCM: heard from the counter's next tick, or at once
 	msxPortWrite(&o, 0xA5, 2);
 	msxPortWrite(&o, 0xA4, 0xC0);

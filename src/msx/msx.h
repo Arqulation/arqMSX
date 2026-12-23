@@ -115,6 +115,17 @@ struct MsxTurbo {
 	uint8_t motors, control, diskBank, changed;
 	uint16_t bank[8];        // the firmware's 8 KB banks, their ninth bits and what of them can be read
 	uint8_t bank9, bankControl;
+	// The MIDI's 8254: each counter's mode, which of its bytes are read and written and whether the second is next
+	// (bit 0 writing, 1 reading), its count, and when it was last loaded; what a read was latched to
+	struct {
+		uint8_t mode, bytes, second, low, latched;
+		uint16_t latch;
+		uint32_t count;      // 1 to 65536, 0 until it's loaded
+		uint64_t from;
+	} counter[3];
+	uint64_t ticked;         // its timer's last tick that was seen to
+	uint64_t sent;           // when the last byte given to the 8251 has gone out
+	uint8_t serial, serialNext, tick;  // that one's command, whether its mode is next, and the timer's tick, until cleared
 	uint8_t sram[TURBO_SRAM];
 	uint8_t ram[TURBO_RAM];
 };
@@ -183,6 +194,7 @@ struct Msx {
 	// made again from the slots and the cartridges' banks whenever they change
 	const uint8_t* readFrom[8];
 	uint8_t* writeTo[8];
+	int32_t runUntil;  // the clock the processor runs to before anything else is looked at
 	uint8_t bus[8];  // and what the R800 waits for there (turbo.c)
 	// The lines drawn (colours 0-15), the last of them for those not shown; and the frame's sound
 	uint8_t picture[MSX_WIDTH * (MSX_HEIGHT + 1)];

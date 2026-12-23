@@ -721,19 +721,25 @@ void msxRunFrame(struct Msx* o) {
 	while (m->clock < frame) {
 		// The VDP is left behind until its ports are used or its interrupt is due
 		int32_t const due = m->vdpClock + vdpQuiet(o);
-		int32_t const until = due < frame ? due : frame;
-		while (m->clock <= until && m->clock < frame) {
+		o->runUntil = due < frame ? due : frame - 1;
+		if (o->turbo) {
+			turboTimer(o);
+			int32_t const tick = turboTimerDue(o);
+			o->runUntil = tick < o->runUntil ? tick : o->runUntil;
+		}
+		while (m->clock <= o->runUntil) {
 			if (o->turbo && o->t.fast) {
-				turboRun(o, until < frame ? until : frame - 1);
+				turboRun(o);
 				continue;
 			}
-			if (m->irq && z80Irq(0xFF)) {
+			bool const irq = m->irq || (o->turbo && turboIrq(o));
+			if (irq && z80Irq(0xFF)) {
 				m->clock += MSX_CPU;  // the acknowledge is an opcode fetch too
 			}
 			if (m->cpu.halt) {
 				// Halted, it fetches (and waits) until an interrupt: all the way there at once
-				int32_t const each = 5 * MSX_CPU, left = until + 1 - m->clock;
-				if (!m->irq || !m->cpu.iff1) {
+				int32_t const each = 5 * MSX_CPU, left = o->runUntil + 1 - m->clock;
+				if (!irq || !m->cpu.iff1) {
 					int32_t const n = left > 0 ? (left + each - 1) / each : 1;
 					m->clock += n * each;
 					m->cpu.ir.byte.lo = (uint8_t) ((m->cpu.ir.byte.lo & 0x80) | ((m->cpu.ir.byte.lo + n) & 0x7F));
