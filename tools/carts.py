@@ -15,6 +15,7 @@ KINDS = {
     "ascii8": "CART_ASCII8", "ascii16": "CART_ASCII16", "ascii8_sram": "CART_ASCII8_SRAM",
     "ascii16_sram": "CART_ASCII16_SRAM", "konami": "CART_KONAMI", "konami_scc": "CART_KONAMI_SCC",
     "synthesizer": "CART_KONAMI_DAC", "korean_25in1": "CART_MULTI_25", "korean_80in1": "CART_MULTI_80",
+    "msxwrite": "CART_ASCII16",
     "korean_90in1": "CART_MULTI_90", "korean_126in1": "CART_MULTI_126",
 }
 # The boards the lists name after the one game on them, by the CRC-32 of that name
@@ -31,7 +32,9 @@ ONE_GAME = {
 }
 # Boards the lists have wrong. These two switch banks only at 6000 and 7000, and each 16 KB of theirs is a
 # bank with its own table of jumps; the RAM chip the list names for them is 2 KB.
-CORRECTED = {0xD8055F5F: ("CART_ASCII16_SRAM", 1), 0xB886D7F5: ("CART_ASCII16_SRAM", 1)}
+CORRECTED = {0xD8055F5F: ("CART_ASCII16_SRAM", 1), 0xB886D7F5: ("CART_ASCII16_SRAM", 1),
+             # (and this one, listed as plain, sets all four of the SCC board's banks)
+             0x63084E71: ("CART_KONAMI_SCC", 0)}
 REPEATS, MSX2 = 0x80, 0x40  # cart.c's
 
 found, left = {}, {}

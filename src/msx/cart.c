@@ -72,6 +72,19 @@ static uint8_t plainStart(const uint8_t* rom, size_t size) {
 // that looks like the instruction is spread over all addresses and falls out.
 enum CartType cartGuess(const uint8_t* rom, size_t size, uint8_t* start) {
 	*start = 0;
+	// 48 KB with its header first is a board of 8 KB banks when it sets two of the SCC's registers
+	if (size == 0xC000 && rom[0] == 'A' && rom[1] == 'B') {
+		unsigned set = 0;
+		for (size_t i = 0; i + 2 < size; i++) {
+			if (rom[i] == 0x32) {
+				unsigned const to = word(rom + i + 1);
+				set |= to == 0x5000 ? 1 : to == 0x7000 ? 2 : 0;
+			}
+		}
+		if (set == 3) {
+			return CART_KONAMI_SCC;
+		}
+	}
 	if (size <= 0x10000 && (size < 0x10000 || (rom[0x4000] == 'A' && rom[0x4001] == 'B') || rom[0] != 'A' || rom[1] != 'B')) {
 		*start = plainStart(rom, size);
 		return CART_PLAIN;
@@ -421,7 +434,8 @@ bool cartWrite(const struct Cart* c, struct CartState* s, uint16_t address, uint
 		}
 		return false;
 	case CART_ASCII16: case CART_ASCII16_SRAM:
-		if ((address & 0xE800) == 0x6000) {
+		// (One program's board has the two registers at 6FFF and 7FFF)
+		if ((address & 0xE800) == 0x6000 || (address & 0xEFFF) == 0x6FFF) {
 			return setBank(s, address >> 12 & 1, data);
 		}
 		if (c->type == CART_ASCII16_SRAM && (address & 0xC000) == 0x8000 && (s->bank[1] & sramBit(c, 0x4000))) {
