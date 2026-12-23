@@ -25,7 +25,7 @@ static const struct Known known[] = {
 static const char* const typeNames[CART_TYPES] = {
 	"none", "plain", "ascii8", "ascii16", "ascii8_sram", "ascii16_sram", "konami", "konami_scc", "konami_sram", "konami_dac",
 	"fixed15", "bank4045", "halves", "bank8000", "bank8000_2", "bank0000", "multi_25", "multi_80", "multi_90", "multi_126", "write_once",
-	"swapped", "scrambled",
+	"swapped", "scrambled", "sound",
 };
 
 const char* cartTypeName(enum CartType type) {
@@ -33,7 +33,7 @@ const char* cartTypeName(enum CartType type) {
 }
 
 // flags: the write-once kind's banks already set (bits 0-3), the swapped and scrambled kinds' other reading
-// (bit 0)
+// (bit 0); the sound cartridge's mode register
 enum { FLAG_OTHER = 1 };
 
 // --- What an unknown one is
@@ -183,7 +183,7 @@ static bool sizeFits(enum CartType type, uint32_t size) {
 
 bool cartLoad(struct Cart* c, const uint8_t* rom, size_t size, enum CartType type) {
 	cartUnload(c);
-	if (!size || size > CART_ROM_MAX) {
+	if (!size || size > CART_ROM_MAX || type >= CART_SOUND) {
 		return false;
 	}
 	c->crc = arqCrc32(rom, size);
@@ -287,7 +287,7 @@ void cartReset(const struct Cart* c, struct CartState* s) {
 	s->dac = 0x80;
 	sccChipPower(&s->scc);
 	switch (c->type) {
-	case CART_KONAMI: case CART_KONAMI_SCC: case CART_MULTI_80: case CART_WRITE_ONCE:
+	case CART_KONAMI: case CART_KONAMI_SCC: case CART_MULTI_80: case CART_WRITE_ONCE: case CART_SOUND:
 		memcpy(s->bank, counted, 4);
 		break;
 	case CART_KONAMI_SRAM:
@@ -314,6 +314,17 @@ int32_t cartSccRun(struct CartState* s, uint32_t clocks) {
 }
 
 // --- The memory
+
+// The sound cartridge's RAM in an 8 KB block, and whether it's written to: by the mode register all of it is, or
+// the first two blocks by a bit each, and the third with the SCC-I's own layout. Written to, it has no banks to
+// choose there and no sound chip.
+static uint8_t* soundRam(const struct Cart* c, const struct CartState* s, unsigned n) {
+	return c->ram + (s->bank[n] & 15) * 0x2000u;
+}
+
+static bool soundWrites(const struct CartState* s, unsigned n) {
+	return (s->flags & 0x10) || (n < 2 && (s->flags >> n & 1)) || (n == 2 && (s->flags & 0x24) == 0x24);
+}
 
 static const uint8_t* rom8(const struct Cart* c, unsigned bank) {
 	return c->rom + ((bank * 0x2000u) & (c->size - 1));
@@ -404,6 +415,8 @@ const uint8_t* cartBlock(const struct Cart* c, const struct CartState* s, unsign
 		return !middle ? NULL : (s->flags & FLAG_OTHER ? c->scrambled : c->rom) + n * 0x2000;
 	case CART_SCRAMBLED:
 		return !middle || !(s->flags & FLAG_OTHER) ? NULL : c->scrambled + ((s->bank[n] * 0x2000u) & (c->size - 1));
+	case CART_SOUND:
+		return !middle || (n >= 2 && cartSccAt(c, s, (uint16_t) (block * 0x2000 + 0x1800))) ? NULL : soundRam(c, s, n);
 	default:
 		return NULL;
 	}
@@ -416,6 +429,12 @@ uint8_t cartRead(const struct Cart* c, struct CartState* s, uint16_t address) {
 			return cartSccAt(c, s, address) ? sccChipRead(&s->scc, address) : rom8(c, s->bank[2])[address & 0x1FFF];
 		}
 		return 0xFF;
+	case CART_SOUND:
+		if (address < 0x4000 || address >= 0xC000) {
+			return 0xFF;
+		}
+		return cartSccAt(c, s, address) ? sccChipReadI(&s->scc, address, s->flags & 0x20) :
+			soundRam(c, s, (address >> 13) - 2u)[address & 0x1FFF];
 	case CART_ASCII16_SRAM:
 		// 2 KB (or 8) over and over
 		return (address & 0xC000) == 0x8000 ? s->sram[address & (c->sramSize - 1)] : 0xFF;
@@ -463,6 +482,26 @@ bool cartWrite(const struct Cart* c, struct CartState* s, uint16_t address, uint
 			s->sram[address & (c->sramSize - 1)] = data;
 		}
 		return false;
+	case CART_SOUND: {
+		if (block < 2 || block >= 6) {
+			return false;
+		}
+		unsigned const n = block - 2;
+		if (address >= 0xBFFE) {
+			bool const changed = s->flags != data;
+			s->flags = data;
+			return changed;
+		}
+		if (soundWrites(s, n)) {
+			soundRam(c, s, n)[address & 0x1FFF] = data;
+			return false;
+		}
+		if (cartSccAt(c, s, address)) {
+			sccChipWriteI(&s->scc, address, data, s->flags & 0x20);
+			return false;
+		}
+		return (address & 0x1800) == 0x1000 ? setBank(s, n, data) : false;
+	}
 	case CART_KONAMI:
 		return block >= 3 && block < 6 ? setBank(s, block - 2, data) : false;
 	case CART_KONAMI_SCC:

@@ -197,7 +197,7 @@ static void mappers(void) {
 static void states(void) {
 	uint8_t* const state = malloc(msxStateSize(&o));
 	uint32_t seed = 1;
-	for (int type = CART_PLAIN; type < CART_TYPES; type++) {
+	for (int type = CART_PLAIN; type < CART_SOUND; type++) {
 		for (size_t size = 0x2000; size <= sizeof(rom); size *= 2) {
 			fresh();
 			if (!msxInsert(&o, 0, rom, size, (enum CartType) type)) {
@@ -311,6 +311,97 @@ static void msx2(void) {
 	free(state);
 }
 
+// MSX-MUSIC: its ROM's slot, a note on its chip that stops with the switch or the machine without it, its
+// states, and random ones
+static void music(void) {
+	static uint8_t rom[0x4000];
+	CHECK(!msxSetMusicRom(&o, rom, sizeof(rom)));
+	memcpy(rom + 0x18, "APRLOPLL", 8);
+	static int32_t loudest[4];
+	static int16_t after[MSX_SOUND_MAX * 2];
+	for (int kind = 0; kind < 4; kind++) {  // played, muted, without the chip, an MSX
+		fresh();
+		if (kind < 3) {
+			msx2SetCbios(&o);
+		}
+		CHECK(msxSetMusicRom(&o, rom, sizeof(rom)));
+		o.music = kind != 2;
+		o.muted = kind == 1 ? MSX_MUTE_MUSIC : 0;
+		msxPower(&o);
+		portWrite(&o, 0xAB, 0x82);
+		portWrite(&o, 0xA8, 0xFC);
+		if (kind < 3) {
+			busWrite(&o, 0xFFFF, 0x0C);
+			CHECK(busRead(&o, 0x401C) == (kind == 2 ? 0xFF : 'O') && busRead(&o, 0x8000) != 'A');
+		}
+		static const uint8_t note[][2] = { { 0x30, 0x10 }, { 0x10, 0x80 }, { 0x20, 0x19 } };
+		for (int i = 0; i < 3; i++) {
+			portWrite(&o, 0x7C, note[i][0]);
+			portWrite(&o, 0x7D, note[i][1]);
+		}
+		o.m.cpu.halt = 1, o.m.cpu.iff1 = 0;
+		for (int i = 0; i < 20; i++) {
+			msxRunFrame(&o);
+		}
+		for (int i = 0; i < o.soundFrames * 2; i++) {
+			loudest[kind] = abs(o.samples[i]) > loudest[kind] ? abs(o.samples[i]) : loudest[kind];
+		}
+		uint8_t* const state = malloc(msxStateSize(&o));
+		msxSaveState(&o, state);
+		msxRunFrame(&o);
+		memcpy(after, o.samples, sizeof(after));
+		CHECK(msxLoadState(&o, state, msxStateSize(&o)));
+		msxRunFrame(&o);
+		CHECK(!memcmp(after, o.samples, (size_t) o.soundFrames * 4));
+		uint32_t seed = 99;
+		for (int round = 0; round < 20 && !kind; round++) {
+			for (size_t i = 16; i < msxStateSize(&o); i++) {
+				seed ^= seed << 13, seed ^= seed >> 17, seed ^= seed << 5;
+				state[i] = (uint8_t) seed;
+			}
+			CHECK(msxLoadState(&o, state, msxStateSize(&o)));
+			msxRunFrame(&o);
+		}
+		free(state);
+	}
+	CHECK(loudest[0] > 1000 && loudest[0] < 8000 && loudest[1] < 50 && loudest[2] < 50 && loudest[3] < 50);
+	o.music = false;
+	o.muted = 0;
+}
+
+// The sound cartridge: its RAM read only until the mode register says, its banks, the SCC-I's two layouts, states
+static void soundCart(void) {
+	fresh();
+	msx2SetCbios(&o);
+	msxSoundCart(&o, true);
+	msxPower(&o);
+	portWrite(&o, 0xAB, 0x82);
+	portWrite(&o, 0xA8, 0xE8);  // slot 2 in the second quarter and the third
+	busWrite(&o, 0x4000, 0x55);
+	CHECK(busRead(&o, 0x4000) == 0);
+	busWrite(&o, 0xBFFE, 0x10);
+	busWrite(&o, 0x4000, 0x55), busWrite(&o, 0x5000, 0x66), busWrite(&o, 0x9800, 0x77);
+	busWrite(&o, 0xBFFE, 0);
+	CHECK(busRead(&o, 0x4000) == 0x55 && busRead(&o, 0x5000) == 0x66 && busRead(&o, 0x9800) == 0x77);
+	busWrite(&o, 0x5000, 9);
+	busWrite(&o, 0xB000, 0);
+	CHECK(!busRead(&o, 0x4000) && busRead(&o, 0xA000) == 0x55);
+	busWrite(&o, 0x9000, 0x3F);
+	busWrite(&o, 0x9860, 0x21);
+	CHECK(busRead(&o, 0x98A0) == 0x21 && o.m.cart[1].scc.wave[4][0] == 0x21);
+	busWrite(&o, 0xBFFE, 0x20);
+	CHECK(busRead(&o, 0x98A0) == 0 && busRead(&o, 0xB860) == 0);
+	busWrite(&o, 0xB000, 0x80);
+	busWrite(&o, 0xB880, 0x44);
+	CHECK(busRead(&o, 0xB880) == 0x44 && busRead(&o, 0xB860) == 0x21);
+	uint8_t* const state = malloc(msxStateSize(&o));
+	msxSaveState(&o, state);
+	busWrite(&o, 0xBFFE, 0x10), busWrite(&o, 0xA000, 0x99);
+	CHECK(msxLoadState(&o, state, msxStateSize(&o)) && busRead(&o, 0xA000) == 0x55 && busRead(&o, 0xB880) == 0x44);
+	free(state);
+	msxSoundCart(&o, false);
+}
+
 // The floppy drive's interface: its slot on both machines, its registers, a sector read and one written, Ctrl
 // held until then, and states filled with random bytes
 static void drive(void) {
@@ -390,6 +481,8 @@ int main(void) {
 	ports();
 	mappers();
 	states();
+	music();
+	soundCart();
 	drive();
 	msxUnload(&o);
 	printf(failures ? "%d failures\n" : "msxtest: all passed\n", failures);

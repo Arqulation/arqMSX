@@ -70,6 +70,14 @@ static struct retro_core_option_v2_definition optionDefinitions[] = {
 	{ "arq_msx_borders", "Borders", NULL,
 		"How much of the border round the picture shows. It changes colour in some games.",
 		NULL, "video", { { "full", "Full" }, { "small", "Small" }, { "none", "None" }, { NULL, NULL } }, "small" },
+	{ "arq_msx_music", "MSX-MUSIC", NULL,
+		"The FM sound chip many MSX2 games play their music on. A few need its ROM (MSX2PMUS.ROM) in the system "
+		"folder. Off: their music for the computer's own sound chip. Applies on Restart.",
+		NULL, "audio", SWITCH_VALUES, "enabled" },
+	{ "arq_msx_sound_cartridge", "Sound Cartridge", NULL,
+		"Konami's sound cartridge in slot 2: 128 KB of memory and the SCC-I, for a few of their games on disk. "
+		"Auto: with every game on disk. Applies on Restart.",
+		NULL, "audio", { { "auto", "Auto" }, { "enabled", "On" }, { "disabled", "Off" }, { NULL, NULL } }, "auto" },
 	{ "arq_msx_controller", "Controller 1", NULL,
 		"Joystick and Keys: the pad is joystick 1, and presses the cursor keys, Space (A) and the keys below "
 		"too, for games that read only the keyboard. Joystick: joystick 1 and the keys below. Keys: the "
@@ -107,13 +115,15 @@ static struct retro_core_option_v2_definition optionDefinitions[] = {
 	{ "arq_msx_channel_b", "PSG Channel B", NULL, "The sound chip's second channel.", NULL, "advanced", SWITCH_VALUES, "enabled" },
 	{ "arq_msx_channel_c", "PSG Channel C", NULL, "The sound chip's third channel.", NULL, "advanced", SWITCH_VALUES, "enabled" },
 	{ "arq_msx_channel_click", "Key Click", NULL, "The one-bit sound of the keys, which some games play speech on.", NULL, "advanced", SWITCH_VALUES, "enabled" },
-	{ "arq_msx_channel_cart", "Cartridge Sound", NULL, "The sound chip in a cartridge (the SCC).", NULL, "advanced", SWITCH_VALUES, "enabled" },
+	{ "arq_msx_channel_music", "MSX-MUSIC Channels", NULL, "The FM sound chip's nine voices.", NULL, "advanced", SWITCH_VALUES, "enabled" },
+	{ "arq_msx_channel_cart", "Cartridge Sound", NULL, "The sound chip in a cartridge (the SCC or SCC-I).", NULL, "advanced", SWITCH_VALUES, "enabled" },
 	{ NULL, NULL, NULL, NULL, NULL, NULL, { { NULL, NULL } }, NULL },
 };
 
 static struct retro_core_option_v2_category categories[] = {
 	{ "system", "System", "The computer's BIOS and region." },
 	{ "video", "Video", "The picture's borders." },
+	{ "audio", "Audio", "The FM sound chip and the sound cartridge." },
 	{ "input", "Input", "What controller 1 is." },
 	{ "input_keys", "Input: Keys", "The keys controller 1's other buttons press." },
 	{ "media", "Media and Saves", "The cartridge in the slot, and the floppy drive." },
@@ -231,6 +241,7 @@ static void readOptions(void) {
 	} channels[] = {
 		{ "arq_msx_channel_a", MSX_MUTE_A }, { "arq_msx_channel_b", MSX_MUTE_B }, { "arq_msx_channel_c", MSX_MUTE_C },
 		{ "arq_msx_channel_click", MSX_MUTE_CLICK }, { "arq_msx_channel_cart", MSX_MUTE_CART },
+		{ "arq_msx_channel_music", MSX_MUTE_MUSIC },
 	};
 	msx.muted = 0;
 	for (size_t i = 0; i < sizeof(channels) / sizeof(*channels); i++) {
@@ -538,6 +549,21 @@ static bool loadDiskRom(void) {
 	return false;
 }
 
+// MSX-MUSIC, by a machine's ROM for it, or C-BIOS's
+static void loadMusicRom(void) {
+	static const char* const names[] = { "MSX2PMUS.ROM", "MSX2PMUS.rom", "msx2pmus.rom" };
+	for (size_t i = 0; i < sizeof(names) / sizeof(*names); i++) {
+		size_t size = 0;
+		uint8_t* const rom = arqSystemFile(environ_cb, names[i], &size);
+		bool const good = rom && msxSetMusicRom(&msx, rom, size);
+		free(rom);
+		if (good) {
+			return;
+		}
+	}
+	msxSetMusicRom(&msx, NULL, 0);
+}
+
 static void insertDisk(struct ArqDisk* disk, unsigned side) {
 	(void) side;
 	msxSetDisk(&msx, disk, false);
@@ -586,7 +612,7 @@ static char gamePath[4096];
 static bool gameOnDisk;
 
 // Every machine setting that applies on Restart
-static void setMachine(const char* path) {
+static void setBiosFor(const char* path) {
 	const char* const region = optionValue(environ_cb, "arq_msx_region");
 	msx.holdCtrl = !gameOnDisk || optionIs(environ_cb, "arq_msx_ctrl", "disabled") ? 0 : optionIs(environ_cb, "arq_msx_ctrl", "loading") ? MSX_CTRL_FRAMES : 1;
 	msx.pal = region && !strcmp(region, "pal") ? true : region && !strcmp(region, "ntsc") ? false : european(path);
@@ -602,6 +628,8 @@ static void setMachine(const char* path) {
 		int const date[7] = { t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, t->tm_wday, t->tm_hour, t->tm_min, t->tm_sec > 59 ? 59 : t->tm_sec };
 		memcpy(msx.date, date, sizeof(date));
 	}
+	loadMusicRom();
+	msx.music = !optionIs(environ_cb, "arq_msx_music", "disabled");
 	const char* const bios = optionValue(environ_cb, "arq_msx_bios");
 	bool const free = bios && !strcmp(bios, "cbios");
 	bool const fromJapan = bios && !strcmp(bios, "japanese") ? true : bios && !strcmp(bios, "international") ? false : japanese(path);
@@ -621,6 +649,11 @@ static void setMachine(const char* path) {
 	}
 }
 
+static void setMachine(const char* path) {
+	setBiosFor(path);
+	const char* const sound = optionValue(environ_cb, "arq_msx_sound_cartridge");
+	msxSoundCart(&msx, sound && !strcmp(sound, "enabled") ? true : sound && !strcmp(sound, "disabled") ? false : gameOnDisk);
+}
 
 // The game, from memory, a file or the first cartridge in an archive
 static uint8_t* readGame(const struct retro_game_info* game, size_t* size) {

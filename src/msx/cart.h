@@ -32,10 +32,11 @@ enum CartType {
 	CART_WRITE_ONCE,      // ASCII's 8 KB banks, each set once until 9000 is written
 	CART_SWAPPED,         // plain, three data lines exchanged when bit 2 of a write says so
 	CART_SCRAMBLED,       // 8 KB banks, its data lines scrambled once its program has started
+	CART_SOUND,           // no ROM: Konami's sound cartridge, 128 KB of RAM and the SCC-I
 	CART_TYPES,
 };
 
-enum { CART_SRAM_MAX = 0x8000, CART_ROM_MAX = 0x400000 };
+enum { CART_SOUND_RAM = 0x20000, CART_SRAM_MAX = 0x8000, CART_ROM_MAX = 0x400000 };
 
 // What's saved
 struct CartState {
@@ -54,6 +55,7 @@ struct Cart {
 	bool msx2;           // one for the MSX2, or (guessed) one that asks which machine it's on
 	bool usesDisk;       // it calls the disk system, at F37D
 	uint32_t crc;        // of the file as it came
+	uint8_t* ram;        // CART_SOUND's, the machine's to keep
 	uint8_t* rom;        // size bytes, a power of two; past the file it's FF
 	uint8_t* scrambled;  // CART_SWAPPED's and CART_SCRAMBLED's other reading of it
 	uint32_t size, fileSize;
@@ -78,10 +80,14 @@ bool cartWrite(const struct Cart*, struct CartState*, uint16_t address, uint8_t 
 // A write to an I/O port, the same way
 bool cartOut(const struct Cart*, struct CartState*, uint8_t port, uint8_t data);
 static inline bool cartHasScc(const struct Cart* c) {
-	return c->type == CART_KONAMI_SCC;
+	return c->type == CART_KONAMI_SCC || c->type == CART_SOUND;
 }
 // Whether an address is the SCC's now: the machine brings the sound up to date before it's used
 static inline bool cartSccAt(const struct Cart* c, const struct CartState* s, uint16_t address) {
+	if (c->type == CART_SOUND) {
+		return s->flags & 0x20 ? address >= 0xB800 && address < 0xBFFE && (s->bank[3] & 0x80) :
+			(address & 0xF800) == 0x9800 && (s->bank[2] & 0x3F) == 0x3F;
+	}
 	return c->type == CART_KONAMI_SCC && (address & 0xF800) == 0x9800 && (s->bank[2] & 0x3F) == 0x3F;
 }
 // The SCC run on: the sum of its output

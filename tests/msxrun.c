@@ -15,6 +15,8 @@
 //   CART2=file      a cartridge in slot 2
 //   DISKROM=file    a floppy drive, by its interface's ROM
 //   DISK=file       the disk in it
+//   SOUND=1         Konami's sound cartridge in slot 2
+//   MUSIC=file      MSX-MUSIC, by its ROM, or C-BIOS's for "-"
 //   CTRL=n          holds Ctrl until n frames after the first sector's read (1 without a cartridge, 0 with)
 //   TYPE=n          the cartridge's kind (cart.h) rather than the one found
 //   PLAY=1          plays: from frame 300 on, now and then a direction, a trigger or a key, on joystick 1
@@ -146,6 +148,14 @@ int main(int argc, char** argv) {
 		}
 	}
 	struct ArqDisk* disk = NULL;
+	if (getenv("MUSIC")) {
+		uint8_t* const rom = strcmp(getenv("MUSIC"), "-") ? readFile(getenv("MUSIC"), &size) : NULL;
+		if ((strcmp(getenv("MUSIC"), "-") && !rom) || !msxSetMusicRom(&msx, rom, size)) {
+			printf("bad music ROM\n");
+			return 1;
+		}
+		free(rom);
+	}
 	if (getenv("DISKROM")) {
 		uint8_t* const rom = readFile(getenv("DISKROM"), &size);
 		if (!msxSetDiskRom(&msx, rom, size)) {
@@ -163,6 +173,7 @@ int main(int argc, char** argv) {
 		msxSetDisk(&msx, disk, false);
 		msx.holdCtrl = (uint8_t) (getenv("CTRL") ? atoi(getenv("CTRL")) : !strcmp(argv[2], "-"));
 	}
+	msxSoundCart(&msx, getenv("SOUND") != NULL);
 	size_t const changesSize = disk ? arqDiskChangesMost(disk, msx.drives.cylinders, 2) : 0;
 	uint8_t* const changes = malloc(changesSize + 1);
 	msx.pal = getenv("PAL") != NULL;

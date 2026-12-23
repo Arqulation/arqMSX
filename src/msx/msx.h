@@ -6,6 +6,7 @@
 
 #include "ay8910.h"
 #include "cart.h"
+#include "opll.h"
 #include "rp5c01.h"
 #include "tms9918.h"
 #include "v9938.h"
@@ -56,7 +57,7 @@ enum MsxKey {
 enum { MSX_KEY_ROWS = MSX_KEYS / 8 };
 
 // What the sound switches leave out
-enum { MSX_MUTE_A = 1, MSX_MUTE_B = 2, MSX_MUTE_C = 4, MSX_MUTE_CLICK = 8, MSX_MUTE_CART = 16 };
+enum { MSX_MUTE_A = 1, MSX_MUTE_B = 2, MSX_MUTE_C = 4, MSX_MUTE_CLICK = 8, MSX_MUTE_CART = 16, MSX_MUTE_MUSIC = 32 };
 
 // What's saved: everything but the ROMs
 struct MsxMachine {
@@ -99,10 +100,23 @@ struct MsxDisk {
 	uint8_t read;  // frames since the first sector was asked for after power or reset, up to MSX_CTRL_FRAMES
 };
 
+// MSX-MUSIC, saved before the drive: its YM2413, the clocks until its next sample and the one it's giving.
+// It's left still until a program first writes to it
+struct MsxMusic {
+	struct Opll chip;
+	int32_t left, output;
+	uint8_t used;
+};
+
 struct Msx {
 	struct MsxMachine m;
 	struct Msx2Machine m2;
+	struct MsxMusic f;
 	struct MsxDisk d;
+	// MSX-MUSIC's ROM, in slot 3's fourth part: an MSX2 has it, with music set
+	uint8_t musicRom[0x4000];
+	bool music;
+	uint8_t soundRam[CART_SOUND_RAM];  // the sound cartridge's, saved with it there
 	// The interface's ROM, in slot 3's third part on an MSX2 and slot 2 on an MSX; and the disks in its drives,
 	// which are whoever put them there's
 	uint8_t diskRom[0x4000];
@@ -146,6 +160,8 @@ void msxSetCbios(struct Msx* o);
 // makes the machine that kind.
 bool msx2SetBios(struct Msx*, const uint8_t* bios, size_t size, const uint8_t* sub, size_t subSize);
 void msx2SetCbios(struct Msx* o);
+// MSX-MUSIC for an MSX2, by its ROM (16 KB), or C-BIOS's own for NULL. music in struct Msx takes it away.
+bool msxSetMusicRom(struct Msx*, const uint8_t* rom, size_t size);
 // A floppy drive, by its interface's ROM: one with a WD2793 at 7FF8, as Philips's and Sony's have. NULL takes
 // it away. An MSX has it in slot 2's place. False when the ROM is another kind's.
 bool msxSetDiskRom(struct Msx*, const uint8_t* rom, size_t size);
@@ -154,6 +170,9 @@ bool msxSetDiskRom(struct Msx*, const uint8_t* rom, size_t size);
 void msxSetDisk(struct Msx*, struct ArqDisk* disk, bool protect);
 // A cartridge in slot 1 or 2 (0 or 1)
 bool msxInsert(struct Msx*, int slot, const uint8_t* rom, size_t size, enum CartType type);
+// Konami's sound cartridge in slot 2, or out of it: some games on disk play on its SCC-I. Not in an MSX with a
+// floppy drive there.
+void msxSoundCart(struct Msx*, bool in);
 void msxUnload(struct Msx*);
 void msxPower(struct Msx*);
 void msxReset(struct Msx*);

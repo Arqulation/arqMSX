@@ -129,10 +129,38 @@ static uint8_t psgPort(int port) {
 static const int16_t levels[16] = {
 	0, 66, 94, 133, 188, 265, 375, 531, 750, 1061, 1500, 2121, 3000, 4243, 6000, 8485,
 };
+// One of the YM2413's voices at its loudest is about two fifths of a PSG channel; how the machines mix them
+// isn't in the manuals, and differs.
+enum { MUSIC_LEVEL = 7, MUSIC_SHIFT = 2 };
 enum { CLICK_LEVEL = 3000, SCC_LEVEL = 20, DAC_LEVEL = 40 };
 // The output's coupling capacitor, as the factor of a high-pass filter run once a sample, in 1/65536: about
 // 7 Hz
 enum { FILTER_POLE = 65470 };
+
+#define OPLL_NAME(x) msxOpll##x
+#include "opll.inc"
+
+// The YM2413 makes a sample every 72 of the Z80's clocks
+enum { MUSIC_CLOCKS = 72 * MSX_CPU };
+
+static inline bool hasMusic(const struct Msx* o) {
+	return o->music && o->msx2;
+}
+
+// So many clocks of it: what it gave, added up over them
+static int32_t musicRun(struct MsxMusic* f, int32_t clocks) {
+	int64_t area = 0;
+	while (clocks) {
+		int32_t const run = clocks < f->left ? clocks : f->left;
+		area += (int64_t) f->output * run;
+		clocks -= run;
+		if (!(f->left -= run)) {
+			f->left = MUSIC_CLOCKS;
+			f->output = msxOpllClock(&f->chip);
+		}
+	}
+	return (int32_t) (area / MSX_PSG_STEP);
+}
 
 static int32_t levelSum(const struct Msx* o, const uint8_t level[3]) {
 	return (o->muted & MSX_MUTE_A ? 0 : levels[level[0]]) + (o->muted & MSX_MUTE_B ? 0 : levels[level[1]]) +
@@ -169,6 +197,7 @@ static void soundRunTo(struct Msx* o, int32_t clock) {
 			steady += (m->cart[n].dac - 0x80) * DAC_LEVEL;
 		}
 	}
+	bool const music = hasMusic(o) && o->f.used;
 	uint8_t level[3];
 	msxPsgLevels(&m->psg, level);
 	int32_t sum = levelSum(o, level);
@@ -181,6 +210,10 @@ static void soundRunTo(struct Msx* o, int32_t clock) {
 			run = 1;
 		}
 		m->sampleSum += (sum + steady) * (int32_t) run;
+		if (music) {
+			int32_t const area = musicRun(&o->f, (int32_t) run * MSX_PSG_STEP);
+			m->sampleSum += o->muted & MSX_MUTE_MUSIC ? 0 : area * MUSIC_LEVEL >> MUSIC_SHIFT;
+		}
 		for (int n = 0; n < 2; n++) {
 			if (scc[n]) {
 				// (The SCC's clock is the Z80's: 16 to a step)
@@ -266,7 +299,7 @@ static void diskWrite(struct Msx* o, uint16_t address, uint8_t v) {
 // --- The memory
 
 // Slot 0 is the BIOS, 1 and 2 the cartridges, 3 the RAM. None is expanded but the MSX2's slot 3, whose first
-// part is the RAM and second the sub-ROM, and third the floppy drive's; its register is at FFFF in all of them.
+// part is the RAM, second the sub-ROM, third the floppy drive's and fourth MSX-MUSIC's; its register is at FFFF in all of them.
 enum { SLOT_BIOS, SLOT_CART1, SLOT_CART2, SLOT_RAM };
 
 static inline unsigned slotAt(const struct Msx* o, unsigned block) {
@@ -301,6 +334,8 @@ static void mapMemory(struct Msx* o) {
 						o->m2.ram + (o->m2.segment[page] * 0x4000u + (block & 1) * 0x2000u) % MSX2_RAM;
 				} else if (sub == 1 && !page) {
 					o->readFrom[block] = o->subBios + block * 0x2000;
+				} else if (sub == 3 && page == 1 && o->music) {
+					o->readFrom[block] = o->musicRom + (block & 1) * 0x2000;
 				}
 				break;
 			}
@@ -496,6 +531,17 @@ static void portWrite(struct Msx* o, uint8_t port, uint8_t v) {
 		case 0xB5:
 			rp5c01Write(&o->m2.rtc, v);
 			return;
+		case 0x7C: case 0x7D:
+			if (o->music) {
+				soundRunTo(o, m->clock);
+				if (port & 1) {
+					o->f.used = 1;
+					msxOpllWrite(&o->f.chip, v);
+				} else {
+					msxOpllAddress(&o->f.chip, v);
+				}
+			}
+			return;
 		case 0xFC: case 0xFD: case 0xFE: case 0xFF:
 			o->m2.segment[port & 3] = v & (MSX2_RAM / 0x4000 - 1);
 			mapMemory(o);
@@ -653,6 +699,18 @@ void msxSetCbios(struct Msx* o) {
 	o->msx2 = o->plus = false, o->cbios = true;
 }
 
+bool msxSetMusicRom(struct Msx* o, const uint8_t* rom, size_t size) {
+	if (!rom) {
+		setRom(o->musicRom, sizeof(o->musicRom), cbiosMusic, sizeof(cbiosMusic), cbiosMusicFill);
+	} else if (size != sizeof(o->musicRom) || memcmp(rom + 0x18, "APRLOPLL", 8)) {
+		return false;  // (what programs look for to know it's built in and always answers)
+	} else {
+		memcpy(o->musicRom, rom, size);
+	}
+	o->music = true;
+	return true;
+}
+
 bool msxSetDiskRom(struct Msx* o, const uint8_t* rom, size_t size) {
 	o->disk = false;
 	if (!rom) {
@@ -689,6 +747,15 @@ bool msxInsert(struct Msx* o, int slot, const uint8_t* rom, size_t size, enum Ca
 	return cartLoad(&o->cart[slot], rom, size, type);
 }
 
+void msxSoundCart(struct Msx* o, bool in) {
+	cartUnload(&o->cart[1]);
+	if (in && (o->msx2 || !o->disk)) {
+		o->cart[1].type = CART_SOUND;
+		o->cart[1].crc = 0x53434349;  // (its name in a state: SCCI)
+		o->cart[1].ram = o->soundRam;
+	}
+}
+
 void msxUnload(struct Msx* o) {
 	cartUnload(&o->cart[0]);
 	cartUnload(&o->cart[1]);
@@ -716,6 +783,9 @@ void msxReset(struct Msx* o) {
 	msxPsgPower(&m->psg);
 	m->portA = m->portC = 0;
 	m->control = 0x9B;
+	memset(&o->f, 0, sizeof(o->f));
+	msxOpllPower(&o->f.chip);
+	o->f.left = MUSIC_CLOCKS;
 	cartReset(&o->cart[0], &m->cart[0]);
 	cartReset(&o->cart[1], &m->cart[1]);
 	if (o->disk) {
@@ -736,6 +806,7 @@ void msxPower(struct Msx* o) {
 	}
 	memset(m, 0, sizeof(*m));
 	memset(&o->d, 0, sizeof(o->d));
+	memset(o->soundRam, 0, sizeof(o->soundRam));
 	for (int n = 0; n < 2; n++) {
 		memcpy(m->cart[n].sram, kept[n], CART_SRAM_MAX);
 	}
@@ -761,9 +832,19 @@ void msxPower(struct Msx* o) {
 	msxReset(o);
 }
 
-size_t msxStateSize(const struct Msx* o) {
+// Where the sound cartridge's RAM is in a state
+static size_t soundRamAt(const struct Msx* o) {
 	return sizeof(stateMagic) + 8 + sizeof(struct MsxMachine) + (o->msx2 ? sizeof(struct Msx2Machine) : 0) +
-		(o->disk ? sizeof(struct MsxDisk) : 0);
+		(hasMusic(o) ? sizeof(struct MsxMusic) : 0);
+}
+
+size_t msxStateSize(const struct Msx* o) {
+	return soundRamAt(o) + (o->cart[1].type == CART_SOUND ? CART_SOUND_RAM : 0) + (o->disk ? sizeof(struct MsxDisk) : 0);
+}
+
+// What's in it beside the machine: a drive, MSX-MUSIC, both
+static char stateParts(const struct Msx* o) {
+	return "0DMB"[(o->disk ? 1 : 0) + (hasMusic(o) ? 2 : 0)];
 }
 
 void msxSaveState(const struct Msx* o, uint8_t* out) {
@@ -775,14 +856,20 @@ void msxSaveState(const struct Msx* o, uint8_t* out) {
 		out[7] = o->plus ? '3' : '2';
 		memcpy(out + 16 + sizeof(o->m), &o->m2, sizeof(o->m2));
 	}
+	out[6] = (uint8_t) stateParts(o);
+	if (hasMusic(o)) {
+		memcpy(out + 16 + sizeof(o->m) + sizeof(o->m2), &o->f, sizeof(o->f));
+	}
+	if (o->cart[1].type == CART_SOUND) {
+		memcpy(out + soundRamAt(o), o->soundRam, CART_SOUND_RAM);
+	}
 	if (o->disk) {
-		out[6] = 'D';
 		memcpy(out + msxStateSize(o) - sizeof(o->d), &o->d, sizeof(o->d));
 	}
 }
 
 bool msxLoadState(struct Msx* o, const uint8_t* in, size_t size) {
-	if (size < msxStateSize(o) || memcmp(in, stateMagic, 6) || in[6] != (o->disk ? 'D' : '0') || in[7] != (o->plus ? '3' : o->msx2 ? '2' : '1') || memcmp(in + 8, &o->cart[0].crc, 4) ||
+	if (size < msxStateSize(o) || memcmp(in, stateMagic, 6) || in[6] != stateParts(o) || in[7] != (o->plus ? '3' : o->msx2 ? '2' : '1') || memcmp(in + 8, &o->cart[0].crc, 4) ||
 		memcmp(in + 12, &o->cart[1].crc, 4)) {
 		return false;
 	}
@@ -838,6 +925,17 @@ bool msxLoadState(struct Msx* o, const uint8_t* in, size_t size) {
 		d->read = d->read < MSX_CTRL_FRAMES ? d->read : MSX_CTRL_FRAMES;
 		wd179xLoaded(&d->fdc, &o->drives);
 		diskSelect(o);
+	}
+	if (hasMusic(o)) {
+		struct MsxMusic* const f = &o->f;
+		memcpy(f, in + 16 + sizeof(*m) + sizeof(o->m2), sizeof(*f));
+		msxOpllLoaded(&f->chip);
+		f->left = f->left < 1 || f->left > MUSIC_CLOCKS ? MUSIC_CLOCKS : f->left;
+		f->output = f->output < -65536 || f->output > 65536 ? 0 : f->output;
+		f->used = f->used != 0;
+	}
+	if (o->cart[1].type == CART_SOUND) {
+		memcpy(o->soundRam, in + soundRamAt(o), CART_SOUND_RAM);
 	}
 	cartLoaded(&o->cart[0], &m->cart[0]);
 	cartLoaded(&o->cart[1], &m->cart[1]);
