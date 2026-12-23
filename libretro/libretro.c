@@ -3,7 +3,9 @@
  * SPDX-License-Identifier: GPL-2.0-or-later */
 #include "libretro.h"
 #include "files.h"
+#include "keys.h"
 #include "options.h"
+#include "osk.h"
 #include "patch.h"
 #include "crc32.h"
 #include "msx/msx.h"
@@ -33,33 +35,22 @@ static int cropX, cropY;
 
 // --- The options
 
-// The keys a pad's button can press: the option's values, and the keys they are
-static const struct OptionChoice keyChoices[] = {
-	{ "none", -1 }, { "space", MSX_KEY_SPACE }, { "return", MSX_KEY_RETURN }, { "esc", MSX_KEY_ESC }, { "f1", MSX_KEY_F1 },
-	{ "f2", MSX_KEY_F2 }, { "f3", MSX_KEY_F3 }, { "f4", MSX_KEY_F4 }, { "f5", MSX_KEY_F5 }, { "stop", MSX_KEY_STOP },
-	{ "select", MSX_KEY_SELECT }, { "shift", MSX_KEY_SHIFT }, { "ctrl", MSX_KEY_CTRL }, { "graph", MSX_KEY_GRAPH },
-	{ "code", MSX_KEY_CODE }, { "caps", MSX_KEY_CAPS }, { "tab", MSX_KEY_TAB }, { "backspace", MSX_KEY_BACKSPACE },
-	{ "home", MSX_KEY_HOME }, { "insert", MSX_KEY_INSERT }, { "delete", MSX_KEY_DELETE },
-	{ "0", MSX_KEY_0 }, { "1", MSX_KEY_1 }, { "2", MSX_KEY_2 }, { "3", MSX_KEY_3 }, { "4", MSX_KEY_4 }, { "5", MSX_KEY_5 },
-	{ "6", MSX_KEY_6 }, { "7", MSX_KEY_7 }, { "8", MSX_KEY_8 }, { "9", MSX_KEY_9 },
-	{ "a", MSX_KEY_A }, { "b", MSX_KEY_B }, { "c", MSX_KEY_C }, { "d", MSX_KEY_D }, { "e", MSX_KEY_E }, { "f", MSX_KEY_F },
-	{ "g", MSX_KEY_G }, { "h", MSX_KEY_H }, { "i", MSX_KEY_I }, { "j", MSX_KEY_J }, { "k", MSX_KEY_K }, { "l", MSX_KEY_L },
-	{ "m", MSX_KEY_M }, { "n", MSX_KEY_N }, { "o", MSX_KEY_O }, { "p", MSX_KEY_P }, { "q", MSX_KEY_Q }, { "r", MSX_KEY_R },
-	{ "s", MSX_KEY_S }, { "t", MSX_KEY_T }, { "u", MSX_KEY_U }, { "v", MSX_KEY_V }, { "w", MSX_KEY_W }, { "x", MSX_KEY_X },
-	{ "y", MSX_KEY_Y }, { "z", MSX_KEY_Z },
+// The machine's keys as the options name them
+static const struct KeysName keyNames[] = {
+	{ "Space", MSX_KEY_SPACE }, { "Return", MSX_KEY_RETURN }, { "Esc", MSX_KEY_ESC }, { "F1", MSX_KEY_F1 },
+	{ "F2", MSX_KEY_F2 }, { "F3", MSX_KEY_F3 }, { "F4", MSX_KEY_F4 }, { "F5", MSX_KEY_F5 }, { "Stop", MSX_KEY_STOP },
+	{ "Select", MSX_KEY_SELECT }, { "Shift", MSX_KEY_SHIFT }, { "Ctrl", MSX_KEY_CTRL }, { "Graph", MSX_KEY_GRAPH },
+	{ "Code / Kana", MSX_KEY_CODE }, { "Caps", MSX_KEY_CAPS }, { "Tab", MSX_KEY_TAB }, { "Backspace", MSX_KEY_BACKSPACE },
+	{ "Home", MSX_KEY_HOME }, { "Insert", MSX_KEY_INSERT }, { "Delete", MSX_KEY_DELETE }, { "0", MSX_KEY_0 },
+	{ "1", MSX_KEY_1 }, { "2", MSX_KEY_2 }, { "3", MSX_KEY_3 }, { "4", MSX_KEY_4 }, { "5", MSX_KEY_5 }, { "6", MSX_KEY_6 },
+	{ "7", MSX_KEY_7 }, { "8", MSX_KEY_8 }, { "9", MSX_KEY_9 }, { "A", MSX_KEY_A }, { "B", MSX_KEY_B }, { "C", MSX_KEY_C },
+	{ "D", MSX_KEY_D }, { "E", MSX_KEY_E }, { "F", MSX_KEY_F }, { "G", MSX_KEY_G }, { "H", MSX_KEY_H }, { "I", MSX_KEY_I },
+	{ "J", MSX_KEY_J }, { "K", MSX_KEY_K }, { "L", MSX_KEY_L }, { "M", MSX_KEY_M }, { "N", MSX_KEY_N }, { "O", MSX_KEY_O },
+	{ "P", MSX_KEY_P }, { "Q", MSX_KEY_Q }, { "R", MSX_KEY_R }, { "S", MSX_KEY_S }, { "T", MSX_KEY_T }, { "U", MSX_KEY_U },
+	{ "V", MSX_KEY_V }, { "W", MSX_KEY_W }, { "X", MSX_KEY_X }, { "Y", MSX_KEY_Y }, { "Z", MSX_KEY_Z }, { NULL, -1 },
 };
-enum { KEY_CHOICES = sizeof(keyChoices) / sizeof(*keyChoices) };
-#define KEY_VALUES { { "none", "None" }, { "space", "Space" }, { "return", "Return" }, { "esc", "Esc" }, { "f1", "F1" }, \
-	{ "f2", "F2" }, { "f3", "F3" }, { "f4", "F4" }, { "f5", "F5" }, { "stop", "Stop" }, { "select", "Select" }, \
-	{ "shift", "Shift" }, { "ctrl", "Ctrl" }, { "graph", "Graph" }, { "code", "Code / Kana" }, { "caps", "Caps" }, \
-	{ "tab", "Tab" }, { "backspace", "Backspace" }, { "home", "Home" }, { "insert", "Insert" }, { "delete", "Delete" }, \
-	{ "0", NULL }, { "1", NULL }, { "2", NULL }, { "3", NULL }, { "4", NULL }, { "5", NULL }, { "6", NULL }, { "7", NULL }, \
-	{ "8", NULL }, { "9", NULL }, { "a", "A" }, { "b", "B" }, { "c", "C" }, { "d", "D" }, { "e", "E" }, { "f", "F" }, \
-	{ "g", "G" }, { "h", "H" }, { "i", "I" }, { "j", "J" }, { "k", "K" }, { "l", "L" }, { "m", "M" }, { "n", "N" }, \
-	{ "o", "O" }, { "p", "P" }, { "q", "Q" }, { "r", "R" }, { "s", "S" }, { "t", "T" }, { "u", "U" }, { "v", "V" }, \
-	{ "w", "W" }, { "x", "X" }, { "y", "Y" }, { "z", "Z" }, { NULL, NULL } }
-#define KEY_OPTION(key, button, first) { "arq_msx_key_" key, "Key for " button, button, \
-	"The key " button " presses on controller 1.", NULL, "input_keys", KEY_VALUES, first }
+#define KEY_OPTION(key, button, first) { "arq_msx_key_" key, button " Button's Key", button " Button", \
+	"The key this button of controller 1 presses.", NULL, "input_keys", { { NULL, NULL } }, first }
 #define SWITCH_VALUES { { "enabled", "On" }, { "disabled", "Off" }, { NULL, NULL } }
 
 static struct retro_core_option_v2_definition optionDefinitions[] = {
@@ -79,16 +70,19 @@ static struct retro_core_option_v2_definition optionDefinitions[] = {
 		"too, for games that read only the keyboard. Joystick: joystick 1 and the keys below. Keys: the "
 		"keyboard only, with joystick 1 unplugged.",
 		NULL, "input", { { "both", "Joystick and Keys" }, { "joystick", "Joystick" }, { "keys", "Keys" }, { NULL, NULL } }, "both" },
-	KEY_OPTION("start", "Start", "f1"),
-	KEY_OPTION("select", "Select", "f5"),
-	KEY_OPTION("x", "X", "return"),
-	KEY_OPTION("y", "Y", "m"),
+	{ "arq_msx_osk", "On-Screen Keyboard", NULL,
+		"Select opens a keyboard over the picture. A presses a key, Y holds one down until it's pressed again, and "
+		"L and R change pages.",
+		NULL, "input", SWITCH_VALUES, "enabled" },
+	KEY_OPTION("start", "Start", "F1"),
+	KEY_OPTION("x", "X", "Return"),
+	KEY_OPTION("y", "Y", "M"),
 	KEY_OPTION("l", "L", "1"),
 	KEY_OPTION("r", "R", "2"),
 	KEY_OPTION("l2", "L2", "3"),
-	KEY_OPTION("r2", "R2", "n"),
-	KEY_OPTION("l3", "L3", "esc"),
-	KEY_OPTION("r3", "R3", "stop"),
+	KEY_OPTION("r2", "R2", "N"),
+	KEY_OPTION("l3", "L3", "Esc"),
+	KEY_OPTION("r3", "R3", "F5"),
 	{ "arq_msx_mapper", "Cartridge Type", NULL,
 		"Auto: known cartridges by their contents, others by what their program does. The rest are for a "
 		"cartridge that Auto gets wrong. Applies when the game is next loaded.",
@@ -114,24 +108,61 @@ static struct retro_core_option_v2_category categories[] = {
 };
 static struct retro_core_options_v2 options = { categories, optionDefinitions };
 
-// The pad's buttons with a key of their own, their options and names
-static struct {
+// The pad's buttons with a key of their own
+static const struct {
 	unsigned id;
 	const char* option;
-	const char* name;
-	int key;
+	int key;  // until the player picks another
 } buttons[] = {
-	{ RETRO_DEVICE_ID_JOYPAD_START, "arq_msx_key_start", NULL, -1 }, { RETRO_DEVICE_ID_JOYPAD_SELECT, "arq_msx_key_select", NULL, -1 },
-	{ RETRO_DEVICE_ID_JOYPAD_X, "arq_msx_key_x", NULL, -1 }, { RETRO_DEVICE_ID_JOYPAD_Y, "arq_msx_key_y", NULL, -1 },
-	{ RETRO_DEVICE_ID_JOYPAD_L, "arq_msx_key_l", NULL, -1 }, { RETRO_DEVICE_ID_JOYPAD_R, "arq_msx_key_r", NULL, -1 },
-	{ RETRO_DEVICE_ID_JOYPAD_L2, "arq_msx_key_l2", NULL, -1 }, { RETRO_DEVICE_ID_JOYPAD_R2, "arq_msx_key_r2", NULL, -1 },
-	{ RETRO_DEVICE_ID_JOYPAD_L3, "arq_msx_key_l3", NULL, -1 }, { RETRO_DEVICE_ID_JOYPAD_R3, "arq_msx_key_r3", NULL, -1 },
+	{ RETRO_DEVICE_ID_JOYPAD_START, "arq_msx_key_start", MSX_KEY_F1 },
+	{ RETRO_DEVICE_ID_JOYPAD_X, "arq_msx_key_x", MSX_KEY_RETURN },
+	{ RETRO_DEVICE_ID_JOYPAD_Y, "arq_msx_key_y", MSX_KEY_M },
+	{ RETRO_DEVICE_ID_JOYPAD_L, "arq_msx_key_l", MSX_KEY_1 },
+	{ RETRO_DEVICE_ID_JOYPAD_R, "arq_msx_key_r", MSX_KEY_2 },
+	{ RETRO_DEVICE_ID_JOYPAD_L2, "arq_msx_key_l2", MSX_KEY_3 },
+	{ RETRO_DEVICE_ID_JOYPAD_R2, "arq_msx_key_r2", MSX_KEY_N },
+	{ RETRO_DEVICE_ID_JOYPAD_L3, "arq_msx_key_l3", MSX_KEY_ESC },
+	{ RETRO_DEVICE_ID_JOYPAD_R3, "arq_msx_key_r3", MSX_KEY_F5 },
 };
 enum { BUTTONS = sizeof(buttons) / sizeof(*buttons) };
-static bool joystickOn = true, cursorKeys = true;
+static int buttonKeys[BUTTONS];
+static bool joystickOn = true, cursorKeys = true, oskWanted = true;
+
+// The keyboard on the screen: the international MSX's, and its number pad
+#define K(label, row, x, width, key) { label, row, x, width, 0, MSX_KEY_##key }
+static const struct OskKey keyboardKeys[] = {
+	K("ESC", 0, 0, 3, ESC), K("F1", 0, 3, 3, F1), K("F2", 0, 6, 3, F2), K("F3", 0, 9, 3, F3), K("F4", 0, 12, 3, F4),
+	K("F5", 0, 15, 3, F5), K("STOP", 0, 18, 4, STOP), K("SEL", 0, 22, 3, SELECT), K("HOME", 0, 25, 4, HOME),
+	K("INS", 0, 29, 3, INSERT), K("DEL", 0, 32, 3, DELETE),
+	K("1", 1, 0, 2, 1), K("2", 1, 2, 2, 2), K("3", 1, 4, 2, 3), K("4", 1, 6, 2, 4), K("5", 1, 8, 2, 5), K("6", 1, 10, 2, 6),
+	K("7", 1, 12, 2, 7), K("8", 1, 14, 2, 8), K("9", 1, 16, 2, 9), K("0", 1, 18, 2, 0), K("-", 1, 20, 2, MINUS),
+	K("=", 1, 22, 2, EQUALS), K("\\", 1, 24, 2, BACKSLASH), K("BS", 1, 26, 3, BACKSPACE),
+	K("TAB", 2, 0, 3, TAB), K("Q", 2, 3, 2, Q), K("W", 2, 5, 2, W), K("E", 2, 7, 2, E), K("R", 2, 9, 2, R),
+	K("T", 2, 11, 2, T), K("Y", 2, 13, 2, Y), K("U", 2, 15, 2, U), K("I", 2, 17, 2, I), K("O", 2, 19, 2, O),
+	K("P", 2, 21, 2, P), K("[", 2, 23, 2, LEFT_BRACKET), K("]", 2, 25, 2, RIGHT_BRACKET), K("RETURN", 2, 27, 5, RETURN),
+	K("CTRL", 3, 0, 4, CTRL), K("A", 3, 4, 2, A), K("S", 3, 6, 2, S), K("D", 3, 8, 2, D), K("F", 3, 10, 2, F),
+	K("G", 3, 12, 2, G), K("H", 3, 14, 2, H), K("J", 3, 16, 2, J), K("K", 3, 18, 2, K), K("L", 3, 20, 2, L),
+	K(";", 3, 22, 2, SEMICOLON), K("'", 3, 24, 2, QUOTE), K("`", 3, 26, 2, BACKQUOTE),
+	K("SHIFT", 4, 0, 5, SHIFT), K("Z", 4, 5, 2, Z), K("X", 4, 7, 2, X), K("C", 4, 9, 2, C), K("V", 4, 11, 2, V),
+	K("B", 4, 13, 2, B), K("N", 4, 15, 2, N), K("M", 4, 17, 2, M), K(",", 4, 19, 2, COMMA), K(".", 4, 21, 2, PERIOD),
+	K("/", 4, 23, 2, SLASH), K("DEAD", 4, 25, 4, DEAD),
+	K("CAPS", 5, 0, 4, CAPS), K("GRAPH", 5, 4, 4, GRAPH), K("SPACE", 5, 8, 10, SPACE), K("CODE", 5, 18, 4, CODE),
+	K("{", 5, 22, 2, LEFT), K("~", 5, 24, 2, DOWN), K("^", 5, 26, 2, UP), K("}", 5, 28, 2, RIGHT),
+};
+static const struct OskKey numberKeys[] = {
+	K("7", 0, 0, 2, PAD_7), K("8", 0, 2, 2, PAD_8), K("9", 0, 4, 2, PAD_9), K("/", 0, 6, 2, PAD_DIVIDE),
+	K("4", 1, 0, 2, PAD_4), K("5", 1, 2, 2, PAD_5), K("6", 1, 4, 2, PAD_6), K("*", 1, 6, 2, PAD_MULTIPLY),
+	K("1", 2, 0, 2, PAD_1), K("2", 2, 2, 2, PAD_2), K("3", 2, 4, 2, PAD_3), K("-", 2, 6, 2, PAD_MINUS),
+	K("0", 3, 0, 2, PAD_0), K(".", 3, 2, 2, PAD_PERIOD), K(",", 3, 4, 2, PAD_COMMA), K("+", 3, 6, 2, PAD_PLUS),
+};
+#undef K
+static const struct OskPage keyboardPage = { "KEYBOARD", keyboardKeys, sizeof(keyboardKeys) / sizeof(*keyboardKeys) };
+static const struct OskPage numberPage = { "NUMBER PAD", numberKeys, sizeof(numberKeys) / sizeof(*numberKeys) };
 
 static void giveDescriptors(void) {
-	static struct retro_input_descriptor d[2 * 6 + BUTTONS + 1];
+	static const struct OskPage* const pages[] = { &keyboardPage, &numberPage };
+	oskUse(pages, loaded && oskWanted ? 2 : 0);
+	static struct retro_input_descriptor d[2 * 6 + BUTTONS + 2];
 	static char names[BUTTONS][24];
 	static const struct {
 		unsigned id;
@@ -148,21 +179,15 @@ static void giveDescriptors(void) {
 		}
 	}
 	for (int i = 0; i < BUTTONS; i++) {
-		if (buttons[i].key < 0) {
-			continue;
-		}
-		// The value's label
-		for (const struct retro_core_option_v2_definition* o = optionDefinitions; o->key; o++) {
-			if (strcmp(o->key, buttons[i].option)) {
-				continue;
-			}
-			for (int v = 0; v < KEY_CHOICES; v++) {
-				if (keyChoices[v].number == buttons[i].key) {
-					snprintf(names[i], sizeof(names[i]), "Key %s", o->values[v].label ? o->values[v].label : o->values[v].value);
-				}
+		for (const struct KeysName* k = keyNames; k->name; k++) {
+			if (k->key == buttonKeys[i]) {
+				snprintf(names[i], sizeof(names[i]), "Key: %s", k->name);
+				d[n++] = (struct retro_input_descriptor) { 0, RETRO_DEVICE_JOYPAD, 0, buttons[i].id, names[i] };
 			}
 		}
-		d[n++] = (struct retro_input_descriptor) { 0, RETRO_DEVICE_JOYPAD, 0, buttons[i].id, names[i] };
+	}
+	if (oskHas()) {
+		d[n++] = (struct retro_input_descriptor) { 0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_SELECT, "On-Screen Keyboard" };
 	}
 	d[n] = (struct retro_input_descriptor) { 0 };
 	environ_cb(RETRO_ENVIRONMENT_SET_INPUT_DESCRIPTORS, d);
@@ -182,20 +207,9 @@ static void readOptions(void) {
 	const char* const controller = optionValue(environ_cb, "arq_msx_controller");
 	joystickOn = !controller || strcmp(controller, "keys");
 	cursorKeys = !controller || strcmp(controller, "joystick");
+	oskWanted = !optionIs(environ_cb, "arq_msx_osk", "disabled");
 	for (int i = 0; i < BUTTONS; i++) {
-		const char* first = "none";
-		for (const struct retro_core_option_v2_definition* o = optionDefinitions; o->key; o++) {
-			if (!strcmp(o->key, buttons[i].option)) {
-				first = o->default_value;
-			}
-		}
-		int fallback = -1;
-		for (int v = 0; v < KEY_CHOICES; v++) {
-			if (!strcmp(keyChoices[v].value, first)) {
-				fallback = keyChoices[v].number;
-			}
-		}
-		buttons[i].key = optionChoice(environ_cb, buttons[i].option, keyChoices, KEY_CHOICES, fallback);
+		buttonKeys[i] = keysOption(environ_cb, buttons[i].option, keyNames, buttons[i].key);
 	}
 	static const struct {
 		const char* key;
@@ -221,6 +235,7 @@ void retro_set_environment(retro_environment_t cb) {
 	static const struct retro_controller_info info[] = { { pads, 1 }, { pads, 1 }, { NULL, 0 } };
 	cb(RETRO_ENVIRONMENT_SET_CONTROLLER_INFO, (void*) info);
 	arqVfsSetup(cb);
+	keysOptions(optionDefinitions, "arq_msx_key_", keyNames);
 	optionsGive(cb, &options);
 	struct retro_log_callback log;
 	logger = cb(RETRO_ENVIRONMENT_GET_LOG_INTERFACE, &log) ? log.log : NULL;
@@ -280,25 +295,42 @@ static void press(int key) {
 	msx.keys[key >> 3] |= (uint8_t) (1u << (key & 7));
 }
 
-// A keyboard's keys, where they are on the MSX's international layout
-static const struct {
-	uint16_t from;
-	uint8_t to;
-} keyboard[] = {
-	{ RETROK_MINUS, MSX_KEY_MINUS }, { RETROK_EQUALS, MSX_KEY_EQUALS }, { RETROK_BACKSLASH, MSX_KEY_BACKSLASH },
-	{ RETROK_LEFTBRACKET, MSX_KEY_LEFT_BRACKET }, { RETROK_RIGHTBRACKET, MSX_KEY_RIGHT_BRACKET }, { RETROK_SEMICOLON, MSX_KEY_SEMICOLON },
-	{ RETROK_QUOTE, MSX_KEY_QUOTE }, { RETROK_BACKQUOTE, MSX_KEY_BACKQUOTE }, { RETROK_COMMA, MSX_KEY_COMMA },
-	{ RETROK_PERIOD, MSX_KEY_PERIOD }, { RETROK_SLASH, MSX_KEY_SLASH }, { RETROK_RCTRL, MSX_KEY_DEAD },
-	{ RETROK_LSHIFT, MSX_KEY_SHIFT }, { RETROK_RSHIFT, MSX_KEY_SHIFT }, { RETROK_LCTRL, MSX_KEY_CTRL }, { RETROK_LALT, MSX_KEY_GRAPH },
-	{ RETROK_CAPSLOCK, MSX_KEY_CAPS }, { RETROK_RALT, MSX_KEY_CODE }, { RETROK_F1, MSX_KEY_F1 }, { RETROK_F2, MSX_KEY_F2 },
-	{ RETROK_F3, MSX_KEY_F3 }, { RETROK_F4, MSX_KEY_F4 }, { RETROK_F5, MSX_KEY_F5 }, { RETROK_ESCAPE, MSX_KEY_ESC },
-	{ RETROK_TAB, MSX_KEY_TAB }, { RETROK_F8, MSX_KEY_STOP }, { RETROK_END, MSX_KEY_STOP }, { RETROK_BACKSPACE, MSX_KEY_BACKSPACE },
-	{ RETROK_F7, MSX_KEY_SELECT }, { RETROK_PAGEDOWN, MSX_KEY_SELECT }, { RETROK_RETURN, MSX_KEY_RETURN }, { RETROK_KP_ENTER, MSX_KEY_RETURN },
-	{ RETROK_SPACE, MSX_KEY_SPACE }, { RETROK_HOME, MSX_KEY_HOME }, { RETROK_INSERT, MSX_KEY_INSERT }, { RETROK_DELETE, MSX_KEY_DELETE },
-	{ RETROK_LEFT, MSX_KEY_LEFT }, { RETROK_UP, MSX_KEY_UP }, { RETROK_DOWN, MSX_KEY_DOWN }, { RETROK_RIGHT, MSX_KEY_RIGHT },
-	{ RETROK_KP_MULTIPLY, MSX_KEY_PAD_MULTIPLY }, { RETROK_KP_PLUS, MSX_KEY_PAD_PLUS }, { RETROK_KP_DIVIDE, MSX_KEY_PAD_DIVIDE },
-	{ RETROK_KP_MINUS, MSX_KEY_PAD_MINUS }, { RETROK_KP_PERIOD, MSX_KEY_PAD_PERIOD },
+// The player's keyboard: each key where it is on the international MSX
+static const struct KeysHeld heldKeys[] = {
+	{ RETROK_a, MSX_KEY_A, -1 }, { RETROK_b, MSX_KEY_B, -1 }, { RETROK_c, MSX_KEY_C, -1 }, { RETROK_d, MSX_KEY_D, -1 },
+	{ RETROK_e, MSX_KEY_E, -1 }, { RETROK_f, MSX_KEY_F, -1 }, { RETROK_g, MSX_KEY_G, -1 }, { RETROK_h, MSX_KEY_H, -1 },
+	{ RETROK_i, MSX_KEY_I, -1 }, { RETROK_j, MSX_KEY_J, -1 }, { RETROK_k, MSX_KEY_K, -1 }, { RETROK_l, MSX_KEY_L, -1 },
+	{ RETROK_m, MSX_KEY_M, -1 }, { RETROK_n, MSX_KEY_N, -1 }, { RETROK_o, MSX_KEY_O, -1 }, { RETROK_p, MSX_KEY_P, -1 },
+	{ RETROK_q, MSX_KEY_Q, -1 }, { RETROK_r, MSX_KEY_R, -1 }, { RETROK_s, MSX_KEY_S, -1 }, { RETROK_t, MSX_KEY_T, -1 },
+	{ RETROK_u, MSX_KEY_U, -1 }, { RETROK_v, MSX_KEY_V, -1 }, { RETROK_w, MSX_KEY_W, -1 }, { RETROK_x, MSX_KEY_X, -1 },
+	{ RETROK_y, MSX_KEY_Y, -1 }, { RETROK_z, MSX_KEY_Z, -1 }, { RETROK_0, MSX_KEY_0, -1 }, { RETROK_1, MSX_KEY_1, -1 },
+	{ RETROK_2, MSX_KEY_2, -1 }, { RETROK_3, MSX_KEY_3, -1 }, { RETROK_4, MSX_KEY_4, -1 }, { RETROK_5, MSX_KEY_5, -1 },
+	{ RETROK_6, MSX_KEY_6, -1 }, { RETROK_7, MSX_KEY_7, -1 }, { RETROK_8, MSX_KEY_8, -1 }, { RETROK_9, MSX_KEY_9, -1 },
+	{ RETROK_KP0, MSX_KEY_PAD_0, -1 }, { RETROK_KP1, MSX_KEY_PAD_1, -1 }, { RETROK_KP2, MSX_KEY_PAD_2, -1 },
+	{ RETROK_KP3, MSX_KEY_PAD_3, -1 }, { RETROK_KP4, MSX_KEY_PAD_4, -1 }, { RETROK_KP5, MSX_KEY_PAD_5, -1 },
+	{ RETROK_KP6, MSX_KEY_PAD_6, -1 }, { RETROK_KP7, MSX_KEY_PAD_7, -1 }, { RETROK_KP8, MSX_KEY_PAD_8, -1 },
+	{ RETROK_KP9, MSX_KEY_PAD_9, -1 }, { RETROK_MINUS, MSX_KEY_MINUS, -1 }, { RETROK_EQUALS, MSX_KEY_EQUALS, -1 },
+	{ RETROK_BACKSLASH, MSX_KEY_BACKSLASH, -1 }, { RETROK_LEFTBRACKET, MSX_KEY_LEFT_BRACKET, -1 },
+	{ RETROK_RIGHTBRACKET, MSX_KEY_RIGHT_BRACKET, -1 }, { RETROK_SEMICOLON, MSX_KEY_SEMICOLON, -1 },
+	{ RETROK_QUOTE, MSX_KEY_QUOTE, -1 }, { RETROK_BACKQUOTE, MSX_KEY_BACKQUOTE, -1 }, { RETROK_COMMA, MSX_KEY_COMMA, -1 },
+	{ RETROK_PERIOD, MSX_KEY_PERIOD, -1 }, { RETROK_SLASH, MSX_KEY_SLASH, -1 }, { RETROK_RCTRL, MSX_KEY_DEAD, -1 },
+	{ RETROK_LSHIFT, MSX_KEY_SHIFT, -1 }, { RETROK_RSHIFT, MSX_KEY_SHIFT, -1 }, { RETROK_LCTRL, MSX_KEY_CTRL, -1 },
+	{ RETROK_LALT, MSX_KEY_GRAPH, -1 }, { RETROK_CAPSLOCK, MSX_KEY_CAPS, -1 }, { RETROK_RALT, MSX_KEY_CODE, -1 },
+	{ RETROK_F1, MSX_KEY_F1, -1 }, { RETROK_F2, MSX_KEY_F2, -1 }, { RETROK_F3, MSX_KEY_F3, -1 }, { RETROK_F4, MSX_KEY_F4, -1 },
+	{ RETROK_F5, MSX_KEY_F5, -1 }, { RETROK_ESCAPE, MSX_KEY_ESC, -1 }, { RETROK_TAB, MSX_KEY_TAB, -1 },
+	{ RETROK_F8, MSX_KEY_STOP, -1 }, { RETROK_END, MSX_KEY_STOP, -1 }, { RETROK_BACKSPACE, MSX_KEY_BACKSPACE, -1 },
+	{ RETROK_F7, MSX_KEY_SELECT, -1 }, { RETROK_PAGEDOWN, MSX_KEY_SELECT, -1 }, { RETROK_RETURN, MSX_KEY_RETURN, -1 },
+	{ RETROK_KP_ENTER, MSX_KEY_RETURN, -1 }, { RETROK_SPACE, MSX_KEY_SPACE, -1 }, { RETROK_HOME, MSX_KEY_HOME, -1 },
+	{ RETROK_INSERT, MSX_KEY_INSERT, -1 }, { RETROK_DELETE, MSX_KEY_DELETE, -1 }, { RETROK_LEFT, MSX_KEY_LEFT, -1 },
+	{ RETROK_UP, MSX_KEY_UP, -1 }, { RETROK_DOWN, MSX_KEY_DOWN, -1 }, { RETROK_RIGHT, MSX_KEY_RIGHT, -1 },
+	{ RETROK_KP_MULTIPLY, MSX_KEY_PAD_MULTIPLY, -1 }, { RETROK_KP_PLUS, MSX_KEY_PAD_PLUS, -1 },
+	{ RETROK_KP_DIVIDE, MSX_KEY_PAD_DIVIDE, -1 }, { RETROK_KP_MINUS, MSX_KEY_PAD_MINUS, -1 },
+	{ RETROK_KP_PERIOD, MSX_KEY_PAD_PERIOD, -1 }, { RETROK_UNKNOWN, -1, -1 },
 };
+
+static void pressOsk(const struct OskKey* key) {
+	press((int) key->code);
+}
 
 static void readInput(void) {
 	static const struct {
@@ -310,12 +342,35 @@ static void readInput(void) {
 		{ RETRO_DEVICE_ID_JOYPAD_A, MSX_TRIGGER_A, MSX_KEY_SPACE }, { RETRO_DEVICE_ID_JOYPAD_B, MSX_TRIGGER_B, 0 },
 	};
 	memset(msx.keys, 0, sizeof(msx.keys));
+	keysRead(input_state_cb, heldKeys, press);
+	bool pads[2][16];
+	for (unsigned port = 0; port < 2; port++) {
+		for (unsigned id = 0; id < 16; id++) {
+			pads[port][id] = input_state_cb(port, RETRO_DEVICE_JOYPAD, 0, id);
+		}
+	}
+	if (oskHas()) {
+		const bool* const p = pads[0];
+		unsigned held = p[RETRO_DEVICE_ID_JOYPAD_SELECT] ? OSK_TOGGLE | OSK_HOLDING : 0u;
+		if (oskTakesPad()) {
+			held |= (p[RETRO_DEVICE_ID_JOYPAD_UP] ? OSK_UP : 0u) | (p[RETRO_DEVICE_ID_JOYPAD_DOWN] ? OSK_DOWN : 0u) |
+				(p[RETRO_DEVICE_ID_JOYPAD_LEFT] ? OSK_LEFT : 0u) | (p[RETRO_DEVICE_ID_JOYPAD_RIGHT] ? OSK_RIGHT : 0u) |
+				(p[RETRO_DEVICE_ID_JOYPAD_A] || p[RETRO_DEVICE_ID_JOYPAD_B] ? OSK_PRESS : 0u) |
+				(p[RETRO_DEVICE_ID_JOYPAD_Y] ? OSK_LATCH : 0u) | (p[RETRO_DEVICE_ID_JOYPAD_L] ? OSK_PREVIOUS : 0u) |
+				(p[RETRO_DEVICE_ID_JOYPAD_R] ? OSK_NEXT : 0u);
+		}
+		oskUpdate(held);
+		oskForEachDown(pressOsk);
+	}
+	if (oskTakesPad()) {
+		memset(pads[0], 0, sizeof(pads[0]));
+	}
 	for (unsigned port = 0; port < 2; port++) {
 		uint8_t lines = 0;
 		for (int i = 0; i < 6; i++) {
-			if (input_state_cb(port, RETRO_DEVICE_JOYPAD, 0, stick[i].id)) {
+			if (pads[port][stick[i].id]) {
 				lines |= stick[i].line;
-				if (!port && cursorKeys && stick[i].key) {
+				if (!port && cursorKeys && i < 5) {
 					press(stick[i].key);
 				}
 			}
@@ -323,26 +378,8 @@ static void readInput(void) {
 		msx.joystick[port] = port || joystickOn ? lines : 0;
 	}
 	for (int i = 0; i < BUTTONS; i++) {
-		if (buttons[i].key >= 0 && input_state_cb(0, RETRO_DEVICE_JOYPAD, 0, buttons[i].id)) {
-			press(buttons[i].key);
-		}
-	}
-	for (int i = 0; i < 26; i++) {
-		if (input_state_cb(0, RETRO_DEVICE_KEYBOARD, 0, (unsigned) (RETROK_a + i))) {
-			press(MSX_KEY_A + i);
-		}
-	}
-	for (int i = 0; i < 10; i++) {
-		if (input_state_cb(0, RETRO_DEVICE_KEYBOARD, 0, (unsigned) (RETROK_0 + i))) {
-			press(MSX_KEY_0 + i);
-		}
-		if (input_state_cb(0, RETRO_DEVICE_KEYBOARD, 0, (unsigned) (RETROK_KP0 + i))) {
-			press(MSX_KEY_PAD_0 + i);
-		}
-	}
-	for (size_t i = 0; i < sizeof(keyboard) / sizeof(*keyboard); i++) {
-		if (input_state_cb(0, RETRO_DEVICE_KEYBOARD, 0, keyboard[i].from)) {
-			press(keyboard[i].to);
+		if (buttonKeys[i] >= 0 && pads[0][buttons[i].id]) {
+			press(buttonKeys[i]);
 		}
 	}
 }
@@ -371,6 +408,7 @@ void retro_run(void) {
 			out[x] = colors[in[x] & 15];
 		}
 	}
+	oskDraw(video, width, width, height);
 	video_cb(video, width, height, width * sizeof(uint16_t));
 }
 
@@ -554,6 +592,7 @@ bool retro_load_game_special(unsigned type, const struct retro_game_info* info, 
 void retro_unload_game(void) {
 	msxUnload(&msx);
 	loaded = false;
+	oskUse(NULL, 0);
 }
 
 void retro_reset(void) {
@@ -568,19 +607,24 @@ void retro_reset(void) {
 }
 
 size_t retro_serialize_size(void) {
-	return loaded ? msxStateSize() : 0;
+	return loaded ? msxStateSize() + OSK_STATE_SIZE : 0;
 }
 
 bool retro_serialize(void* data, size_t size) {
-	if (!loaded || size < msxStateSize()) {
+	if (!loaded || size < msxStateSize() + OSK_STATE_SIZE) {
 		return false;
 	}
 	msxSaveState(&msx, data);
+	oskSave((uint8_t*) data + msxStateSize());
 	return true;
 }
 
 bool retro_unserialize(const void* data, size_t size) {
-	return loaded && msxLoadState(&msx, data, size);
+	if (!loaded || size < msxStateSize() + OSK_STATE_SIZE || !msxLoadState(&msx, data, msxStateSize())) {
+		return false;
+	}
+	oskLoad((const uint8_t*) data + msxStateSize(), OSK_STATE_SIZE);
+	return true;
 }
 
 void retro_cheat_reset(void) {}

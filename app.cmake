@@ -26,7 +26,7 @@ set(APP_SYSTEM_msx "MSX" msx1 "microsoft msx" "microsoft - msx")
 # Start, Up, Down, Left, Right, A, X, L, R, L2, R2, L3, R3. The rest of the keyboard is the MSX's own.
 # APP_BUTTON_NAMES names them in the menus, and APP_BUTTON_ORDER lists them by libretro's numbers.
 set(APP_KEYS NONE NONE NONE NONE NONE NONE NONE NONE NONE NONE NONE NONE NONE NONE NONE NONE)
-set(APP_BUTTON_NAMES "Trigger B" "Key Y" "Key Select" "Key Start" Up Down Left Right "Trigger A" "Key X" "Key L" "Key R"
+set(APP_BUTTON_NAMES "Trigger B" "Key Y" "Keyboard" "Key Start" Up Down Left Right "Trigger A" "Key X" "Key L" "Key R"
 	"Key L2" "Key R2" "Key L3" "Key R3")
 set(APP_BUTTON_ORDER 8 0 4 5 6 7 3 2 9 1 10 11 12 13 14 15)
 # Help texts that name the console's buttons and what the app draws over its picture.

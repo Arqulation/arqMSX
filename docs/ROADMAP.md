@@ -17,12 +17,13 @@ the controller.
 - [ ] The Z80 and VDP test programs
 - [ ] The TMS9918's access slots: a byte written too soon after the last is lost
 - [ ] The undocumented mixes of its modes
-- [ ] The on-screen keyboard (arqZ80's, shared); until then the pad's buttons press keys
+- [x] The on-screen keyboard (Arqulators'), and keys on the pad's buttons
 - [ ] A second cartridge, for the ones that work with another
 
 ## 2. MSX2 cartridges
 
-- [ ] The V9938 (new in Arqulators): its modes, sprites, palette, commands and their timing
+- [x] The V9938 (new in Arqulators): its modes, sprites, palette, commands and their timing
+- [ ] The V9938 in the machine
 - [ ] The memory mapper, expanded slots and the sub-ROM
 - [ ] The RP5C01 clock and its saved settings
 - [ ] Paddles, the mouse and the trackball

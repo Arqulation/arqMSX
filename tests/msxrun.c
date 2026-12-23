@@ -118,7 +118,7 @@ int main(int argc, char** argv) {
 	int const frames = atoi(argv[3]);
 	uLong pictures = crc32(0, NULL, 0), sounds = pictures, last = 0;
 	static uLong seen[300];
-	int different = 0, at = -1;
+	int different = 0, at = -1, best = 0, bestAt = 0;
 	char line[128];
 	for (int frame = 0; frame < frames; frame++) {
 		while (input && at <= frame) {
@@ -149,6 +149,19 @@ int main(int argc, char** argv) {
 		sounds = crc32(sounds, (const Bytef*) msx.samples, (uInt) bytes);
 		last = crc32(crc32(0, NULL, 0), msx.picture, MSX_WIDTH * MSX_HEIGHT);
 		pictures = crc32(pictures, (const Bytef*) &last, sizeof(last));
+		if (frame % 10 == 0) {
+			unsigned now = 0;
+			for (int i = 0; i < MSX_WIDTH * MSX_HEIGHT; i++) {
+				now |= 1u << msx.picture[i];
+			}
+			int const count = __builtin_popcount(now);
+			if (count > best) {
+				best = count, bestAt = frame;
+				if (getenv("BEST")) {
+					writePicture(&msx, getenv("BEST"));
+				}
+			}
+		}
 		if (eachFrame) {
 			printf("%d %08lx %08lx\n", frame, last, soundNow);
 		}
@@ -175,8 +188,8 @@ int main(int argc, char** argv) {
 		colours |= 1u << msx.picture[i];
 	}
 	const struct Cart* const c = &msx.cart[0];
-	printf("%08x %s%s start=%u size=%uK last=%08lx all=%08lx sound=%08lx moving=%d colours=%d pc=%04x\n", c->crc, cartTypeName(c->type),
-		c->known ? "" : "?", c->start, c->fileSize >> 10, last, pictures, sounds, different, __builtin_popcount(colours), msx.m.cpu.pc);
+	printf("%08x %s%s start=%u size=%uK last=%08lx all=%08lx sound=%08lx moving=%d colours=%d best=%d@%d pc=%04x\n", c->crc, cartTypeName(c->type),
+		c->known ? "" : "?", c->start, c->fileSize >> 10, last, pictures, sounds, different, __builtin_popcount(colours), best, bestAt, msx.m.cpu.pc);
 	if (argc > 4) {
 		writePicture(&msx, argv[4]);
 	}

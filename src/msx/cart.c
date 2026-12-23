@@ -75,7 +75,11 @@ enum CartType cartGuess(const uint8_t* rom, size_t size, uint8_t* start) {
 		*start = plainStart(rom, size);
 		return CART_PLAIN;
 	}
-	unsigned konami = 0, scc = 0, ascii8 = 0, ascii16 = 0, sccOnly = 0;
+	// A board whose fixed bank is its sixteenth has the header there and none at the start
+	if (size > 0x40000 && (rom[0] != 'A' || rom[1] != 'B') && rom[0x3C000] == 'A' && rom[0x3C001] == 'B') {
+		return CART_FIXED15;
+	}
+	unsigned konami = 0, scc = 0, ascii8 = 0, ascii16 = 0, own8 = 0, sccOnly = 0;
 	for (size_t i = 0; i + 2 < size; i++) {
 		if (rom[i] != 0x32) {
 			continue;
@@ -97,7 +101,7 @@ enum CartType cartGuess(const uint8_t* rom, size_t size, uint8_t* start) {
 			konami++, ascii8++, ascii16++;
 			break;
 		case 0x6800: case 0x7800: case 0x67FF: case 0x6FFF: case 0x7FFF:
-			ascii8++;
+			ascii8++, own8++;
 			break;
 		case 0x7000:
 			scc++, ascii8++, ascii16++;
@@ -113,11 +117,12 @@ enum CartType cartGuess(const uint8_t* rom, size_t size, uint8_t* start) {
 	if (!(sccOnly & (sccOnly - 1))) {
 		scc = 0;
 	}
-	// The registers ASCII's two kinds share say 16 KB banks when no other is used; none found at all is
+	// The registers ASCII's two kinds share say 16 KB banks when no other is used (or one, by chance, among
+	// many); none found at all is
 	// most often a program that reaches ASCII's 8 KB banks through pointers
 	unsigned most = ascii16;
 	enum CartType type = most ? CART_ASCII16 : CART_ASCII8;
-	if (ascii8 > most) {
+	if (ascii8 > most && (own8 > 1 || own8 * 4 > most)) {
 		most = ascii8, type = CART_ASCII8;
 	}
 	if (konami > most) {
