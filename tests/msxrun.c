@@ -10,6 +10,7 @@
 //   LOGO=file       C-BIOS's logo ROM
 //   PAL=1           a 50 Hz machine
 //   SUB=file        an MSX2 with this sub-ROM
+//   PLUS=1          that MSX2 an MSX2+ (whose BIOS and sub-ROM the two files should be)
 //   MSX2=1          an MSX2 with the C-BIOS built in
 //   CART2=file      a cartridge in slot 2
 //   TYPE=n          the cartridge's kind (cart.h) rather than the one found
@@ -119,6 +120,7 @@ int main(int argc, char** argv) {
 		fprintf(stderr, "no BIOS\n");
 		return 1;
 	}
+	msx.plus = msx.msx2 && getenv("PLUS");
 	free(bios), free(logo), free(sub);
 	const char* const files[2] = { argv[2], getenv("CART2") };
 	for (int n = 0; n < 2; n++) {

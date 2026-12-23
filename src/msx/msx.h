@@ -82,6 +82,7 @@ struct Msx2Machine {
 	struct V9938 vdp;
 	struct Rp5c01 rtc;
 	uint8_t subslots, segment[4];  // slot 3's register at FFFF, and the RAM's 16 KB in each quarter
+	uint8_t started;                // the MSX2+'s port F4, which its BIOS marks a warm start by
 	uint8_t ram[MSX2_RAM];
 };
 
@@ -89,7 +90,7 @@ struct Msx {
 	struct MsxMachine m;
 	struct Msx2Machine m2;
 	uint8_t bios[0xC000], subBios[0x4000];
-	bool msx2;
+	bool msx2, plus;  // an MSX2 or later, and the MSX2+ among them, with a V9958
 	// 50 Hz: which VDP an MSX has; and for an MSX2 what its BIOS sets, and then what the VDP is set to
 	bool pal;
 	int date[7];  // the MSX2's clock at power on: the year, month, day, weekday, hour, minute and second
@@ -117,7 +118,8 @@ extern const uint32_t msxColors[16];
 bool msxSetBios(struct Msx*, const uint8_t* bios, size_t size, const uint8_t* logo, size_t logoSize);
 // C-BIOS, the free one built in: it runs cartridges but has no BASIC
 void msxSetCbios(struct Msx* o);
-// The same for an MSX2, whose sub-ROM is another 16 KB. Each of the four makes the machine that kind.
+// The same for an MSX2, or an MSX2+ with plus set after, whose sub-ROM is another 16 KB. Each of the four
+// makes the machine that kind.
 bool msx2SetBios(struct Msx*, const uint8_t* bios, size_t size, const uint8_t* sub, size_t subSize);
 void msx2SetCbios(struct Msx* o);
 // A cartridge in slot 1 or 2 (0 or 1)

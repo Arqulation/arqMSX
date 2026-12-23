@@ -8,7 +8,7 @@
 // The machine running, for the chips' buses
 static struct Msx* msx;
 
-static const char stateMagic[8] = { 'A', 'R', 'Q', 'M', 'S', 'X', '0', '1' };  // (its last is 2 for an MSX2)
+static const char stateMagic[8] = { 'A', 'R', 'Q', 'M', 'S', 'X', '0', '1' };  // (its last is 2 for an MSX2, 3 for an MSX2+)
 
 // The TMS9918A's colours, as arqMOS and arqGEN have them: Texas Instruments' table of each one's luminance
 // and colour difference voltages, turned to RGB
@@ -331,10 +331,23 @@ static void setPortC(struct Msx* o, uint8_t v) {
 	o->m.portC = v;
 }
 
+// The MSX2+'s VDP can hold the Z80 until its last access is done
+static inline void vdpHold(struct Msx* o, uint8_t port) {
+	if (o->m2.vdp.reg[25] & 4 && port >= 0x98 && port <= 0x9B) {
+		vdpSync(o);
+		int32_t const held = msxVdp2Wait(o) / 2;
+		o->m.vdpClock += held;
+		o->m.clock += (held + MSX_CPU - 1) / MSX_CPU * MSX_CPU;
+	}
+}
+
 static uint8_t portRead(struct Msx* o, uint8_t port) {
 	struct MsxMachine* const m = &o->m;
 	if (o->msx2) {
+		vdpHold(o, port);
 		switch (port) {
+		case 0xF4:
+			return o->plus ? o->m2.started : 0xFF;
 		case 0x98:
 			vdpSync(o);
 			return msxVdp2DataRead(o);
@@ -372,7 +385,11 @@ static uint8_t portRead(struct Msx* o, uint8_t port) {
 static void portWrite(struct Msx* o, uint8_t port, uint8_t v) {
 	struct MsxMachine* const m = &o->m;
 	if (o->msx2) {
+		vdpHold(o, port);
 		switch (port) {
+		case 0xF4:
+			o->m2.started = v;
+			return;
 		case 0x98:
 			vdpSync(o);
 			msxVdp2DataWrite(o, v);
@@ -514,7 +531,7 @@ bool msxSetBios(struct Msx* o, const uint8_t* bios, size_t size, const uint8_t* 
 	if (logo) {
 		memcpy(o->bios + 0x8000, logo, logoSize < 0x4000 ? logoSize : 0x4000);
 	}
-	o->msx2 = false;
+	o->msx2 = o->plus = false;
 	return true;
 }
 
@@ -530,7 +547,7 @@ bool msx2SetBios(struct Msx* o, const uint8_t* bios, size_t size, const uint8_t*
 	memset(o->bios, 0xFF, sizeof(o->bios));
 	memcpy(o->bios, bios, 0x8000);
 	memcpy(o->subBios, sub, 0x4000);
-	o->msx2 = true;
+	o->msx2 = true, o->plus = false;
 	return true;
 }
 
@@ -538,13 +555,13 @@ void msx2SetCbios(struct Msx* o) {
 	setRom(o->bios, 0x8000, cbiosMain2, sizeof(cbiosMain2), cbiosMain2Fill);
 	setRom(o->bios + 0x8000, 0x4000, cbiosLogo2, sizeof(cbiosLogo2), cbiosLogo2Fill);
 	setRom(o->subBios, 0x4000, cbiosSub, sizeof(cbiosSub), cbiosSubFill);
-	o->msx2 = true;
+	o->msx2 = true, o->plus = false;
 }
 
 void msxSetCbios(struct Msx* o) {
 	setRom(o->bios, 0x8000, cbiosMain, sizeof(cbiosMain), cbiosMainFill);
 	setRom(o->bios + 0x8000, 0x4000, cbiosLogo, sizeof(cbiosLogo), cbiosLogoFill);
-	o->msx2 = false;
+	o->msx2 = o->plus = false;
 }
 
 bool msxInsert(struct Msx* o, int slot, const uint8_t* rom, size_t size, enum CartType type) {
@@ -567,6 +584,7 @@ void msxReset(struct Msx* o) {
 		// (Its BIOS sets the VDP to 50 or 60 Hz by bit 7 of this byte, which is what tells the regions' machines apart)
 		o->bios[0x2B] = (uint8_t) ((o->bios[0x2B] & 0x7F) | (o->pal ? 0x80 : 0));
 		msxVdp2Power(o);
+		o->m2.vdp.v9958 = o->plus;
 		o->m2.subslots = 0;
 		for (int i = 0; i < 4; i++) {
 			o->m2.segment[i] = (uint8_t) (3 - i);
@@ -599,6 +617,10 @@ void msxPower(struct Msx* o) {
 		memcpy(settings, o->m2.rtc.block[2], sizeof(settings));
 		memset(&o->m2, 0, sizeof(o->m2));
 		memcpy(o->m2.rtc.block[2], settings, sizeof(settings));
+		// Port F4 comes up as zeros or as ones by the machine, and its BIOS complements what it reads of the ones
+		for (int i = 0; i < 0x7FFE; i++) {
+			o->m2.started |= o->bios[i] == 0xDB && o->bios[i + 1] == 0xF4 && o->bios[i + 2] == 0x2F ? 0xFF : 0;
+		}
 		const int* const d = o->date;
 		if (d[0]) {
 			rp5c01Set(&o->m2.rtc, d[0], d[1], d[2], d[3], d[4], d[5], d[6]);
@@ -621,13 +643,13 @@ void msxSaveState(const struct Msx* o, uint8_t* out) {
 	memcpy(out + 12, &o->cart[1].crc, 4);
 	memcpy(out + 16, &o->m, sizeof(o->m));
 	if (o->msx2) {
-		out[7] = '2';
+		out[7] = o->plus ? '3' : '2';
 		memcpy(out + 16 + sizeof(o->m), &o->m2, sizeof(o->m2));
 	}
 }
 
 bool msxLoadState(struct Msx* o, const uint8_t* in, size_t size) {
-	if (size < msxStateSize(o) || memcmp(in, stateMagic, 7) || in[7] != (o->msx2 ? '2' : '1') || memcmp(in + 8, &o->cart[0].crc, 4) ||
+	if (size < msxStateSize(o) || memcmp(in, stateMagic, 7) || in[7] != (o->plus ? '3' : o->msx2 ? '2' : '1') || memcmp(in + 8, &o->cart[0].crc, 4) ||
 		memcmp(in + 12, &o->cart[1].crc, 4)) {
 		return false;
 	}
@@ -646,6 +668,7 @@ bool msxLoadState(struct Msx* o, const uint8_t* in, size_t size) {
 	m->vdp.lines = o->pal ? TMS9918_LINES_PAL : TMS9918_LINES_NTSC;
 	msxVdpLoaded(o);
 	if (o->msx2) {
+		o->m2.vdp.v9958 = o->plus;
 		msxVdp2Loaded(o);
 		o->pal = o->m2.vdp.reg[9] & 2;
 	}

@@ -56,8 +56,8 @@ static const struct KeysName keyNames[] = {
 
 static struct retro_core_option_v2_definition optionDefinitions[] = {
 	{ "arq_msx_model", "Computer", NULL,
-		"Auto: an MSX2 for the games made for one, else an MSX. MSX2 runs nearly every MSX game too. Applies on Restart.",
-		NULL, "system", { { "auto", "Auto" }, { "msx", "MSX" }, { "msx2", "MSX2" }, { NULL, NULL } }, "auto" },
+		"Auto: an MSX2 for the games made for one, else an MSX. MSX2 runs nearly every MSX game too. MSX2+ needs its own BIOS in the system folder. Applies on Restart.",
+		NULL, "system", { { "auto", "Auto" }, { "msx", "MSX" }, { "msx2", "MSX2" }, { "msx2plus", "MSX2+" }, { NULL, NULL } }, "auto" },
 	{ "arq_msx_bios", "BIOS", NULL,
 		"Auto: a Japanese or international MSX BIOS from the system folder, to match the game's name, else "
 		"C-BIOS. C-BIOS: the free one built in, which runs most cartridges but not BASIC. Applies on Restart.",
@@ -438,7 +438,7 @@ void retro_run(void) {
 // --- Loading
 
 // The BIOSes' usual names, and what each is
-enum { BIOS_INTERNATIONAL, BIOS_JAPANESE, BIOS_KINDS };
+enum { BIOS_INTERNATIONAL, BIOS_JAPANESE, BIOS_KINDS, BIOS_PLUS };
 static const struct {
 	const char* name;
 	uint8_t kind;
@@ -459,6 +459,7 @@ static bool loadBios2(int kind) {
 		const char* sub;
 		uint8_t kind;
 	} pairs[] = {
+		{ "MSX2P.ROM", "MSX2PEXT.ROM", BIOS_PLUS }, { "MSX2P.rom", "MSX2PEXT.rom", BIOS_PLUS }, { "msx2p.rom", "msx2pext.rom", BIOS_PLUS },
 		{ "MSX2.ROM", "MSX2EXT.ROM", BIOS_INTERNATIONAL }, { "msx2.rom", "msx2ext.rom", BIOS_INTERNATIONAL },
 		{ "MSX2J.rom", "MSX2JEXT.rom", BIOS_JAPANESE }, { "MSX2J.ROM", "MSX2JEXT.ROM", BIOS_JAPANESE },
 		{ "msx2j.rom", "msx2jext.rom", BIOS_JAPANESE },
@@ -536,7 +537,8 @@ static void setMachine(const char* path) {
 	msx.pal = region && !strcmp(region, "pal") ? true : region && !strcmp(region, "ntsc") ? false : european(path);
 	const char* const model = optionValue(environ_cb, "arq_msx_model");
 	const char* const dot = path ? strrchr(path, '.') : NULL;
-	bool const msx2 = model && !strcmp(model, "msx2") ? true : model && !strcmp(model, "msx") ? false :
+	bool const plus = model && !strcmp(model, "msx2plus");
+	bool const msx2 = plus || (model && !strcmp(model, "msx2")) ? true : model && !strcmp(model, "msx") ? false :
 		msx.cart[0].msx2 || (dot && !strcasecmp(dot, ".mx2"));
 	// The MSX2's clock starts at the player's
 	time_t const now = time(NULL);
@@ -550,6 +552,10 @@ static void setMachine(const char* path) {
 	bool const fromJapan = bios && !strcmp(bios, "japanese") ? true : bios && !strcmp(bios, "international") ? false : japanese(path);
 	int const first = fromJapan ? BIOS_JAPANESE : BIOS_INTERNATIONAL;
 	bool (*const load)(int) = msx2 ? loadBios2 : loadBios;
+	if (plus && !free && loadBios2(BIOS_PLUS)) {
+		msx.plus = true;
+		return;
+	}
 	if (!free && (load(first) || load(!first))) {
 		return;
 	}
@@ -638,7 +644,7 @@ bool retro_load_game(const struct retro_game_info* game) {
 	}
 	setMachine(gamePath);
 	if (logger) {
-		logger(RETRO_LOG_INFO, "arqMSX: %s, %08X, %s%s, %u KB, %s\n", msx.msx2 ? "MSX2" : "MSX", msx.cart[0].crc, cartTypeName(msx.cart[0].type),
+		logger(RETRO_LOG_INFO, "arqMSX: %s, %08X, %s%s, %u KB, %s\n", msx.plus ? "MSX2+" : msx.msx2 ? "MSX2" : "MSX", msx.cart[0].crc, cartTypeName(msx.cart[0].type),
 			msx.cart[0].known ? "" : " (guessed)", msx.cart[0].fileSize >> 10, msx.pal ? "50 Hz" : "60 Hz");
 	}
 	msxPower(&msx);

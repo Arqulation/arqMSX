@@ -34,7 +34,7 @@ the controller.
 
 - [ ] The WD2793 family (new in Arqulators) and the machines' ways of wiring it
 - [ ] .dsk images, with what's written kept beside the saves; disk swapping and playlists
-- [ ] The V9958
+- [x] The V9958, and the MSX2+ with its cartridges
 - [ ] MSX-MUSIC on the YM2413 (Arqulators'), and the SCC-I in the sound cartridges
 
 ## 4. turbo R and the rest
