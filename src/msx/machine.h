@@ -53,4 +53,22 @@ void turboDiskRun(struct Msx*, uint32_t time);
 int32_t turboPcmDue(const struct Msx*);
 void turboPcmTurn(struct Msx*);
 
+
+// MSX-AUDIO (audio.c): so many clocks of it, what it gave added up over them; when it's to be looked at next for its
+// interrupt, as a clock of this frame; and that
+void audioPower(struct Msx*);
+void audioLoaded(struct Msx*);
+int32_t audioRun(struct MsxAudio*, int32_t clocks);
+int32_t audioDue(struct Msx*);
+uint8_t audioIn(struct Msx*, uint8_t port);
+void audioOut(struct Msx*, uint8_t port, uint8_t v);
+static inline bool audioIrq(const struct Msx* o) {
+	return o->audio && (o->a.chip.status & 0x78);
+}
+
+// The interrupts beside the VDP's
+static inline bool otherIrq(const struct Msx* o) {
+	return (o->turbo && turboIrq(o)) || audioIrq(o);
+}
+
 #endif

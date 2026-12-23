@@ -76,6 +76,10 @@ static struct retro_core_option_v2_definition optionDefinitions[] = {
 		"folder. FM-PAC: on Panasonic's cartridge in slot 2, which some games also save in, kept with this game. It "
 		"needs FMPAC.ROM. Off: the computer's own sound chip only. FM-PAC applies when the game is next loaded, the rest on Restart.",
 		NULL, "audio", { { "enabled", "On" }, { "fmpac", "FM-PAC" }, { "disabled", "Off" }, { NULL, NULL } }, "enabled" },
+	{ "arq_msx_audio", "MSX-AUDIO", NULL,
+		"Yamaha's other FM sound chip, on a cartridge few had, which plays recorded sound too. Auto: for the games known to "
+		"need it. On: for others that can use it, which may then play on it in place of MSX-MUSIC. Applies on Restart.",
+		NULL, "audio", { { "auto", "Auto" }, { "enabled", "On" }, { "disabled", "Off" }, { NULL, NULL } }, "auto" },
 	{ "arq_msx_sound_cartridge", "Sound Cartridge", NULL,
 		"Konami's sound cartridge in a free slot: 128 KB of memory and the SCC-I, for a few of their games on disk. "
 		"Auto: with every game on disk. An FM-PAC with a cartridge game leaves no slot for it. Applies on Restart.",
@@ -118,6 +122,7 @@ static struct retro_core_option_v2_definition optionDefinitions[] = {
 	{ "arq_msx_channel_c", "PSG Channel C", NULL, "The sound chip's third channel.", NULL, "advanced", SWITCH_VALUES, "enabled" },
 	{ "arq_msx_channel_click", "Key Click", NULL, "The one-bit sound of the keys, which some games play speech on.", NULL, "advanced", SWITCH_VALUES, "enabled" },
 	{ "arq_msx_channel_music", "MSX-MUSIC Channels", NULL, "The FM sound chip's nine voices.", NULL, "advanced", SWITCH_VALUES, "enabled" },
+	{ "arq_msx_channel_audio", "MSX-AUDIO Channels", NULL, "MSX-AUDIO's nine voices and its recorded sound.", NULL, "advanced", SWITCH_VALUES, "enabled" },
 	{ "arq_msx_channel_pcm", "PCM", NULL, "The turbo R's sampled sound.", NULL, "advanced", SWITCH_VALUES, "enabled" },
 	{ "arq_msx_channel_cart", "Cartridge Sound", NULL, "The sound chip in a cartridge (the SCC or SCC-I).", NULL, "advanced", SWITCH_VALUES, "enabled" },
 	{ NULL, NULL, NULL, NULL, NULL, NULL, { { NULL, NULL } }, NULL },
@@ -244,7 +249,7 @@ static void readOptions(void) {
 	} channels[] = {
 		{ "arq_msx_channel_a", MSX_MUTE_A }, { "arq_msx_channel_b", MSX_MUTE_B }, { "arq_msx_channel_c", MSX_MUTE_C },
 		{ "arq_msx_channel_click", MSX_MUTE_CLICK }, { "arq_msx_channel_cart", MSX_MUTE_CART },
-		{ "arq_msx_channel_music", MSX_MUTE_MUSIC }, { "arq_msx_channel_pcm", MSX_MUTE_PCM },
+		{ "arq_msx_channel_music", MSX_MUTE_MUSIC }, { "arq_msx_channel_pcm", MSX_MUTE_PCM }, { "arq_msx_channel_audio", MSX_MUTE_AUDIO },
 	};
 	msx.muted = 0;
 	for (size_t i = 0; i < sizeof(channels) / sizeof(*channels); i++) {
@@ -761,6 +766,8 @@ static void setMachine(const char* path) {
 	if (!drive && !msx.disk && disksCount()) {
 		loadDiskRom();  // (the turbo R's own went with it)
 	}
+	const char* const audio = optionValue(environ_cb, "arq_msx_audio");
+	msx.audio = audio && !strcmp(audio, "enabled") ? true : audio && !strcmp(audio, "disabled") ? false : msxWantsAudio(gameOnDisk ? firstDisk : msx.cart[0].crc);
 	const char* const sound = optionValue(environ_cb, "arq_msx_sound_cartridge");
 	bool const in = sound && !strcmp(sound, "enabled") ? true : sound && !strcmp(sound, "disabled") ? false : gameOnDisk;
 	msxSoundCart(&msx, !in || (!gameOnDisk && msx.cart[1].type == CART_FMPAC) ? -1 : gameOnDisk ? 0 : 1);

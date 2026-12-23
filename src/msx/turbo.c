@@ -567,7 +567,7 @@ void turboRun(struct Msx* o) {
 	struct MsxTurbo* const t = &o->t;
 	msx = o;
 	while (t->fast && o->m.clock <= o->runUntil) {
-		bool const irq = o->m.irq || turboIrq(o);
+		bool const irq = o->m.irq || otherIrq(o);
 		if (irq) {
 			(void) z80Irq(0xFF);
 		}

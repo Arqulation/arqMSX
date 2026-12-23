@@ -428,6 +428,60 @@ static void fmPac(void) {
 }
 
 // The sound cartridge: its RAM read only until the mode register says, its banks, the SCC-I's two layouts, states
+// MSX-AUDIO: a voice heard, muted and without the chip; its timer; and its states
+static void audio(void) {
+	static int32_t loudest[3];
+	for (int kind = 0; kind < 3; kind++) {
+		fresh();
+		o.audio = kind != 2;
+		o.muted = kind == 1 ? MSX_MUTE_AUDIO : 0;
+		msxPower(&o);
+		CHECK(msxPortRead(&o, 0xC0) == (kind == 2 ? 0xFF : 0x06));
+		CHECK(msxPortRead(&o, 0x04) == (kind == 2 ? 0xFF : 0x02));
+		static const uint8_t note[][2] = { { 0x20, 0x21 }, { 0x40, 0x3F }, { 0x60, 0xF0 }, { 0x80, 0x0F }, { 0x23, 0x21 },
+			{ 0x43, 0 }, { 0x63, 0xF0 }, { 0x83, 0x0F }, { 0xA0, 0x41 }, { 0xB0, 0x32 } };
+		for (int i = 0; i < 10; i++) {
+			msxPortWrite(&o, 0xC0, note[i][0]);
+			msxPortWrite(&o, 0xC1, note[i][1]);
+		}
+		o.m.cpu.halt = 1, o.m.cpu.iff1 = 0;
+		for (int i = 0; i < 20; i++) {
+			msxRunFrame(&o);
+		}
+		for (int i = 0; i < o.soundFrames * 2; i++) {
+			loudest[kind] = o.samples[i] > loudest[kind] ? o.samples[i] : loudest[kind];
+		}
+	}
+	CHECK(loudest[0] > 1000 && loudest[1] < 100 && loudest[2] < 100);
+	fresh();
+	o.audio = true;
+	msxPower(&o);
+	// Timer 1, 4 samples: its interrupt is taken when it comes, wherever the frame is
+	static const uint8_t timer[][2] = { { 0x02, 0xFF }, { 0x04, 0x80 }, { 0x04, 0x01 } };
+	for (int i = 0; i < 3; i++) {
+		msxPortWrite(&o, 0xC0, timer[i][0]);
+		msxPortWrite(&o, 0xC1, timer[i][1]);
+	}
+	CHECK(!audioIrq(&o) && audioDue(&o) > o.m.clock + 3 * 216 && audioDue(&o) < o.m.clock + 4 * 216 + 2 * MSX_PSG_STEP);
+	o.m.clock = audioDue(&o);
+	CHECK(msxPortRead(&o, 0xC0) == 0xC6 && audioIrq(&o));
+	o.m.cpu.halt = 1, o.m.cpu.iff1 = 0;
+	msxRunFrame(&o);
+	size_t const size = msxStateSize(&o);
+	uint8_t *const first = malloc(size), *const second = malloc(size);
+	msxSaveState(&o, first);
+	msxRunFrame(&o);
+	msxSaveState(&o, second);
+	memset(&o.a, 0xA5, sizeof(o.a));
+	CHECK(msxLoadState(&o, first, size));
+	msxRunFrame(&o);
+	msxSaveState(&o, first);
+	CHECK(!memcmp(first, second, size));
+	o.audio = false;
+	CHECK(!msxLoadState(&o, second, size));
+	free(first), free(second);
+}
+
 static void soundCart(void) {
 	fresh();
 	msx2SetCbios(&o);
@@ -733,6 +787,7 @@ int main(void) {
 	states();
 	music();
 	fmPac();
+	audio();
 	soundCart();
 	drive();
 	turbo();

@@ -50,7 +50,9 @@ the controller.
 
 - [x] The R800, as a variant of the shared Z80, and the S1990
 - [x] The TC8566AF disk controller, on arqZ80's uPD765, and the PCM
-- [ ] MSX-AUDIO (Y8950) and cassettes
+- [x] MSX-AUDIO (Y8950, 256 KB of samples), without the cartridges' own ROMs and BASIC commands, and with nothing
+  connected to its MIDI, microphone and keyboard
+- [ ] Cassettes
 - [x] The Kanji ROM, for the MSX2+ and the turbo R
 - [x] The FS-A1GT's MIDI, as if nothing were plugged in: its status, timer and interrupt
 - [ ] Every turbo R disk to hand starts and answers input

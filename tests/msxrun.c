@@ -163,6 +163,7 @@ int main(int argc, char** argv) {
 		}
 		free(rom);
 	}
+	msx.audio = getenv("AUDIO") != NULL;
 	if (getenv("KANJI")) {
 		msx.kanji = readFile(getenv("KANJI"), &msx.kanjiSize);
 	}
@@ -328,6 +329,13 @@ int main(int argc, char** argv) {
 			bytes += msx.m.cart[1].sram[i] != 0;
 		}
 		printf("  FM-PAC: %d bytes kept, its chip %s\n", bytes, msx.f.used ? "used" : "not used");
+	}
+	if (msx.audio) {
+		int sample = 0;
+		for (int i = 0; i < MSX_AUDIO_RAM; i++) {
+			sample += msx.a.memory[i] != 0;
+		}
+		printf("  MSX-AUDIO %s, %d bytes of samples, status %02x flags %02x mode %02x\n", msx.a.used ? "used" : "not used", sample, msx.a.chip.status, msx.a.chip.regs[4], msx.a.chip.regs[7]);
 	}
 	if (disk) {
 		printf("  disk: head at %d, %s\n", msx.d.fdc.cylinder[0], arqDiskChanged(disk) ? "written to" : "not written to");

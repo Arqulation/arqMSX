@@ -6,6 +6,7 @@
 
 #include "ay8910.h"
 #include "cart.h"
+#include "opl.h"
 #include "opll.h"
 #include "r800.h"
 #include "rp5c01.h"
@@ -59,7 +60,7 @@ enum MsxKey {
 enum { MSX_KEY_ROWS = MSX_KEYS / 8 };
 
 // What the sound switches leave out
-enum { MSX_MUTE_A = 1, MSX_MUTE_B = 2, MSX_MUTE_C = 4, MSX_MUTE_CLICK = 8, MSX_MUTE_CART = 16, MSX_MUTE_MUSIC = 32, MSX_MUTE_PCM = 64 };
+enum { MSX_MUTE_A = 1, MSX_MUTE_B = 2, MSX_MUTE_C = 4, MSX_MUTE_CLICK = 8, MSX_MUTE_CART = 16, MSX_MUTE_MUSIC = 32, MSX_MUTE_PCM = 64, MSX_MUTE_AUDIO = 128 };
 
 // What's saved: everything but the ROMs
 struct MsxMachine {
@@ -150,6 +151,15 @@ struct MsxMusic {
 	uint8_t used;
 };
 
+// MSX-AUDIO, the same way, saved after that: its Y8950 and the memory that has for its ADPCM
+enum { MSX_AUDIO_RAM = 1 << 18 };
+struct MsxAudio {
+	struct Opl chip;
+	int32_t left, output;
+	uint8_t used;
+	uint8_t memory[MSX_AUDIO_RAM];
+};
+
 // The floppy interfaces, each with a WD2793: Philips's, which Sony and others have too, its registers at 7FF8;
 // National's, at 7FB8; and Microsol's, on ports D0 to D4
 enum MsxDiskKind { MSX_DISK_PHILIPS, MSX_DISK_NATIONAL, MSX_DISK_MICROSOL, MSX_DISK_TURBO };
@@ -159,10 +169,12 @@ struct Msx {
 	struct Msx2Machine m2;
 	struct MsxTurbo t;
 	struct MsxMusic f;
+	struct MsxAudio a;
 	struct MsxDisk d;
 	// MSX-MUSIC's ROM, in slot 3's fourth part: an MSX2 has it, with music set
 	uint8_t musicRom[0x4000];
 	bool music;
+	bool audio;  // MSX-AUDIO is there
 	uint8_t soundRam[CART_SOUND_RAM];  // the sound cartridge's, saved with it there
 	// The interface's ROM, in slot 3's third part on an MSX2 and slot 2 on an MSX; and the disks in its drives,
 	// which are whoever put them there's
@@ -231,6 +243,8 @@ void msxSetDisk(struct Msx*, struct ArqDisk* disk, bool protect);
 bool msxWantsCtrl(uint32_t crc);
 // Or one that needs a turbo R
 bool msxWantsTurbo(uint32_t crc);
+// Or MSX-AUDIO: its first disk's, or its cartridge's
+bool msxWantsAudio(uint32_t crc);
 // A cartridge in slot 1 or 2 (0 or 1)
 bool msxInsert(struct Msx*, int slot, const uint8_t* rom, size_t size, enum CartType type);
 // Whether an FM-PAC is in a slot: it's MSX-MUSIC for any of the machines, and an MSX2's own is then taken away. It's
