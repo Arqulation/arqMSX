@@ -45,6 +45,13 @@ target_link_libraries(msxrun arq_msx ZLIB::ZLIB)
 add_executable(cartguess tests/cartguess.c)
 target_link_libraries(cartguess arq_msx)
 
+# The machine's own parts on programs made in the test
+enable_testing()
+add_executable(msxtest tests/msxtest.c src/msx/cart.c)
+target_include_directories(msxtest PRIVATE src)
+target_link_libraries(msxtest arqulators-z80 arqulators-tms9918 arqulators-ay8910 arqulators-scc arqulators-common)
+add_test(NAME msx COMMAND msxtest)
+
 # The libretro core, with Arqulators' libretro pieces (core options, files) and RetroArch's archive reading
 # for games in a .zip or .7z
 add_library(arq_msx_libretro SHARED libretro/libretro.c)

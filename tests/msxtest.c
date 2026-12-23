@@ -1,0 +1,234 @@
+/* Copyright (c) 2026 Magnominus
+ *
+ * SPDX-License-Identifier: GPL-2.0-or-later */
+
+// msxtest: the machine's own parts, on programs made here, no ROMs needed: the clocks instructions take
+// with the opcode wait (Zilog's counts and one for each opcode byte fetched), the interrupt's, the slots,
+// the 8255, the keyboard and joysticks, each mapper's banks, and save states filled with random bytes.
+#include "../src/msx/msx.c"
+
+#include <stdio.h>
+#include <stdlib.h>
+
+static struct Msx o;
+static int failures;
+#define CHECK(x) do { if (!(x)) { printf("line %d: %s\n", __LINE__, #x); failures++; } } while (0)
+
+static uint8_t bios[0x8000] = { 0xF3 };
+
+static void fresh(void) {
+	msxUnload(&o);
+	memset(&o, 0, sizeof(o));
+	msxSetBios(&o, bios, sizeof(bios), NULL, 0);
+	msxPower(&o);
+	portWrite(&o, 0xAB, 0x82);
+	portWrite(&o, 0xA8, 0xFF);  // RAM everywhere
+	o.m.clock = 0;
+}
+
+// The clocks an instruction takes, in the Z80's
+static int timed(const uint8_t* code, size_t size) {
+	fresh();
+	memcpy(o.m.ram + 0x100, code, size);
+	o.m.cpu.pc = 0x100;
+	o.m.cpu.sp = 0xF000;
+	o.m.cpu.hl.word = o.m.cpu.ix.word = o.m.cpu.iy.word = 0x2000;
+	o.m.cpu.bc.word = 2, o.m.cpu.de.word = 0x3000;
+	z80Instruction();
+	return o.m.clock / MSX_CPU;
+}
+#define TIMED(clocks, ...) CHECK(timed((const uint8_t[]) { __VA_ARGS__ }, sizeof((const uint8_t[]) { __VA_ARGS__ })) == (clocks))
+
+static void timing(void) {
+	TIMED(5, 0x00);                    // NOP
+	TIMED(8, 0x7E);                    // LD A,(HL)
+	TIMED(8, 0x3E, 1);                 // LD A,n
+	TIMED(11, 0x21, 0, 0);             // LD HL,nn
+	TIMED(14, 0x3A, 0, 0);             // LD A,(nn)
+	TIMED(12, 0xC5);                   // PUSH BC
+	TIMED(18, 0xCD, 0, 2);             // CALL nn
+	TIMED(11, 0xC9);                   // RET
+	TIMED(12, 0xE5);                   // PUSH HL
+	TIMED(12, 0xDB, 0x90);             // IN A,(n)
+	TIMED(12, 0xD3, 0x90);             // OUT (n),A
+	TIMED(14, 0xED, 0x79);             // OUT (C),A
+	TIMED(23, 0xED, 0xB0);             // LDIR, going round
+	TIMED(10, 0xCB, 0x00);             // RLC B
+	TIMED(17, 0xCB, 0x06);             // RLC (HL)
+	TIMED(21, 0xDD, 0x7E, 1);          // LD A,(IX+1)
+	TIMED(22, 0xDD, 0xCB, 1, 0x46);    // BIT 0,(IX+1)
+	TIMED(25, 0xDD, 0xCB, 1, 0xC6);    // SET 0,(IX+1)
+	TIMED(12, 0xDD, 0x23);             // INC IX
+	TIMED(13, 0x18, 0);                // JR
+	TIMED(10, 0xED, 0x44);             // NEG
+	// The interrupt in mode 1: 13 clocks and the acknowledge's wait
+	fresh();
+	o.m.cpu.iff1 = o.m.cpu.iff2 = 1, o.m.cpu.im = 1, o.m.cpu.sp = 0xF000, o.m.cpu.pc = 0x100;
+	o.m.ram[0x38] = 0xC9;
+	o.m.vdp.irqFrame.pending = o.m.vdp.irqFrame.enable = 1;
+	o.m.irq = 1;
+	CHECK(z80Irq(0xFF) && o.m.cpu.pc == 0x38 && o.m.clock / MSX_CPU == 13);
+	// A frame of nothing but NOPs, its clocks and the VDP's together: 59,736 of the Z80's at 60 Hz, 71,364 at 50
+	for (int pal = 0; pal < 2; pal++) {
+		fresh();
+		o.pal = pal;
+		o.m.cpu.pc = 0;
+		msxReset(&o);
+		int32_t const frame = frameClocks(&o);
+		CHECK(frame / MSX_CPU == (pal ? 71364 : 59736));
+		for (int i = 0; i < 3; i++) {
+			msxRunFrame(&o);
+			CHECK(o.m.clock >= 0 && o.m.clock < 30 * MSX_CPU && o.m.vdpClock == 0);
+		}
+	}
+	// Halted with interrupts on: the VDP's wakes it at line 192, and one a frame comes
+	fresh();
+	static const uint8_t wait[] = { 0x3E, 0xE0, 0xD3, 0x99, 0x3E, 0x81, 0xD3, 0x99, 0xED, 0x56, 0xFB, 0x76, 0x18, 0xFD };
+	static const uint8_t handler[] = { 0xF5, 0xDB, 0x99, 0x3A, 0, 0x40, 0x3C, 0x32, 0, 0x40, 0xF1, 0xFB, 0xC9 };
+	memcpy(o.m.ram + 0x100, wait, sizeof(wait));
+	memcpy(o.m.ram + 0x38, handler, sizeof(handler));
+	o.m.cpu.pc = 0x100, o.m.cpu.sp = 0xF000;
+	for (int i = 0; i < 10; i++) {
+		msxRunFrame(&o);
+	}
+	CHECK(o.m.ram[0x4000] == 10);
+}
+
+static void ports(void) {
+	fresh();
+	// Each page from its own slot, as port A says
+	o.m.ram[0x0000] = 0x11, o.m.ram[0x4000] = 0x22, o.m.ram[0x8000] = 0x33, o.m.ram[0xC000] = 0x44;
+	portWrite(&o, 0xA8, 0xF0);
+	CHECK(portRead(&o, 0xA8) == 0xF0);
+	CHECK(busRead(&o, 0) == 0xF3 && busRead(&o, 0x4000) == 0 && busRead(&o, 0x8000) == 0x33 && busRead(&o, 0xC000) == 0x44);
+	busWrite(&o, 0, 0x55);
+	portWrite(&o, 0xA8, 0xFF);
+	CHECK(busRead(&o, 0) == 0x11);
+	portWrite(&o, 0xA8, 0xF4);
+	CHECK(busRead(&o, 0x4000) == 0xFF);  // no cartridge
+	// Port C's bits one at a time, and the keyboard's row from it
+	portWrite(&o, 0xAA, 0x50);
+	portWrite(&o, 0xAB, 0x0F);
+	CHECK(portRead(&o, 0xAA) == 0xD0);
+	portWrite(&o, 0xAB, 0x0E);
+	CHECK(portRead(&o, 0xAA) == 0x50);
+	o.keys[MSX_KEY_SPACE >> 3] = 1u << (MSX_KEY_SPACE & 7);
+	portWrite(&o, 0xAA, 0x58);
+	CHECK(portRead(&o, 0xA9) == 0xFE);
+	portWrite(&o, 0xAA, 0x57);
+	CHECK(portRead(&o, 0xA9) == 0xFF);
+	// The joysticks through the PSG: the one port B chooses, with its pin 8 low
+	o.joystick[0] = MSX_UP | MSX_TRIGGER_A, o.joystick[1] = MSX_LEFT;
+	portWrite(&o, 0xA0, 7), portWrite(&o, 0xA1, 0x80);
+	portWrite(&o, 0xA0, 15), portWrite(&o, 0xA1, 0x0F);
+	portWrite(&o, 0xA0, 14);
+	CHECK((portRead(&o, 0xA2) & 0x3F) == (0x3F & ~(MSX_UP | MSX_TRIGGER_A)));
+	portWrite(&o, 0xA0, 15), portWrite(&o, 0xA1, 0x4F);
+	portWrite(&o, 0xA0, 14);
+	CHECK((portRead(&o, 0xA2) & 0x3F) == (0x3F & ~MSX_LEFT));
+	portWrite(&o, 0xA0, 15), portWrite(&o, 0xA1, 0x6F);
+	portWrite(&o, 0xA0, 14);
+	CHECK((portRead(&o, 0xA2) & 0x3F) == 0x3F);
+}
+
+// A ROM whose every 8 KB says its number, in slot 1, seen in all four pages
+static uint8_t rom[0x200000];
+static void insert(enum CartType type, size_t size) {
+	for (size_t i = 0; i < size; i++) {
+		rom[i] = (uint8_t) (i >> 13);
+	}
+	fresh();
+	CHECK(msxInsert(&o, 0, rom, size, type));
+	cartReset(&o.cart[0], &o.m.cart[0]);
+	portWrite(&o, 0xA8, 0x55);
+}
+#define AT(address) busRead(&o, address)
+#define SET(address, v) busWrite(&o, address, v)
+
+static void mappers(void) {
+	insert(CART_ASCII8, 0x40000);
+	SET(0x6000, 3), SET(0x6800, 4), SET(0x7000, 5), SET(0x7FFF, 38);
+	CHECK(AT(0x4000) == 3 && AT(0x7FFF) == 4 && AT(0x8000) == 5 && AT(0xBFFF) == 6 && AT(0xC000) == 0xFF && AT(0) == 0xFF);
+	insert(CART_ASCII16, 0x40000);
+	SET(0x6000, 3), SET(0x77FF, 4), SET(0x6800, 9);
+	CHECK(AT(0x4000) == 6 && AT(0x6000) == 7 && AT(0x8000) == 8 && AT(0xA000) == 9);
+	insert(CART_ASCII8_SRAM, 0x20000);
+	SET(0x7000, 0x10), SET(0x8123, 0x5A);
+	CHECK(AT(0x8123) == 0x5A && o.m.cart[0].sram[0x123] == 0x5A);
+	SET(0x7000, 2), SET(0x8123, 1);
+	CHECK(AT(0x8123) == 2 && o.m.cart[0].sram[0x123] == 0x5A);
+	insert(CART_ASCII16_SRAM, 0x20000);
+	SET(0x7000, 0x08), SET(0x8123, 0x5A);
+	CHECK(AT(0x8123) == 0x5A && AT(0xB923) == 0x5A);
+	SET(0x7000, 1);
+	CHECK(AT(0x8123) == 2);
+	insert(CART_KONAMI, 0x20000);
+	CHECK(AT(0x4000) == 0 && AT(0x6000) == 1 && AT(0x8000) == 2 && AT(0xA000) == 3);
+	SET(0x4000, 7), SET(0x6000, 8), SET(0x8000, 9), SET(0xA000, 10);
+	CHECK(AT(0x4000) == 0 && AT(0x6000) == 8 && AT(0x8000) == 9 && AT(0xA000) == 10);
+	insert(CART_KONAMI_SCC, 0x20000);
+	SET(0x5000, 4), SET(0x7000, 5), SET(0x9000, 6), SET(0xB000, 7), SET(0x6000, 1);
+	CHECK(AT(0x4000) == 4 && AT(0x6000) == 5 && AT(0x8000) == 6 && AT(0xA000) == 7 && AT(0x9800) == 6);
+	SET(0x9000, 0x3F), SET(0x9805, 0x77);
+	CHECK(AT(0x8000) == 15 && AT(0x9805) == 0x77 && AT(0x9F05) == 0x77 && AT(0x9880) == 0xFF);
+	// The SCC heard: a square on its first channel
+	for (int i = 0; i < 32; i++) {
+		SET(0x9800 + i, i < 16 ? 0x7F : 0x80);
+	}
+	SET(0x9880, 100), SET(0x988A, 15), SET(0x988F, 1);
+	o.m.cpu.pc = 0xC000, o.m.cpu.halt = 1;
+	msxRunFrame(&o);
+	int most = 0;
+	for (int i = 0; i < o.soundFrames; i++) {
+		most = o.samples[i * 2] > most ? o.samples[i * 2] : most;
+	}
+	CHECK(most > 1000 && o.soundFrames >= 746 && o.soundFrames <= 747);
+	insert(CART_PLAIN, 0x8000);
+	o.cart[0].start = 1;
+	mapMemory(&o);
+	CHECK(AT(0x4000) == 0 && AT(0xA000) == 3 && AT(0) == 0xFF && AT(0xC000) == 0xFF);
+	o.cart[0].repeats = true;
+	mapMemory(&o);
+	CHECK(AT(0) == 0 && AT(0x8000) == 0 && AT(0xE000) == 3);
+}
+
+// Every kind of cartridge at every size it takes, its state and the machine's filled with random bytes,
+// loaded and run on: built with the sanitizers, a read outside anything stops it
+static void states(void) {
+	uint8_t* const state = malloc(msxStateSize());
+	uint32_t seed = 1;
+	for (int type = CART_PLAIN; type < CART_TYPES; type++) {
+		for (size_t size = 0x2000; size <= sizeof(rom); size *= 2) {
+			fresh();
+			if (!msxInsert(&o, 0, rom, size, (enum CartType) type)) {
+				continue;
+			}
+			for (int round = 0; round < 4; round++) {
+				msxSaveState(&o, state);
+				for (size_t i = 16; i < msxStateSize(); i++) {
+					seed ^= seed << 13, seed ^= seed >> 17, seed ^= seed << 5;
+					state[i] = (uint8_t) seed;
+				}
+				CHECK(msxLoadState(&o, state, msxStateSize()));
+				portWrite(&o, 0xA8, 0x55);
+				for (unsigned a = 0; a < 0x10000; a += 7) {
+					SET((uint16_t) (a * 13), (uint8_t) a);
+					AT((uint16_t) a);
+				}
+				msxRunFrame(&o);
+				msxRunFrame(&o);
+			}
+		}
+	}
+	free(state);
+}
+
+int main(void) {
+	timing();
+	ports();
+	mappers();
+	states();
+	msxUnload(&o);
+	printf(failures ? "%d failures\n" : "msxtest: all passed\n", failures);
+	return failures != 0;
+}
