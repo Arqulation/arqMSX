@@ -6,7 +6,9 @@
 
 #include "ay8910.h"
 #include "cart.h"
+#include "rp5c01.h"
 #include "tms9918.h"
+#include "v9938.h"
 #include "z80.h"
 #include <stdbool.h>
 #include <stddef.h>
@@ -19,12 +21,17 @@
 //
 // Time is counted in clocks of the VDP's 10.738635 MHz crystal: the Z80 runs at a third of it, the PSG's
 // steps take 48 (8 of its own clocks, at a sixth), and a line 684.
+//
+// The MSX2 has a V9938 with 128 KB of its own in the TMS9918's place (which counts twice as fast), slot 3
+// expanded into four, a mapper that puts any 16 KB of its RAM in any quarter, a second BIOS and a clock.
 enum { MSX_CPU = 3, MSX_PSG_STEP = 48, MSX_LINE = 684 };
 #define MSX_CRYSTAL (315000000.0 / 88.0 * 3.0)
 // The PSG's steps in a sample, 44,744 samples a second
 enum { MSX_SAMPLE_STEPS = 5 };
 // The picture: a line's 284 dots, and the 192 lines with 24 of border above and below
 enum { MSX_WIDTH = TMS9918_DOTS, MSX_BORDER = 24, MSX_HEIGHT = 192 + 2 * MSX_BORDER };
+// The MSX2's: the same lines (212 of them the display's, or 192), and dots half as wide
+enum { MSX2_WIDTH = V9938_DOTS };
 enum { MSX_SOUND_MAX = MSX_LINE * TMS9918_LINES_PAL / (MSX_PSG_STEP * MSX_SAMPLE_STEPS) + 8 };
 
 // A joystick's lines, as they're given to the machine; held is 1
@@ -69,10 +76,23 @@ struct MsxMachine {
 	struct CartState cart[2];
 };
 
+// And the MSX2's own, saved after it
+enum { MSX2_RAM = 0x20000 };
+struct Msx2Machine {
+	struct V9938 vdp;
+	struct Rp5c01 rtc;
+	uint8_t subslots, segment[4];  // slot 3's register at FFFF, and the RAM's 16 KB in each quarter
+	uint8_t ram[MSX2_RAM];
+};
+
 struct Msx {
 	struct MsxMachine m;
-	uint8_t bios[0xC000];
+	struct Msx2Machine m2;
+	uint8_t bios[0xC000], subBios[0x4000];
+	bool msx2;
+	// 50 Hz: which VDP an MSX has; and for an MSX2 what its BIOS sets, and then what the VDP is set to
 	bool pal;
+	int date[7];  // the MSX2's clock at power on: the year, month, day, weekday, hour, minute and second
 	struct Cart cart[2];
 	uint8_t joystick[2];
 	uint8_t keys[MSX_KEY_ROWS];  // held is 1
@@ -83,6 +103,7 @@ struct Msx {
 	uint8_t* writeTo[8];
 	// The lines drawn (colours 0-15), the last of them for those not shown; and the frame's sound
 	uint8_t picture[MSX_WIDTH * (MSX_HEIGHT + 1)];
+	uint16_t picture2[MSX2_WIDTH * MSX_HEIGHT];  // the MSX2's, 5 bits each of red, green and blue
 	int16_t samples[MSX_SOUND_MAX * 2];
 	int soundFrames;
 };
@@ -96,13 +117,16 @@ extern const uint32_t msxColors[16];
 bool msxSetBios(struct Msx*, const uint8_t* bios, size_t size, const uint8_t* logo, size_t logoSize);
 // C-BIOS, the free one built in: it runs cartridges but has no BASIC
 void msxSetCbios(struct Msx* o);
+// The same for an MSX2, whose sub-ROM is another 16 KB. Each of the four makes the machine that kind.
+bool msx2SetBios(struct Msx*, const uint8_t* bios, size_t size, const uint8_t* sub, size_t subSize);
+void msx2SetCbios(struct Msx* o);
 // A cartridge in slot 1 or 2 (0 or 1)
 bool msxInsert(struct Msx*, int slot, const uint8_t* rom, size_t size, enum CartType type);
 void msxUnload(struct Msx*);
 void msxPower(struct Msx*);
 void msxReset(struct Msx*);
 void msxRunFrame(struct Msx*);
-size_t msxStateSize(void);
+size_t msxStateSize(const struct Msx*);
 void msxSaveState(const struct Msx*, uint8_t* out);
 bool msxLoadState(struct Msx*, const uint8_t* in, size_t size);
 

@@ -195,7 +195,7 @@ static void mappers(void) {
 // Every kind of cartridge at every size it takes, its state and the machine's filled with random bytes,
 // loaded and run on: built with the sanitizers, a read outside anything stops it
 static void states(void) {
-	uint8_t* const state = malloc(msxStateSize());
+	uint8_t* const state = malloc(msxStateSize(&o));
 	uint32_t seed = 1;
 	for (int type = CART_PLAIN; type < CART_TYPES; type++) {
 		for (size_t size = 0x2000; size <= sizeof(rom); size *= 2) {
@@ -205,11 +205,11 @@ static void states(void) {
 			}
 			for (int round = 0; round < 4; round++) {
 				msxSaveState(&o, state);
-				for (size_t i = 16; i < msxStateSize(); i++) {
+				for (size_t i = 16; i < msxStateSize(&o); i++) {
 					seed ^= seed << 13, seed ^= seed >> 17, seed ^= seed << 5;
 					state[i] = (uint8_t) seed;
 				}
-				CHECK(msxLoadState(&o, state, msxStateSize()));
+				CHECK(msxLoadState(&o, state, msxStateSize(&o)));
 				portWrite(&o, 0xA8, 0x55);
 				for (unsigned a = 0; a < 0x10000; a += 7) {
 					SET((uint16_t) (a * 13), (uint8_t) a);
@@ -238,8 +238,67 @@ static void cbios(void) {
 	CHECK(o.m.ram[0xE000] == 0x5A);
 }
 
+// The MSX2's own: C-BIOS starts a cartridge on it, which writes the video RAM through the V9938; the mapper,
+// the expanded slot and the clock
+static void msx2(void) {
+	static const uint8_t cart[0x2000] = { 'A', 'B', 0x10, 0x40, [0x10] = 0x3E, 0x5A, 0x32, 0x00, 0xE0, 0x18, 0xFE };
+	msxUnload(&o);
+	memset(&o, 0, sizeof(o));
+	msx2SetCbios(&o);
+	CHECK(msxInsert(&o, 0, cart, sizeof(cart), CART_PLAIN));
+	o.cart[0].start = 1;
+	msxPower(&o);
+	int frames = 0;
+	while (frames++ < 400 && o.m2.ram[(o.m2.segment[3] * 0x4000 + 0x2000) % MSX2_RAM] != 0x5A) {
+		msxRunFrame(&o);
+		CHECK(o.m2.vdp.line == 0 && o.m2.vdp.clock < 150);  // (an instruction past it at most)
+	}
+	CHECK(frames < 400);
+	portWrite(&o, 0xA8, 0xFF);
+	busWrite(&o, 0xFFFF, 0);
+	CHECK(busRead(&o, 0xFFFF) == 0xFF);
+	for (int i = 0; i < 8; i++) {
+		portWrite(&o, 0xFE, (uint8_t) i);
+		busWrite(&o, 0x8123, (uint8_t) (i + 1));
+	}
+	for (int i = 0; i < 8; i++) {
+		portWrite(&o, 0xFD, (uint8_t) i);
+		CHECK(busRead(&o, 0x4123) == i + 1 && o.m2.ram[i * 0x4000 + 0x123] == i + 1);
+	}
+	CHECK(portRead(&o, 0xFD) == 0xFF);
+	busWrite(&o, 0xFFFF, 0x01);
+	CHECK(busRead(&o, 0xFFFF) == 0xFE && busRead(&o, 0) == o.subBios[0] && busRead(&o, 0x1234) == o.subBios[0x1234]);
+	busWrite(&o, 0xFFFF, 0x04);
+	CHECK(busRead(&o, 0x4123) == 0xFF);
+	// A leap year's end of February, and the year's
+	struct Rp5c01 c = { 0 };
+	rp5c01Set(&c, 2024, 2, 28, 3, 23, 59, 59);
+	c.left = 10;
+	rp5c01Run(&c, 10, 100);
+	CHECK(c.block[0][7] == 9 && c.block[0][8] == 2 && c.block[0][9] == 2 && c.block[0][0] == 0 && c.block[0][5] == 0 && c.block[0][6] == 4);
+	rp5c01Set(&c, 2099, 12, 31, 4, 23, 59, 59);
+	rp5c01Run(&c, 100, 100);
+	CHECK(c.block[0][7] == 1 && c.block[0][9] == 1 && c.block[0][11] == 0 && c.block[0][12] == 2);
+	// States filled with random bytes
+	uint8_t* const state = malloc(msxStateSize(&o));
+	uint32_t seed = 9;
+	for (int round = 0; round < 60; round++) {
+		msxSaveState(&o, state);
+		for (size_t i = 16; i < msxStateSize(&o); i++) {
+			seed ^= seed << 13, seed ^= seed >> 17, seed ^= seed << 5;
+			state[i] = (uint8_t) seed;
+		}
+		CHECK(msxLoadState(&o, state, msxStateSize(&o)));
+		for (int i = 0; i < 5; i++) {
+			msxRunFrame(&o);
+		}
+	}
+	free(state);
+}
+
 int main(void) {
 	cbios();
+	msx2();
 	timing();
 	ports();
 	mappers();

@@ -9,6 +9,8 @@
 // and the sound as raw 16-bit stereo. In the environment:
 //   LOGO=file       C-BIOS's logo ROM
 //   PAL=1           a 50 Hz machine
+//   SUB=file        an MSX2 with this sub-ROM
+//   MSX2=1          an MSX2 with the C-BIOS built in
 //   CART2=file      a cartridge in slot 2
 //   TYPE=n          the cartridge's kind (cart.h) rather than the one found
 //   PLAY=1          plays: from frame 300 on, now and then a direction, a trigger or a key, on joystick 1
@@ -48,9 +50,14 @@ static void writePicture(const struct Msx* o, const char* path) {
 	if (!f) {
 		return;
 	}
-	fprintf(f, "P6\n%d %d\n255\n", MSX_WIDTH, MSX_HEIGHT);
-	for (int i = 0; i < MSX_WIDTH * MSX_HEIGHT; i++) {
-		uint32_t const c = msxColors[o->picture[i] & 15];
+	int const width = o->msx2 ? MSX2_WIDTH : MSX_WIDTH;
+	fprintf(f, "P6\n%d %d\n255\n", width, MSX_HEIGHT);
+	for (int i = 0; i < width * MSX_HEIGHT; i++) {
+		uint32_t c = msxColors[o->picture[o->msx2 ? 0 : i] & 15];
+		if (o->msx2) {
+			unsigned const d = o->picture2[i];
+			c = (d >> 10) * 255 / 31 << 16 | (d >> 5 & 31) * 255 / 31 << 8 | (d & 31) * 255 / 31;
+		}
 		uint8_t const rgb[3] = { (uint8_t) (c >> 16), (uint8_t) (c >> 8), (uint8_t) c };
 		fwrite(rgb, 1, 3, f);
 	}
@@ -58,6 +65,18 @@ static void writePicture(const struct Msx* o, const char* path) {
 }
 
 static struct Msx msx;
+
+static int countColours(void) {
+	static uint8_t seen[0x8000];
+	int count = 0;
+	memset(seen, 0, sizeof(seen));
+	for (int i = 0; i < (msx.msx2 ? MSX2_WIDTH : MSX_WIDTH) * MSX_HEIGHT; i++) {
+		unsigned const c = msx.msx2 ? msx.picture2[i] & 0x7FFF : msx.picture[i];
+		count += !seen[c];
+		seen[c] = 1;
+	}
+	return count;
+}
 
 static void key(int k, bool held) {
 	if (held) {
@@ -91,11 +110,15 @@ int main(int argc, char** argv) {
 	size_t size = 0, logoSize = 0;
 	uint8_t* const bios = readFile(argv[1], &size);
 	uint8_t* const logo = getenv("LOGO") ? readFile(getenv("LOGO"), &logoSize) : NULL;
-	if (!msxSetBios(&msx, bios, size, logo, logoSize)) {
+	size_t subSize = 0;
+	uint8_t* const sub = getenv("SUB") ? readFile(getenv("SUB"), &subSize) : NULL;
+	if (getenv("MSX2")) {
+		msx2SetCbios(&msx);
+	} else if (sub ? !msx2SetBios(&msx, bios, size, sub, subSize) : !msxSetBios(&msx, bios, size, logo, logoSize)) {
 		fprintf(stderr, "no BIOS\n");
 		return 1;
 	}
-	free(bios), free(logo);
+	free(bios), free(logo), free(sub);
 	const char* const files[2] = { argv[2], getenv("CART2") };
 	for (int n = 0; n < 2; n++) {
 		if (files[n] && strcmp(files[n], "-")) {
@@ -114,7 +137,7 @@ int main(int argc, char** argv) {
 	FILE* const input = getenv("INPUT") ? fopen(getenv("INPUT"), "r") : NULL;
 	FILE* const sound = argc > 5 ? fopen(argv[5], "wb") : NULL;
 	msxPower(&msx);
-	uint8_t* const state = malloc(msxStateSize());
+	uint8_t* const state = malloc(msxStateSize(&msx));
 	int const frames = atoi(argv[3]);
 	uLong pictures = crc32(0, NULL, 0), sounds = pictures, last = 0;
 	static uLong seen[300];
@@ -138,7 +161,8 @@ int main(int argc, char** argv) {
 		if (states && frame % 60 == 59) {
 			msxSaveState(&msx, state);
 			memset(&msx.m, 0xA5, sizeof(msx.m));
-			if (!msxLoadState(&msx, state, msxStateSize())) {
+			memset(&msx.m2, 0xA5, sizeof(msx.m2));
+			if (!msxLoadState(&msx, state, msxStateSize(&msx))) {
 				printf("state refused\n");
 				return 1;
 			}
@@ -147,14 +171,11 @@ int main(int argc, char** argv) {
 		size_t const bytes = (size_t) msx.soundFrames * 4;
 		uLong const soundNow = crc32(crc32(0, NULL, 0), (const Bytef*) msx.samples, (uInt) bytes);
 		sounds = crc32(sounds, (const Bytef*) msx.samples, (uInt) bytes);
-		last = crc32(crc32(0, NULL, 0), msx.picture, MSX_WIDTH * MSX_HEIGHT);
+		last = msx.msx2 ? crc32(crc32(0, NULL, 0), (const Bytef*) msx.picture2, sizeof(msx.picture2)) :
+			crc32(crc32(0, NULL, 0), msx.picture, MSX_WIDTH * MSX_HEIGHT);
 		pictures = crc32(pictures, (const Bytef*) &last, sizeof(last));
 		if (frame % 10 == 0) {
-			unsigned now = 0;
-			for (int i = 0; i < MSX_WIDTH * MSX_HEIGHT; i++) {
-				now |= 1u << msx.picture[i];
-			}
-			int const count = __builtin_popcount(now);
+			int const count = countColours();
 			if (count > best) {
 				best = count, bestAt = frame;
 				if (getenv("BEST")) {
@@ -183,13 +204,9 @@ int main(int argc, char** argv) {
 			writePicture(&msx, path);
 		}
 	}
-	unsigned colours = 0;
-	for (int i = 0; i < MSX_WIDTH * MSX_HEIGHT; i++) {
-		colours |= 1u << msx.picture[i];
-	}
 	const struct Cart* const c = &msx.cart[0];
 	printf("%08x %s%s start=%u size=%uK last=%08lx all=%08lx sound=%08lx moving=%d colours=%d best=%d@%d pc=%04x\n", c->crc, cartTypeName(c->type),
-		c->known ? "" : "?", c->start, c->fileSize >> 10, last, pictures, sounds, different, __builtin_popcount(colours), best, bestAt, msx.m.cpu.pc);
+		c->known ? "" : "?", c->start, c->fileSize >> 10, last, pictures, sounds, different, countColours(), best, bestAt, msx.m.cpu.pc);
 	if (argc > 4) {
 		writePicture(&msx, argv[4]);
 	}

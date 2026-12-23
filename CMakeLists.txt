@@ -31,7 +31,7 @@ add_subdirectory(arqulators)
 
 add_library(arq_msx STATIC src/msx/msx.c src/msx/cart.c)
 target_include_directories(arq_msx PUBLIC src)
-target_link_libraries(arq_msx PUBLIC arqulators-z80 arqulators-tms9918 arqulators-ay8910 arqulators-scc arqulators-common)
+target_link_libraries(arq_msx PUBLIC arqulators-z80 arqulators-tms9918 arqulators-v9938 arqulators-ay8910 arqulators-scc arqulators-common)
 target_compile_options(arq_msx PRIVATE -O3 -falign-functions=64)
 include(CheckIPOSupported)
 check_ipo_supported(RESULT ipo)
@@ -49,7 +49,7 @@ target_link_libraries(cartguess arq_msx)
 enable_testing()
 add_executable(msxtest tests/msxtest.c src/msx/cart.c)
 target_include_directories(msxtest PRIVATE src)
-target_link_libraries(msxtest arqulators-z80 arqulators-tms9918 arqulators-ay8910 arqulators-scc arqulators-common)
+target_link_libraries(msxtest arqulators-z80 arqulators-tms9918 arqulators-v9938 arqulators-ay8910 arqulators-scc arqulators-common)
 add_test(NAME msx COMMAND msxtest)
 
 # The libretro core, with Arqulators' libretro pieces (core options, files) and RetroArch's archive reading

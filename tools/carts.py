@@ -32,7 +32,7 @@ ONE_GAME = {
 # Boards the lists have wrong. These two switch banks only at 6000 and 7000, and each 16 KB of theirs is a
 # bank with its own table of jumps; the RAM chip the list names for them is 2 KB.
 CORRECTED = {0xD8055F5F: ("CART_ASCII16_SRAM", 1), 0xB886D7F5: ("CART_ASCII16_SRAM", 1)}
-REPEATS = 0x80  # cart.c's
+REPEATS, MSX2 = 0x80, 0x40  # cart.c's
 
 found, left = {}, {}
 for name in ("msx1_cart", "msx2_cart"):
@@ -61,6 +61,10 @@ for name in ("msx1_cart", "msx2_cart"):
             continue
         crc = int(roms[0].get("crc"), 16)
         kind, arg = CORRECTED.get(crc, (kind, arg))
+        if name == "msx2_cart" and crc not in found:
+            arg |= MSX2
+        elif crc in found:
+            arg |= found[crc][1] & MSX2
         if found.setdefault(crc, (kind, arg)) != (kind, arg):
             print(f"{crc:08X}: {found[crc]} and {(kind, arg)}", file=sys.stderr)
 

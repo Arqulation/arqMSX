@@ -11,12 +11,13 @@
 #include "scc.inc"
 
 // The cartridges known by their CRC-32: the kind, and the page a plain one starts at or the size of a RAM
-// in 2 KB, with REPEATS for a ROM that's there more than once. Made by tools/carts.py from MAME's software lists (CC0).
+// in 2 KB, with REPEATS for a ROM that's there more than once and
+// FOR_MSX2 for one of the MSX2's. Made by tools/carts.py from MAME's software lists (CC0).
 struct Known {
 	uint32_t crc;
 	uint8_t type, arg;
 };
-enum { REPEATS = 0x80 };
+enum { REPEATS = 0x80, FOR_MSX2 = 0x40 };
 static const struct Known known[] = {
 #include "carts.inc"
 };
@@ -193,7 +194,8 @@ bool cartLoad(struct Cart* c, const uint8_t* rom, size_t size, enum CartType typ
 			bool const plain = c->type == CART_PLAIN;
 			c->start = plain ? known[middle].arg & 3 : 0;
 			c->repeats = known[middle].arg & REPEATS;
-			c->sramSize = plain ? 0 : (known[middle].arg & (REPEATS - 1)) * 0x800u;
+			c->sramSize = plain ? 0 : (known[middle].arg & (FOR_MSX2 - 1)) * 0x800u;
+			c->msx2 = known[middle].arg & FOR_MSX2;
 			c->known = true;
 			break;
 		}
@@ -201,6 +203,13 @@ bool cartLoad(struct Cart* c, const uint8_t* rom, size_t size, enum CartType typ
 			low = middle + 1;
 		} else {
 			high = middle;
+		}
+	}
+	if (!c->known) {
+		// The BIOS's byte at 2D says which MSX this is, and a program with something for a later one reads it
+		c->msx2 = false;
+		for (size_t i = 0; i + 2 < size; i++) {
+			c->msx2 |= rom[i] == 0x3A && rom[i + 1] == 0x2D && !rom[i + 2];
 		}
 	}
 	if (type != CART_NONE && type != c->type) {

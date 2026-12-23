@@ -18,6 +18,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <time.h>
 
 static retro_environment_t environ_cb;
 static retro_video_refresh_t video_cb;
@@ -29,7 +30,7 @@ static retro_log_printf_t logger;
 static struct Msx msx;
 static bool loaded;
 static uint16_t colors[16];
-static uint16_t video[MSX_WIDTH * MSX_HEIGHT];
+static uint16_t video[MSX2_WIDTH * MSX_HEIGHT];
 // The border's lines and dots left out at each edge
 static int cropX, cropY;
 
@@ -54,6 +55,9 @@ static const struct KeysName keyNames[] = {
 #define SWITCH_VALUES { { "enabled", "On" }, { "disabled", "Off" }, { NULL, NULL } }
 
 static struct retro_core_option_v2_definition optionDefinitions[] = {
+	{ "arq_msx_model", "Computer", NULL,
+		"Auto: an MSX2 for the games made for one, else an MSX. MSX2 runs nearly every MSX game too. Applies on Restart.",
+		NULL, "system", { { "auto", "Auto" }, { "msx", "MSX" }, { "msx2", "MSX2" }, { NULL, NULL } }, "auto" },
 	{ "arq_msx_bios", "BIOS", NULL,
 		"Auto: a Japanese or international MSX BIOS from the system folder, to match the game's name, else "
 		"C-BIOS. C-BIOS: the free one built in, which runs most cartridges but not BASIC. Applies on Restart.",
@@ -142,7 +146,7 @@ static const struct OskKey keyboardKeys[] = {
 	K("P", 2, 21, 2, P), K("[", 2, 23, 2, LEFT_BRACKET), K("]", 2, 25, 2, RIGHT_BRACKET), K("RETURN", 2, 27, 5, RETURN),
 	K("CTRL", 3, 0, 4, CTRL), K("A", 3, 4, 2, A), K("S", 3, 6, 2, S), K("D", 3, 8, 2, D), K("F", 3, 10, 2, F),
 	K("G", 3, 12, 2, G), K("H", 3, 14, 2, H), K("J", 3, 16, 2, J), K("K", 3, 18, 2, K), K("L", 3, 20, 2, L),
-	K(";", 3, 22, 2, SEMICOLON), K("'", 3, 24, 2, QUOTE), K("`", 3, 26, 2, BACKQUOTE),
+	K(";", 3, 22, 2, SEMICOLON), K("'", 3, 24, 2, QUOTE), K("GRV", 3, 26, 2, BACKQUOTE),
 	K("SHIFT", 4, 0, 5, SHIFT), K("Z", 4, 5, 2, Z), K("X", 4, 7, 2, X), K("C", 4, 9, 2, C), K("V", 4, 11, 2, V),
 	K("B", 4, 13, 2, B), K("N", 4, 15, 2, N), K("M", 4, 17, 2, M), K(",", 4, 19, 2, COMMA), K(".", 4, 21, 2, PERIOD),
 	K("/", 4, 23, 2, SLASH), K("DEAD", 4, 25, 4, DEAD),
@@ -262,13 +266,17 @@ void retro_get_system_info(struct retro_system_info* info) {
 
 // The TMS9918's dots are 5.37 MHz: 8 to 7 of a square one's on a 60 Hz television, and 1.39 to 1 on a 50 Hz
 // one (6.14 and 7.375 MHz being square there)
+static unsigned shownWidth(void) {
+	return msx.msx2 ? (unsigned) (MSX2_WIDTH - 4 * cropX) : (unsigned) (MSX_WIDTH - 2 * cropX);
+}
+
 static void getGeometry(struct retro_game_geometry* g) {
 	memset(g, 0, sizeof(*g));
-	g->base_width = (unsigned) (MSX_WIDTH - 2 * cropX);
+	g->base_width = shownWidth();
 	g->base_height = (unsigned) (MSX_HEIGHT - 2 * cropY);
-	g->max_width = MSX_WIDTH;
+	g->max_width = MSX2_WIDTH;
 	g->max_height = MSX_HEIGHT;
-	double const dot = msx.pal ? 7375000.0 / (MSX_CRYSTAL / 2) : 8.0 / 7.0;
+	double const dot = (msx.pal ? 7375000.0 / (MSX_CRYSTAL / 2) : 8.0 / 7.0) / (msx.msx2 ? 2 : 1);
 	g->aspect_ratio = (float) (g->base_width * dot / g->base_height);
 }
 
@@ -391,9 +399,16 @@ void retro_run(void) {
 		readOptions();
 	}
 	readInput();
+	bool const pal = msx.pal;
 	msxRunFrame(&msx);
+	if (msx.pal != pal) {
+		// A program has changed the MSX2's VDP between 50 and 60 Hz
+		struct retro_system_av_info info;
+		retro_get_system_av_info(&info);
+		environ_cb(RETRO_ENVIRONMENT_SET_SYSTEM_AV_INFO, &info);
+	}
 	audio_batch_cb(msx.samples, (size_t) msx.soundFrames);
-	unsigned const width = (unsigned) (MSX_WIDTH - 2 * cropX), height = (unsigned) (MSX_HEIGHT - 2 * cropY);
+	unsigned const width = shownWidth(), height = (unsigned) (MSX_HEIGHT - 2 * cropY);
 	int av = RETRO_AV_ENABLE_VIDEO;
 	bool dupe = false;
 	if (environ_cb(RETRO_ENVIRONMENT_GET_AUDIO_VIDEO_ENABLE, &av) && !(av & RETRO_AV_ENABLE_VIDEO) &&
@@ -402,8 +417,16 @@ void retro_run(void) {
 		return;
 	}
 	for (unsigned y = 0; y < height; y++) {
-		const uint8_t* const in = msx.picture + (y + (unsigned) cropY) * MSX_WIDTH + cropX;
 		uint16_t* const out = video + y * width;
+		if (msx.msx2) {
+			const uint16_t* const in = msx.picture2 + (y + (unsigned) cropY) * MSX2_WIDTH + 2 * cropX;
+			for (unsigned x = 0; x < width; x++) {
+				unsigned const c = in[x], green = c >> 5 & 31;
+				out[x] = (uint16_t) ((c >> 10) << 11 | (green << 1 | green >> 4) << 5 | (c & 31));
+			}
+			continue;
+		}
+		const uint8_t* const in = msx.picture + (y + (unsigned) cropY) * MSX_WIDTH + cropX;
 		for (unsigned x = 0; x < width; x++) {
 			out[x] = colors[in[x] & 15];
 		}
@@ -427,6 +450,33 @@ static const struct {
 static bool setBios(const uint8_t* bios, size_t size, const uint8_t* logo, size_t logoSize) {
 	// (Every MSX BIOS starts with DI, which keeps a file of another kind out)
 	return size >= 0x8000 && bios[0] == 0xF3 && msxSetBios(&msx, bios, size, logo, logoSize);
+}
+
+// An MSX2's BIOS and its sub-ROM: from the pairs' usual names
+static bool loadBios2(int kind) {
+	static const struct {
+		const char* bios;
+		const char* sub;
+		uint8_t kind;
+	} pairs[] = {
+		{ "MSX2.ROM", "MSX2EXT.ROM", BIOS_INTERNATIONAL }, { "msx2.rom", "msx2ext.rom", BIOS_INTERNATIONAL },
+		{ "MSX2J.rom", "MSX2JEXT.rom", BIOS_JAPANESE }, { "MSX2J.ROM", "MSX2JEXT.ROM", BIOS_JAPANESE },
+		{ "msx2j.rom", "msx2jext.rom", BIOS_JAPANESE },
+	};
+	for (size_t i = 0; i < sizeof(pairs) / sizeof(*pairs); i++) {
+		if (pairs[i].kind != kind) {
+			continue;
+		}
+		size_t size = 0, subSize = 0;
+		uint8_t* const bios = arqSystemFile(environ_cb, pairs[i].bios, &size);
+		uint8_t* const sub = bios ? arqSystemFile(environ_cb, pairs[i].sub, &subSize) : NULL;
+		bool const good = bios && sub && bios[0] == 0xF3 && msx2SetBios(&msx, bios, size, sub, subSize);
+		free(bios), free(sub);
+		if (good) {
+			return true;
+		}
+	}
+	return false;
 }
 
 static bool loadBios(int kind) {
@@ -484,14 +534,28 @@ static bool european(const char* path) {
 static void setMachine(const char* path) {
 	const char* const region = optionValue(environ_cb, "arq_msx_region");
 	msx.pal = region && !strcmp(region, "pal") ? true : region && !strcmp(region, "ntsc") ? false : european(path);
-	const char* const bios = optionValue(environ_cb, "arq_msx_bios");
-	if (bios && !strcmp(bios, "cbios")) {
-		msxSetCbios(&msx);
-		return;
+	const char* const model = optionValue(environ_cb, "arq_msx_model");
+	const char* const dot = path ? strrchr(path, '.') : NULL;
+	bool const msx2 = model && !strcmp(model, "msx2") ? true : model && !strcmp(model, "msx") ? false :
+		msx.cart[0].msx2 || (dot && !strcasecmp(dot, ".mx2"));
+	// The MSX2's clock starts at the player's
+	time_t const now = time(NULL);
+	const struct tm* const t = localtime(&now);
+	if (t) {
+		int const date[7] = { t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, t->tm_wday, t->tm_hour, t->tm_min, t->tm_sec > 59 ? 59 : t->tm_sec };
+		memcpy(msx.date, date, sizeof(date));
 	}
+	const char* const bios = optionValue(environ_cb, "arq_msx_bios");
+	bool const free = bios && !strcmp(bios, "cbios");
 	bool const fromJapan = bios && !strcmp(bios, "japanese") ? true : bios && !strcmp(bios, "international") ? false : japanese(path);
 	int const first = fromJapan ? BIOS_JAPANESE : BIOS_INTERNATIONAL;
-	if (!loadBios(first) && !loadBios(!first)) {
+	bool (*const load)(int) = msx2 ? loadBios2 : loadBios;
+	if (!free && (load(first) || load(!first))) {
+		return;
+	}
+	if (msx2) {
+		msx2SetCbios(&msx);
+	} else {
 		msxSetCbios(&msx);
 	}
 }
@@ -565,6 +629,7 @@ bool retro_load_game(const struct retro_game_info* game) {
 	}
 	msxUnload(&msx);
 	memset(&msx.m, 0, sizeof(msx.m));
+	memset(&msx.m2, 0, sizeof(msx.m2));
 	bool const fits = msxInsert(&msx, 0, rom, size, type);
 	free(rom);
 	if (!fits) {
@@ -573,7 +638,7 @@ bool retro_load_game(const struct retro_game_info* game) {
 	}
 	setMachine(gamePath);
 	if (logger) {
-		logger(RETRO_LOG_INFO, "arqMSX: %08X, %s%s, %u KB, %s\n", msx.cart[0].crc, cartTypeName(msx.cart[0].type),
+		logger(RETRO_LOG_INFO, "arqMSX: %s, %08X, %s%s, %u KB, %s\n", msx.msx2 ? "MSX2" : "MSX", msx.cart[0].crc, cartTypeName(msx.cart[0].type),
 			msx.cart[0].known ? "" : " (guessed)", msx.cart[0].fileSize >> 10, msx.pal ? "50 Hz" : "60 Hz");
 	}
 	msxPower(&msx);
@@ -607,23 +672,23 @@ void retro_reset(void) {
 }
 
 size_t retro_serialize_size(void) {
-	return loaded ? msxStateSize() + OSK_STATE_SIZE : 0;
+	return loaded ? msxStateSize(&msx) + OSK_STATE_SIZE : 0;
 }
 
 bool retro_serialize(void* data, size_t size) {
-	if (!loaded || size < msxStateSize() + OSK_STATE_SIZE) {
+	if (!loaded || size < msxStateSize(&msx) + OSK_STATE_SIZE) {
 		return false;
 	}
 	msxSaveState(&msx, data);
-	oskSave((uint8_t*) data + msxStateSize());
+	oskSave((uint8_t*) data + msxStateSize(&msx));
 	return true;
 }
 
 bool retro_unserialize(const void* data, size_t size) {
-	if (!loaded || size < msxStateSize() + OSK_STATE_SIZE || !msxLoadState(&msx, data, msxStateSize())) {
+	if (!loaded || size < msxStateSize(&msx) + OSK_STATE_SIZE || !msxLoadState(&msx, data, msxStateSize(&msx))) {
 		return false;
 	}
-	oskLoad((const uint8_t*) data + msxStateSize(), OSK_STATE_SIZE);
+	oskLoad((const uint8_t*) data + msxStateSize(&msx), OSK_STATE_SIZE);
 	return true;
 }
 
@@ -633,11 +698,11 @@ void retro_cheat_set(unsigned index, bool enabled, const char* code) {
 }
 
 void* retro_get_memory_data(unsigned id) {
-	return !loaded ? NULL : id == RETRO_MEMORY_SYSTEM_RAM ? msx.m.ram : id == RETRO_MEMORY_VIDEO_RAM ? msx.m.vdp.vram :
+	return !loaded ? NULL : id == RETRO_MEMORY_SYSTEM_RAM ? (msx.msx2 ? msx.m2.ram : msx.m.ram) : id == RETRO_MEMORY_VIDEO_RAM ? (msx.msx2 ? msx.m2.vdp.vram : msx.m.vdp.vram) :
 		id == RETRO_MEMORY_SAVE_RAM && msx.cart[0].sramSize ? msx.m.cart[0].sram : NULL;
 }
 
 size_t retro_get_memory_size(unsigned id) {
-	return !loaded ? 0 : id == RETRO_MEMORY_SYSTEM_RAM ? sizeof(msx.m.ram) : id == RETRO_MEMORY_VIDEO_RAM ? sizeof(msx.m.vdp.vram) :
+	return !loaded ? 0 : id == RETRO_MEMORY_SYSTEM_RAM ? (msx.msx2 ? sizeof(msx.m2.ram) : sizeof(msx.m.ram)) : id == RETRO_MEMORY_VIDEO_RAM ? (msx.msx2 ? sizeof(msx.m2.vdp.vram) : sizeof(msx.m.vdp.vram)) :
 		id == RETRO_MEMORY_SAVE_RAM ? msx.cart[0].sramSize : 0;
 }
