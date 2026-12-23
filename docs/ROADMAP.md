@@ -43,6 +43,7 @@ the controller.
 - [x] The V9958, and the MSX2+ with its cartridges
 - [x] MSX-MUSIC on the YM2413 (Arqulators'), and Konami's sound cartridge with the SCC-I
 - [x] The FM-PAC, with the memory it saves games in
+      5B89BC9D and 9F92F165 stop with it in; they run without it, which is how it starts
 - [x] Track images (.dmk), for disks whose format a .dsk can't hold
 
 ## 4. turbo R and the rest
@@ -51,7 +52,13 @@ the controller.
 - [x] The TC8566AF disk controller, on arqZ80's uPD765, and the PCM
 - [ ] MSX-AUDIO (Y8950) and cassettes
 - [x] The Kanji ROM, for the MSX2+ and the turbo R
-- [ ] The pause key, the PCM's recording, and the FS-A1GT's MIDI and own software
+- [x] The FS-A1GT's MIDI, as if nothing were plugged in: its status, timer and interrupt
+- [ ] Every turbo R disk to hand starts and answers input
+      75 first disks were tried. These need DOS 2 but their boot sectors ask for DOS 1, so BASIC refuses their
+      commands, as the machine would: 3DAB74D6, 65F9BAA0, 7ECA8AC2, 81F23EAE, CB11589A, 85E05982, B6CD052D. These
+      don't start by themselves: 113447CB, C71E6887, 1BF3A50C, 82309E65, 5D7C7D25. The file 7CAFCC2C boots isn't
+      a program
+- [ ] The pause key, the PCM's recording, MIDI that's heard, and the FS-A1GT's own software
 
 ## How the hardware is decided
 
