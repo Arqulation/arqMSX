@@ -275,6 +275,21 @@ int main(int argc, char** argv) {
 	const struct Cart* const c = &msx.cart[0];
 	printf("%08x %s%s start=%u size=%uK last=%08lx all=%08lx sound=%08lx moving=%d colours=%d best=%d@%d pc=%04x\n", c->crc, cartTypeName(c->type),
 		c->known ? "" : "?", c->start, c->fileSize >> 10, last, pictures, sounds, different, countColours(), best, bestAt, msx.m.cpu.pc);
+	if (getenv("MEMORY")) {
+		// The registers, the slots, and what each processor's memory reads now, then all of the RAM
+		FILE* const f = fopen(getenv("MEMORY"), "wb");
+		const struct Z80* const c = msx.turbo && msx.t.fast ? &msx.t.cpu : &msx.m.cpu;
+		printf("  pc %04x sp %04x af %02x bc %04x de %04x hl %04x ix %04x iy %04x iff %d halt %d, slots %02x %02x %02x segments %02x %02x %02x %02x%s\n", c->pc, c->sp,
+			c->af.byte.hi, c->bc.word, c->de.word, c->hl.word, c->ix.word, c->iy.word, c->iff1, c->halt, msx.m.portA, msx.t.subslots, msx.m2.subslots,
+			msx.m2.segment[0], msx.m2.segment[1], msx.m2.segment[2], msx.m2.segment[3], msx.t.fast ? ", R800" : "");
+		for (int a = 0; f && a < 65536; a++) {
+			fputc(msxPeek(&msx, (uint16_t) a), f);
+		}
+		if (f) {
+			fwrite(msx.turbo ? msx.t.ram : msx.msx2 ? msx.m2.ram : msx.m.ram, 1, msx.turbo ? TURBO_RAM : msx.msx2 ? MSX2_RAM : 65536, f);
+			fclose(f);
+		}
+	}
 	if (getenv("DUMP") && msx.msx2) {
 		// Where it's got to: the registers, the slots, the VDP and what the stack holds; then the next PCs
 		const struct V9938* const v = &msx.m2.vdp;

@@ -226,7 +226,8 @@ bool turboWrite(struct Msx* o, uint16_t address, uint8_t v) {
 	if (address == 0xFFFF) {
 		*(part < 4 ? &t->subslots : &o->m2.subslots) = v;
 		msxMapMemory(o);
-	} else if (part == 14 && page == 1 && at >= 0x3FF0) {
+	} else if (part == 14 && (page == 1 || page == 2) && at >= 0x3FF0) {
+		// (Its ROM uses the second place to read into the memory where it is itself)
 		diskTo(o);
 		diskOut(o, at, v);
 	} else if (part == 15 && address >> 13 == 3) {

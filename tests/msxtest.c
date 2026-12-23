@@ -688,7 +688,8 @@ static void turbo(void) {
 			got++;
 		}
 	}
-	msxBusWrite(&o, 0x7FF3, 3), msxBusWrite(&o, 0x7FF3, 2);
+	msxBusWrite(&o, 0xFFFF, 0x28);
+	msxBusWrite(&o, 0xBFF3, 3), msxBusWrite(&o, 0xBFF3, 2);  // (they're in the next quarter too)
 	for (int i = 0; i < 20000 && (msxBusRead(&o, 0x7FF4) & 0xC0) != 0xC0; i++) {
 		o.m.clock += 60;
 	}
