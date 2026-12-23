@@ -18,6 +18,7 @@
 //   INPUT=file      lines "frame joy hex" or "frame key n held" from which joystick 1's lines (MSX_UP...)
 //                   or a key (enum MsxKey) change
 //   FRAMES=1        a line a frame: its number, and its picture's and sound's CRC-32
+//   DUMP=1          the registers, slots, VDP and stack at the end, for an MSX2
 //   SHOTS=n         keeps every nth picture too, as picture.ppm.<frame>
 //   STATES=1        saves and loads a state every 60 frames, through a machine filled with other bytes
 #include "msx/msx.h"
@@ -207,6 +208,29 @@ int main(int argc, char** argv) {
 	const struct Cart* const c = &msx.cart[0];
 	printf("%08x %s%s start=%u size=%uK last=%08lx all=%08lx sound=%08lx moving=%d colours=%d best=%d@%d pc=%04x\n", c->crc, cartTypeName(c->type),
 		c->known ? "" : "?", c->start, c->fileSize >> 10, last, pictures, sounds, different, countColours(), best, bestAt, msx.m.cpu.pc);
+	if (getenv("DUMP") && msx.msx2) {
+		// Where it's got to: the registers, the slots, the VDP and what the stack holds; then the next PCs
+		const struct V9938* const v = &msx.m2.vdp;
+		const struct Z80* const z = &msx.m.cpu;
+		uint16_t const sp = z->sp;
+		printf("  af=%04x bc=%04x de=%04x hl=%04x sp=%04x iff=%d halt=%d A8=%02x sub=%02x seg=%d,%d,%d,%d irq=%d frame=%d line=%d banks=%02x,%02x,%02x,%02x\n",
+			z->af.word, z->bc.word, z->de.word, z->hl.word, sp, z->iff1, z->halt, msx.m.portA, msx.m2.subslots, msx.m2.segment[0],
+			msx.m2.segment[1], msx.m2.segment[2], msx.m2.segment[3], msx.m.irq, v->frameFlag, v->lineFlag, msx.m.cart[0].bank[0],
+			msx.m.cart[0].bank[1], msx.m.cart[0].bank[2], msx.m.cart[0].bank[3]);
+		printf("  vdp");
+		for (int i = 0; i < 24; i++) {
+			printf(" %02x", v->reg[i]);
+		}
+		printf(" y=%d command=%02x running=%d\n  stack", v->y, v->command.code, v->command.running);
+		for (int i = 0; i < 16; i++) {
+			printf(" %04x", msxPeek(&msx, (uint16_t) (sp + i * 2)) | msxPeek(&msx, (uint16_t) (sp + i * 2 + 1)) << 8);
+		}
+		printf("\n  code");
+		for (int i = 0; i < 24; i++) {
+			printf(" %02x", msxPeek(&msx, (uint16_t) (z->pc + i)));
+		}
+		printf("\n");
+	}
 	if (argc > 4) {
 		writePicture(&msx, argv[4]);
 	}

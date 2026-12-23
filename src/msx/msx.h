@@ -126,6 +126,8 @@ void msxUnload(struct Msx*);
 void msxPower(struct Msx*);
 void msxReset(struct Msx*);
 void msxRunFrame(struct Msx*);
+// What the Z80 would read, where it's simply memory (FF elsewhere)
+uint8_t msxPeek(const struct Msx*, uint16_t address);
 size_t msxStateSize(const struct Msx*);
 void msxSaveState(const struct Msx*, uint8_t* out);
 bool msxLoadState(struct Msx*, const uint8_t* in, size_t size);

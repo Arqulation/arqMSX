@@ -496,6 +496,11 @@ void msxRunFrame(struct Msx* o) {
 	}
 }
 
+uint8_t msxPeek(const struct Msx* o, uint16_t address) {
+	const uint8_t* const from = o->readFrom[address >> 13];
+	return from ? from[address & 0x1FFF] : 0xFF;
+}
+
 // --- Loading, power and states
 
 #include "cbios.inc"
