@@ -79,7 +79,7 @@ struct MsxMachine {
 };
 
 // And the MSX2's own, saved after it
-enum { MSX2_RAM = 0x20000 };
+enum { MSX2_RAM = 0x40000 };  // (as the larger machines had: a few disks need more than 128 KB)
 struct Msx2Machine {
 	struct V9938 vdp;
 	struct Rp5c01 rtc;

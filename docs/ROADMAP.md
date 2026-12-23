@@ -24,7 +24,7 @@ the controller.
 
 - [x] The V9938 (new in Arqulators): its modes, sprites, palette, commands and their timing
 - [x] The V9938 in the machine
-- [x] The memory mapper (128 KB), expanded slots and the sub-ROM
+- [x] The memory mapper (256 KB), expanded slots and the sub-ROM
 - [x] The RP5C01 clock
 - [ ] The clock's settings kept between sessions
 - [ ] Every cartridge in the set starts and answers input
@@ -36,6 +36,10 @@ the controller.
 - [ ] The other makers' ways of wiring it (National's, Microsol's)
 - [x] .dsk images, with what's written kept beside the saves; disk swapping and playlists
 - [ ] Every disk game to hand starts and answers input
+      1,506 first disks were tried. These still stop or show nothing: 02B05C62, 02644601, 2990B188, 33575926,
+      41CEE38F, 57B2EF9E, 65B627C1, 673AF38F, 684FCFBF, 6F0AF281, 96811CC3, B0470865, B5FE4117, EAB68399,
+      EBE9CA53, F358D1AF. A few MSX games on disk need the Computer option's MSX: 1223BFC3, 4982E03F, 4AE7652E,
+      60FED079
 - [x] The V9958, and the MSX2+ with its cartridges
 - [x] MSX-MUSIC on the YM2413 (Arqulators'), and Konami's sound cartridge with the SCC-I
 - [ ] The FM-PAC, with the memory it saves games in

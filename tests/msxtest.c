@@ -257,11 +257,11 @@ static void msx2(void) {
 	portWrite(&o, 0xA8, 0xFF);
 	busWrite(&o, 0xFFFF, 0);
 	CHECK(busRead(&o, 0xFFFF) == 0xFF);
-	for (int i = 0; i < 8; i++) {
+	for (int i = 0; i < MSX2_RAM / 0x4000; i++) {
 		portWrite(&o, 0xFE, (uint8_t) i);
 		busWrite(&o, 0x8123, (uint8_t) (i + 1));
 	}
-	for (int i = 0; i < 8; i++) {
+	for (int i = 0; i < MSX2_RAM / 0x4000; i++) {
 		portWrite(&o, 0xFD, (uint8_t) i);
 		CHECK(busRead(&o, 0x4123) == i + 1 && o.m2.ram[i * 0x4000 + 0x123] == i + 1);
 	}
