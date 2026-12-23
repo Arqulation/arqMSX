@@ -743,6 +743,18 @@ void msxSetDisk(struct Msx* o, struct ArqDisk* disk, bool protect) {
 	wd179xChanged(&o->d.fdc);
 }
 
+bool msxWantsCtrl(uint32_t crc) {
+	static const uint32_t disks[] = {
+#include "ctrl.inc"
+	};
+	for (size_t i = 0; i < sizeof(disks) / sizeof(*disks); i++) {
+		if (disks[i] == crc) {
+			return true;
+		}
+	}
+	return false;
+}
+
 bool msxInsert(struct Msx* o, int slot, const uint8_t* rom, size_t size, enum CartType type) {
 	return cartLoad(&o->cart[slot], rom, size, type);
 }

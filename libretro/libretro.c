@@ -108,9 +108,9 @@ static struct retro_core_option_v2_definition optionDefinitions[] = {
 		"Applies when the game is next loaded.",
 		NULL, "media", { { "auto", "Auto" }, { "enabled", "On" }, { "disabled", "Off" }, { NULL, NULL } }, "auto" },
 	{ "arq_msx_ctrl", "Ctrl at Start", NULL,
-		"A game on disk starts with Ctrl held, which frees memory kept for a second drive. Auto: let go as the game "
-		"starts to load. While Loading: two seconds more, for a game that asks for Ctrl. Off: not held. Applies on Restart.",
-		NULL, "media", { { "auto", "Auto" }, { "loading", "While Loading" }, { "disabled", "Off" }, { NULL, NULL } }, "auto" },
+		"Holds Ctrl as a game on disk starts, which frees the memory kept for a second drive. Auto: for games known "
+		"to need it. On: for another that asks for Ctrl at power on or reset, or runs out of memory. Applies on Restart.",
+		NULL, "media", { { "auto", "Auto" }, { "enabled", "On" }, { "disabled", "Off" }, { NULL, NULL } }, "auto" },
 	{ "arq_msx_channel_a", "PSG Channel A", NULL, "The sound chip's first channel.", NULL, "advanced", SWITCH_VALUES, "enabled" },
 	{ "arq_msx_channel_b", "PSG Channel B", NULL, "The sound chip's second channel.", NULL, "advanced", SWITCH_VALUES, "enabled" },
 	{ "arq_msx_channel_c", "PSG Channel C", NULL, "The sound chip's third channel.", NULL, "advanced", SWITCH_VALUES, "enabled" },
@@ -610,11 +610,14 @@ static bool european(const char* path) {
 
 static char gamePath[4096];
 static bool gameOnDisk;
+static uint32_t firstDisk;  // the CRC-32 of the disk the game started with
 
 // Every machine setting that applies on Restart
 static void setBiosFor(const char* path) {
 	const char* const region = optionValue(environ_cb, "arq_msx_region");
-	msx.holdCtrl = !gameOnDisk || optionIs(environ_cb, "arq_msx_ctrl", "disabled") ? 0 : optionIs(environ_cb, "arq_msx_ctrl", "loading") ? MSX_CTRL_FRAMES : 1;
+	const char* const ctrl = optionValue(environ_cb, "arq_msx_ctrl");
+	bool const hold = ctrl && !strcmp(ctrl, "enabled") ? true : ctrl && !strcmp(ctrl, "disabled") ? false : msxWantsCtrl(firstDisk);
+	msx.holdCtrl = gameOnDisk && hold ? MSX_CTRL_FRAMES : 0;
 	msx.pal = region && !strcmp(region, "pal") ? true : region && !strcmp(region, "ntsc") ? false : european(path);
 	const char* const model = optionValue(environ_cb, "arq_msx_model");
 	const char* const dot = path ? strrchr(path, '.') : NULL;
@@ -722,6 +725,7 @@ bool retro_load_game(const struct retro_game_info* game) {
 	uint8_t* rom = disksIs(gamePath, DISKS) ? NULL : readGame(game, &size);
 	if (!rom || diskInside(rom, size)) {
 		gameOnDisk = openDisks(game, rom ? DISKS "|" CARTRIDGES : DISKS, false);
+		firstDisk = gameOnDisk && msx.drives.disk[0] ? arqDiskCrc(msx.drives.disk[0]) : 0;
 	}
 	if (gameOnDisk && !loadDiskRom()) {
 		free(rom);

@@ -17,7 +17,7 @@
 //   DISK=file       the disk in it
 //   SOUND=1         Konami's sound cartridge, in slot 1 without another there, else 2
 //   MUSIC=file      MSX-MUSIC, by its ROM, or C-BIOS's for "-"
-//   CTRL=n          holds Ctrl until n frames after the first sector's read (1 without a cartridge, 0 with)
+//   CTRL=n          holds Ctrl until n frames after the first sector's read (else only for the disks known to need it)
 //   TYPE=n          the cartridge's kind (cart.h) rather than the one found
 //   PLAY=1          plays: from frame 300 on, now and then a direction, a trigger or a key, on joystick 1
 //                   and the cursor keys and space alike, and 1 and Return
@@ -171,7 +171,7 @@ int main(int argc, char** argv) {
 		}
 		free(image);
 		msxSetDisk(&msx, disk, false);
-		msx.holdCtrl = (uint8_t) (getenv("CTRL") ? atoi(getenv("CTRL")) : !strcmp(argv[2], "-"));
+		msx.holdCtrl = (uint8_t) (getenv("CTRL") ? atoi(getenv("CTRL")) : disk && msxWantsCtrl(arqDiskCrc(disk)) ? MSX_CTRL_FRAMES : 0);
 	}
 	msxSoundCart(&msx, !getenv("SOUND") ? -1 : msx.cart[0].type == CART_NONE ? 0 : 1);
 	size_t const changesSize = disk ? arqDiskChangesMost(disk, msx.drives.cylinders, 2) : 0;

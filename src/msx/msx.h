@@ -123,8 +123,8 @@ struct Msx {
 	bool disk;
 	struct Wd179xDrives drives;
 	// Ctrl is held down from power on until this many frames after the first sector is read, 0 for not at all: the
-	// disk system then keeps no memory for a second drive, which some games need. 1 lets go as the game starts to
-	// load, as some look for the key then to do something else; MSX_CTRL_FRAMES is for those that insist on it
+	// disk system then keeps no memory for a second drive. Some games need that (msxWantsCtrl) and others stop
+	// without the second drive.
 	uint8_t holdCtrl;
 	uint8_t bios[0xC000], subBios[0x4000];
 	bool cbios;       // its BIOS is C-BIOS
@@ -168,6 +168,8 @@ bool msxSetDiskRom(struct Msx*, const uint8_t* rom, size_t size);
 // The disk in the drive, NULL for none: from then on the machine reads and writes it. The caller keeps what's
 // written in its states (arqDiskChangesSave), and puts it back before msxLoadState.
 void msxSetDisk(struct Msx*, struct ArqDisk* disk, bool protect);
+// Whether a game is one to start with Ctrl held, by its first disk's arqDiskCrc
+bool msxWantsCtrl(uint32_t crc);
 // A cartridge in slot 1 or 2 (0 or 1)
 bool msxInsert(struct Msx*, int slot, const uint8_t* rom, size_t size, enum CartType type);
 // Konami's sound cartridge in slot 1 or 2 (0 or 1), in place of what's there, or in neither (-1): some games on
