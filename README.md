@@ -1,7 +1,7 @@
 # arqMSX
 
 An emulator of the MSX home computers, for ARM and x86 handhelds and desktops: a libretro core and a
-standalone app. It runs MSX cartridges today; MSX2, MSX2+, turbo R and disks are on the way
+standalone app. It runs MSX and MSX2 cartridges today; MSX2+, turbo R and disks are on the way
 (`docs/ROADMAP.md`).
 
 ## BIOS
@@ -14,6 +14,8 @@ in its place from the system folder:
 | `msx.rom` | An international MSX's BIOS and BASIC, 32 KB |
 | `msxj.rom` | A Japanese MSX's |
 | `msx.zip` | Both, under those names |
+| `MSX2.ROM` and `MSX2EXT.ROM` | An international MSX2's BIOS and its second ROM |
+| `MSX2J.rom` and `MSX2JEXT.rom` | A Japanese MSX2's |
 
 ## Building
 

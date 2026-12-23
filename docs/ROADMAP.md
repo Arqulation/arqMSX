@@ -23,9 +23,11 @@ the controller.
 ## 2. MSX2 cartridges
 
 - [x] The V9938 (new in Arqulators): its modes, sprites, palette, commands and their timing
-- [ ] The V9938 in the machine
-- [ ] The memory mapper, expanded slots and the sub-ROM
-- [ ] The RP5C01 clock and its saved settings
+- [x] The V9938 in the machine
+- [x] The memory mapper (128 KB), expanded slots and the sub-ROM
+- [x] The RP5C01 clock
+- [ ] The clock's settings kept between sessions
+- [ ] Every cartridge in the set starts and answers input
 - [ ] Paddles, the mouse and the trackball
 
 ## 3. Disks and MSX2+
