@@ -139,6 +139,16 @@ enum CartType cartGuess(const uint8_t* rom, size_t size, uint8_t* start) {
 	if (ascii8 > most && (own8 > 1 || own8 * 4 > most)) {
 		most = ascii8, type = CART_ASCII8;
 	}
+	if (type == CART_ASCII8 && most) {
+		// The first bank past the ROM's, put at 8000 or A000 by name, is RAM on the board
+		unsigned const past = (unsigned) (size / 0x2000);
+		for (size_t i = 0; past < 0x100 && i + 4 < size; i++) {
+			if (rom[i] == 0x3E && rom[i + 1] == past && rom[i + 2] == 0x32 && !rom[i + 3] && (rom[i + 4] == 0x70 || rom[i + 4] == 0x78)) {
+				type = CART_ASCII8_SRAM;
+				break;
+			}
+		}
+	}
 	if (konami > most) {
 		most = konami, type = CART_KONAMI;
 	}
@@ -310,6 +320,11 @@ static const uint8_t* rom16(const struct Cart* c, unsigned bank, unsigned block)
 }
 
 // The bit of a bank number that asks for the RAM of the ASCII kinds: the first above the ROM's banks
+// On ASCII's 8 KB board any bank past the ROM's is the RAM: one ROM of 64 banks has its RAM by bit 7
+static unsigned sramPast(const struct Cart* c) {
+	return ~((c->size << c->repeats) / 0x2000 - 1);
+}
+
 static unsigned sramBit(const struct Cart* c, unsigned bankSize) {
 	return (c->size << c->repeats) / bankSize;
 }
@@ -333,7 +348,7 @@ const uint8_t* cartBlock(const struct Cart* c, const struct CartState* s, unsign
 		}
 		return middle ? rom8(c, s->bank[n]) : NULL;
 	case CART_ASCII8_SRAM:
-		if (middle && n >= 2 && (s->bank[n] & sramBit(c, 0x2000))) {
+		if (middle && n >= 2 && (s->bank[n] & sramPast(c))) {
 			return s->sram + ((s->bank[n] * 0x2000u) & (c->sramSize - 1));
 		}
 		return middle ? rom8(c, s->bank[n]) : NULL;
@@ -429,7 +444,7 @@ bool cartWrite(const struct Cart* c, struct CartState* s, uint16_t address, uint
 		if (block == 3) {
 			return setBank(s, address >> 11 & 3, data);
 		}
-		if (c->type == CART_ASCII8_SRAM && (block == 4 || block == 5) && (s->bank[block - 2] & sramBit(c, 0x2000))) {
+		if (c->type == CART_ASCII8_SRAM && (block == 4 || block == 5) && (s->bank[block - 2] & sramPast(c))) {
 			s->sram[((s->bank[block - 2] * 0x2000u) & (c->sramSize - 1)) | (address & 0x1FFF)] = data;
 		}
 		return false;
