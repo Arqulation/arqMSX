@@ -32,21 +32,29 @@
 #include <string.h>
 #include <zlib.h>
 
+// A file, or what's in a .gz
 static uint8_t* readFile(const char* path, size_t* size) {
-	FILE* f = fopen(path, "rb");
-	if (!f) {
-		return NULL;
+	gzFile const f = gzopen(path, "rb");
+	size_t room = 1 << 16, length = 0;
+	uint8_t* data = f ? malloc(room) : NULL;
+	while (data) {
+		int const got = gzread(f, data + length, (unsigned) (room - length));
+		if (got <= 0) {
+			break;
+		}
+		length += (size_t) got;
+		if (length == room) {
+			uint8_t* const more = realloc(data, room *= 2);
+			if (!more) {
+				free(data);
+			}
+			data = more;
+		}
 	}
-	fseek(f, 0, SEEK_END);
-	long const length = ftell(f);
-	fseek(f, 0, SEEK_SET);
-	uint8_t* data = malloc(length > 0 ? (size_t) length : 1);
-	if (data && fread(data, 1, (size_t) length, f) != (size_t) length) {
-		free(data);
-		data = NULL;
+	if (f) {
+		gzclose(f);
 	}
-	fclose(f);
-	*size = (size_t) length;
+	*size = length;
 	return data;
 }
 

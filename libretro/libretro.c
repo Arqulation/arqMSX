@@ -538,7 +538,8 @@ static bool loadDiskRom(void) {
 	return false;
 }
 
-static void insertDisk(struct ArqDisk* disk) {
+static void insertDisk(struct ArqDisk* disk, unsigned side) {
+	(void) side;
 	msxSetDisk(&msx, disk, false);
 }
 
