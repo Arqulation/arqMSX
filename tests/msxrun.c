@@ -299,7 +299,7 @@ int main(int argc, char** argv) {
 	printf("%08x %s%s start=%u size=%uK last=%08lx all=%08lx sound=%08lx moving=%d colours=%d best=%d@%d pc=%04x\n", c->crc, cartTypeName(c->type),
 		c->known ? "" : "?", c->start, c->fileSize >> 10, last, pictures, sounds, different, countColours(), best, bestAt, msx.m.cpu.pc);
 	if (getenv("MEMORY")) {
-		// The registers, the slots, and what each processor's memory reads now, then all of the RAM
+		// The registers, the slots, and what each processor's memory reads now, then all of the RAM (and an MSX's video RAM)
 		FILE* const f = fopen(getenv("MEMORY"), "wb");
 		const struct Z80* const c = msx.turbo && msx.t.fast ? &msx.t.cpu : &msx.m.cpu;
 		printf("  pc %04x sp %04x af %02x bc %04x de %04x hl %04x ix %04x iy %04x iff %d halt %d, slots %02x %02x %02x segments %02x %02x %02x %02x%s\n", c->pc, c->sp,
@@ -310,6 +310,13 @@ int main(int argc, char** argv) {
 		}
 		if (f) {
 			fwrite(msx.turbo ? msx.t.ram : msx.msx2 ? msx.m2.ram : msx.m.ram, 1, msx.turbo ? TURBO_RAM : msx.msx2 ? MSX2_RAM : 65536, f);
+			if (!msx.msx2) {
+				const struct Tms9918* const v = &msx.m.vdp;
+				printf("  vdp mode %d shown %d names %02x colours %02x patterns %02x sprites %02x %02x interrupts %d, waiting %d line %d\n", v->io.videoMode, v->dac.io.displayEnable,
+					v->background.io.nameTableAddress, v->background.io.colorTableAddress, v->background.io.patternTableAddress, v->sprite.io.attributeTableAddress,
+					v->sprite.io.patternTableAddress, v->irqFrame.enable, v->irqFrame.pending, v->io.vcounter);
+				fwrite(v->vram, 1, sizeof(v->vram), f);
+			}
 			fclose(f);
 		}
 	}

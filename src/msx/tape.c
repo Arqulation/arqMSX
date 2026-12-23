@@ -15,6 +15,9 @@
 enum { TAPE_TONE = 8000 };
 // A byte's 11 bits at 1200 baud, which a program has to see to the one before
 #define TAPE_BYTE ((int32_t) (MSX_CRYSTAL * 11 / 1200))
+// The Z80's clocks that giving one takes here. Any number would do, but some loaders have a moment when the VDP's interrupt
+// stops them, on a real MSX too, and with this one none of the tapes to hand is at it then
+enum { TAPE_GIVEN = 180 };
 // The reads of the port in a frame that mean a program is listening to the tape: a joystick is looked at far less
 enum { TAPE_READS = 150 };
 
@@ -79,7 +82,7 @@ void tapeRoutine(struct Msx* o) {
 	z->cf = 0;
 	z->pc = (uint16_t) (msxBusRead(o, z->sp) | msxBusRead(o, (uint16_t) (z->sp + 1)) << 8);
 	z->sp += 2;
-	o->m.clock += 200 * MSX_CPU;
+	o->m.clock += TAPE_GIVEN * MSX_CPU;
 }
 
 bool msxTapeRuns(const struct Msx* o) {
@@ -90,17 +93,34 @@ static uint16_t word(const struct Msx* o, uint16_t address) {
 	return (uint16_t) (msxPeek(o, address) | msxPeek(o, (uint16_t) (address + 1)) << 8);
 }
 
-// The command that starts what's on the tape, by its first file's kind
-static const char* command(const struct ArqTape* t) {
-	for (uint32_t i = 0; i < t->count; i++) {
-		switch (t->blocks[i].id) {
-		case 0xD0: return "BLOAD\"CAS:\",R\r";
-		case 0xD3: return "CLOAD\rRUN\r";
-		case 0xEA: return "RUN\"CAS:\"\r";
+// The command that starts what's on the tape, by its first file's kind. A program loaded with BLOAD is asked for by its
+// name, as a player would: some look for it in the line typed
+static void command(const struct ArqTape* t, char to[static 24]) {
+	static char const load[] = "BLOAD\"CAS:";
+	*to = 0;
+	for (uint32_t i = 0; i < t->count && !*to; i++) {
+		const struct ArqTapeBlock* const b = &t->blocks[i];
+		switch (b->id) {
+		case 0xD0: {
+			// (The name is the six bytes after ten of the kind)
+			const uint8_t* const name = t->file + b->at + 10;
+			size_t length = b->kind == ARQ_TAPE_FRAMED && b->size >= 16 ? 6 : 0;
+			while (length && (name[length - 1] == ' ' || !name[length - 1])) {
+				length--;
+			}
+			for (size_t k = 0; k < length; k++) {
+				length = name[k] < ' ' || name[k] > '~' || name[k] == '"' ? 0 : length;
+			}
+			memcpy(to, load, sizeof(load) - 1);
+			memcpy(to + sizeof(load) - 1, name, length);
+			strcpy(to + sizeof(load) - 1 + length, "\",R\r");
+			break;
+		}
+		case 0xD3: strcpy(to, "CLOAD\rRUN\r"); break;
+		case 0xEA: strcpy(to, "RUN\"CAS:\"\r"); break;
 		default: break;
 		}
 	}
-	return "";
 }
 
 void tapeFrame(struct Msx* o, int32_t frame) {
@@ -116,7 +136,9 @@ void tapeFrame(struct Msx* o, int32_t frame) {
 	bool const waits = word(o, CURLIN) == 0xFFFF && at == word(o, GETPNT) && at >= KEYBUF && at < KEYBUF_END;
 	c->waited = waits ? (uint8_t) (c->waited + 1) : 0;
 	if (c->waited > TAPE_TYPE_AFTER) {
-		for (const char* k = command(o->tape); *k; k++) {
+		char typed[24];
+		command(o->tape, typed);
+		for (const char* k = typed; *k; k++) {
 			msxBusWrite(o, at, (uint8_t) *k);
 			at = at + 1 == KEYBUF_END ? KEYBUF : (uint16_t) (at + 1);
 		}

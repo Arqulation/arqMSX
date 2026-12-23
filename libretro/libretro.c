@@ -273,7 +273,7 @@ static void readOptions(void) {
 
 #define CARTRIDGES "rom|mx1|mx2"
 #define DISKS "dsk|di1|di2|dmk"
-#define GAME_FILES CARTRIDGES "|" DISKS "|cas|m3u"
+#define GAME_FILES CARTRIDGES "|" DISKS "|cas|tsx|m3u"
 
 void retro_set_environment(retro_environment_t cb) {
 	environ_cb = cb;

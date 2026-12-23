@@ -21,6 +21,10 @@ static unsigned count, current;
 static bool out;
 static void (*insertTape)(struct ArqTape*);
 
+static bool isTape(const char* path) {
+	return arqHasExtension(path, "cas") || arqHasExtension(path, "tsx");
+}
+
 static void add(const char* path, const uint8_t* data, size_t size) {
 	struct ArqTape* const tape = count < TAPES_MOST ? arqTapeOpen(data, size) : NULL;
 	if (tape) {
@@ -44,7 +48,7 @@ static void addArchive(const char* path) {
 	bool other = false;
 	for (size_t i = 0; files && i < files->size; i++) {
 		const char* const name = files->elems[i].data;
-		if (arqHasExtension(name, "cas")) {
+		if (isTape(name)) {
 			if (found < TAPES_MOST) {
 				names[found++] = name;
 			}
@@ -74,7 +78,7 @@ static void addFile(const char* path) {
 		addArchive(path);
 		return;
 	}
-	if (!arqHasExtension(path, "cas")) {
+	if (!isTape(path)) {
 		return;
 	}
 	size_t size = 0;
@@ -165,7 +169,7 @@ bool tapesOpen(retro_environment_t environment, const struct retro_game_info* ga
 	tapesClose();
 	insertTape = insert;
 	const char* const path = game->path ? game->path : "";
-	if (game->data && game->size && arqHasExtension(path, "cas")) {
+	if (game->data && game->size && isTape(path)) {
 		add(path, game->data, game->size);
 	} else if (arqHasExtension(path, "m3u")) {
 		addPlaylist(path);

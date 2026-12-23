@@ -52,7 +52,10 @@ the controller.
 - [x] The TC8566AF disk controller, on arqZ80's uPD765, and the PCM
 - [x] MSX-AUDIO (Y8950, 256 KB of samples), without the cartridges' own ROMs and BASIC commands, and with nothing
   connected to its MIDI, microphone and keyboard
-- [ ] Cassettes
+- [x] Cassettes: .cas and .tsx, started at BASIC's prompt, loaded at once or in real time
+      1,294 were tried. These don't start: 81F85C69, 2CED249D and 5EAD1F9D want their RAM in slot 2; 24EC771B and
+      5399FD47 want 128 KB; 883EE148, BFD0362D and EC823423 lack part of what they load; 0F2F5296, 89517540 and 994EB452
+      run on one maker's machine only
 - [x] The Kanji ROM, for the MSX2+ and the turbo R
 - [x] The FS-A1GT's MIDI, as if nothing were plugged in: its status, timer and interrupt
 - [ ] Every turbo R disk to hand starts and answers input

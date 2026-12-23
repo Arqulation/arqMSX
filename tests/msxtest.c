@@ -522,6 +522,33 @@ static void tape(void) {
 			CHECK(o.m.cpu.pc == 0x1234 && o.m.cpu.sp == 0xE002 && o.m.cpu.af.byte.hi == wanted[i] && !o.m.cpu.cf);
 		}
 	}
+	// What's typed at BASIC's prompt: a BLOAD file's own name, if a player could type it
+	static const char* const names[][2] = { { "pss   ", "BLOAD\"CAS:pss\",R\r" }, { "OH NO!", "BLOAD\"CAS:OH NO!\",R\r" },
+		{ "ping\x81i", "BLOAD\"CAS:\",R\r" }, { "a\"b   ", "BLOAD\"CAS:\",R\r" }, { "      ", "BLOAD\"CAS:\",R\r" } };
+	for (int i = 0; i < 5; i++) {
+		uint8_t file[24];
+		memcpy(file, image, 8), memset(file + 8, 0xD0, 10), memcpy(file + 18, names[i][0], 6);
+		struct ArqTape* const named = arqTapeOpen(file, sizeof(file));
+		msxSetTape(&o, named);
+		o.startTape = true, o.cbios = false;
+		o.c.waited = 20;
+		static const uint8_t pointers[] = { 0x10, 0xFC, 0x10, 0xFC };  // (so near the buffer's end that it goes round)
+		for (int k = 0; k < 4; k++) {
+			msxBusWrite(&o, (uint16_t) (0xF3F8 + k), pointers[k]);
+		}
+		msxBusWrite(&o, 0xF41C, 0xFF), msxBusWrite(&o, 0xF41D, 0xFF);
+		tapeFrame(&o, 0);
+		char typed[40] = "";
+		int length = 0;
+		for (uint16_t at = 0xFC10, end = (uint16_t) (msxPeek(&o, 0xF3F8) | msxPeek(&o, 0xF3F9) << 8); at != end && length < 39;) {
+			typed[length++] = (char) msxPeek(&o, at);
+			at = at == 0xFC17 ? 0xFBF0 : (uint16_t) (at + 1);
+		}
+		CHECK(!strcmp(typed, names[i][1]));
+		msxSetTape(&o, t);
+		arqTapeClose(named);
+	}
+	o.c.waited = 0;
 	// No key gets there before the command that loads it
 	o.keys[0] = 1;
 	o.startTape = true, o.cbios = false;
