@@ -47,10 +47,11 @@ the controller.
 
 ## 4. turbo R and the rest
 
-- [ ] The R800, as a variant of the shared Z80, and the S1990
-- [ ] The TC8566AF disk controller, on arqZ80's uPD765, and the PCM
+- [x] The R800, as a variant of the shared Z80, and the S1990
+- [x] The TC8566AF disk controller, on arqZ80's uPD765, and the PCM
 - [ ] MSX-AUDIO (Y8950) and cassettes
-- [ ] Kanji ROMs
+- [x] The Kanji ROM, for the MSX2+ and the turbo R
+- [ ] The pause key, the PCM's recording, and the FS-A1GT's MIDI and own software
 
 ## How the hardware is decided
 

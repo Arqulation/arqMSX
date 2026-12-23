@@ -1,8 +1,8 @@
 # arqMSX
 
 An emulator of the MSX home computers, for ARM and x86 handhelds and desktops: a libretro core and a
-standalone app. It runs MSX, MSX2 and MSX2+ cartridges and disks today; turbo R is on the way
-(`docs/ROADMAP.md`).
+standalone app. It runs cartridges and disks for the MSX, MSX2, MSX2+ and MSX turbo R (`docs/ROADMAP.md` has
+what's missing).
 
 ## BIOS
 
@@ -17,6 +17,8 @@ in its place from the system folder:
 | `MSX2.ROM` and `MSX2EXT.ROM` | An international MSX2's BIOS and its second ROM |
 | `MSX2J.rom` and `MSX2JEXT.rom` | A Japanese MSX2's |
 | `MSX2P.ROM` and `MSX2PEXT.ROM` | An MSX2+'s, for the Computer option's MSX2+ |
+| `fs-a1gt_firmware.rom` | A turbo R's (Panasonic's FS-A1GT), all 4 MB: games for it on disk need it. Or its parts: `MSXTR.ROM`, `MSXTREXT.ROM`, `MSXTRMUS.ROM`, `MSXDOS23.ROM` and, if there, `MSXTROPT.ROM` |
+| `KANJI.ROM` or `fs-a1gt_kanjifont.rom` | The Kanji characters of an MSX2+ or turbo R |
 | `MSX2PMUS.ROM` | MSX-MUSIC's, which a few games need for their FM music |
 | `FMPAC.ROM` | The FM-PAC's, for the MSX-MUSIC option's FM-PAC |
 | `PHILIPSDISK.ROM` or `DISK.ROM` | A floppy drive's, for games on disk (with an MSX2's two). `NATIONALDISK.ROM` and `MICROSOLDISK.ROM` are used without either |
