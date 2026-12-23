@@ -108,7 +108,7 @@ enum CartType cartGuess(const uint8_t* rom, size_t size, uint8_t* start) {
 		case 0xB000:
 			scc++, sccOnly |= 4;
 			break;
-		case 0x4000: case 0x8000: case 0xA000:
+		case 0x8000: case 0xA000:  // (its bank at 4000 is fixed)
 			konami++;
 			break;
 		case 0x6000:
