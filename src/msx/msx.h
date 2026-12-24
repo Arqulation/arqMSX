@@ -142,6 +142,7 @@ struct MsxDisk {
 	struct Wd179x fdc;
 	int32_t clock, rest;
 	uint8_t side, control;
+	uint16_t busy;  // the nanoseconds until a TC8566AF is ready for the next byte of a command or its result
 	uint8_t read;  // frames since the first sector was asked for after power or reset, up to MSX_CTRL_FRAMES
 };
 

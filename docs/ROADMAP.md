@@ -64,11 +64,10 @@ the controller.
 - [x] The Kanji ROM, for the MSX2+ and the turbo R
 - [x] The FS-A1GT's MIDI, as if nothing were plugged in: its status, timer and interrupt
 - [ ] Every turbo R disk to hand starts and answers input
-      75 first disks were tried, and 60 start. These need DOS 2 but their boot sectors ask for DOS 1, so BASIC refuses their
+      75 first disks were tried, and 61 start. These need DOS 2 but their boot sectors ask for DOS 1, so BASIC refuses their
       commands, as the machine would: 3DAB74D6, 65F9BAA0, 7ECA8AC2, 81F23EAE, CB11589A, 85E05982, B6CD052D.
-      113447CB, C71E6887, 1BF3A50C and 82309E65 are started by hand, and 3ADAC3AD and 450767D5 hold only data. 5D7C7D25
-      doesn't start. The file 7CAFCC2C boots isn't
-      a program
+      113447CB, C71E6887, 1BF3A50C and 82309E65 are started by hand, and 3ADAC3AD and 450767D5 hold only data. The file
+      7CAFCC2C boots isn't a program
 - [ ] The pause key, the PCM's recording, MIDI that's heard, and the FS-A1GT's own software
 
 ## How the hardware is decided

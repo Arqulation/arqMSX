@@ -789,6 +789,7 @@ static void drive(void) {
 		o.m.clock += 1000;
 		CHECK((msxBusRead(&o, 0x7FFA) & 0xC0) == 0x80);
 		msxBusWrite(&o, 0xBFFB, readSector[i]);
+		CHECK(!(msxBusRead(&o, 0x7FFA) & 0x80));  // (not ready for the next at once)
 	}
 	int had = 0;
 	for (int i = 0; i < 400000 && (msxBusRead(&o, 0x7FFA) & 0xE0) != 0xC0; i++) {

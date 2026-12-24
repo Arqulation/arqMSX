@@ -16,6 +16,8 @@ enum { BUS_DRAM, BUS_ROM, BUS_SLOT };
 // The R800's cycles: a ROM's of the machine, a slot's until the R800 goes on and until the bus is free; a port's;
 // and those from one of the VDP's ports to its next
 enum { ROM_CYCLES = 3, SLOT_CYCLES = 4, SLOT_BUSY = 6, PORT_CYCLES = 6, PORT_BUSY = 8, VDP_CYCLES = 62 };
+// What an 8272 takes to be ready for a command's next byte, in nanoseconds
+enum { COMMAND_BUSY = 12000 };
 // The timer counts every 28 of the R800's cycles
 enum { TIMER_CLOCKS = 42 };
 // Where the ROMs are in the firmware
@@ -119,6 +121,7 @@ void turboDiskDrives(struct Msx* o) {
 
 void turboDiskRun(struct Msx* o, uint32_t time) {
 	upd765Run(&o->t.fdc, &o->turboDrives, time);
+	o->d.busy = o->d.busy > time ? (uint16_t) (o->d.busy - time) : 0;
 }
 
 static uint8_t diskIn(struct Msx* o, unsigned at) {
@@ -132,9 +135,14 @@ static uint8_t diskIn(struct Msx* o, unsigned at) {
 		t->changed = 0;
 		return v;
 	}
-	case 0x3FF4:
-		return upd765Status(&t->fdc);
+	case 0x3FF4: {
+		// Not ready for a while after each byte (its data sheet's figure 5.2.2, which doesn't say how long), but for a
+		// sector's own. The ROM counts on it as it waits for the drive's motor: without, the R800 doesn't wait enough
+		uint8_t const v = upd765Status(&t->fdc);
+		return o->d.busy && !(v & 0x20) ? v & 0x7F : v;
+	}
 	case 0x3FF5:
+		o->d.busy = COMMAND_BUSY;
 		return upd765Read(&t->fdc);
 	default:
 		return 0xFF;
@@ -175,6 +183,7 @@ static void diskOut(struct Msx* o, unsigned at, uint8_t v) {
 		}
 		break;
 	case 0x3FF5:
+		o->d.busy = COMMAND_BUSY;
 		upd765Write(&t->fdc, &o->turboDrives, v);
 		break;
 	}
