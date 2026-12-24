@@ -3,7 +3,7 @@
 set(APP_ID arq_msx)
 set(APP_NAME arqMSX)
 set(APP_WORDMARK ARQMSX)
-set(APP_ACCENT Tan)
+set(APP_ACCENT Pink)
 set(APP_JAVA_PACKAGE org.arq_msx.app)
 set(APP_JAVA_CLASS Arq_msx)
 # Its version, and how it's built: the CMake option that turns it on, and its target.
@@ -16,12 +16,14 @@ set(APP_MIME application/zip)
 # The console's screen: the window is a multiple of it before a game says its own.
 set(APP_WINDOW 284 240)
 # The game list's files (archives too), and what's looked for inside an archive.
-set(APP_EXTENSIONS rom mx1 mx2 dsk di1 di2 dmk m3u zip 7z)
-set(APP_ARCHIVED rom mx1 mx2 dsk di1 di2 dmk)
+set(APP_EXTENSIONS rom mx1 mx2 dsk di1 di2 dmk cas tsx m3u zip 7z)
+set(APP_ARCHIVED rom mx1 mx2 dsk di1 di2 dmk cas tsx)
 # The systems: each one's key (its folder setting is <key>_folder), name, and the folder names it's
 # found by in the Games folder (its key and these, any case).
-set(APP_SYSTEMS msx)
+set(APP_SYSTEMS msx msx2 msxturbor)
 set(APP_SYSTEM_msx "MSX" msx1 "microsoft msx" "microsoft - msx")
+set(APP_SYSTEM_msx2 "MSX2" msx2+ msx2plus "microsoft msx2" "microsoft - msx2" "microsoft msx2+" "microsoft - msx2+")
+set(APP_SYSTEM_msxturbor "MSX turbo R" "msx turbo r" msxtr turbor "microsoft msx turbo r" "microsoft - msx turbo r")
 # The keyboard's default keys, as SDL names them (NONE for none), in libretro's order: B, Y, Select,
 # Start, Up, Down, Left, Right, A, X, L, R, L2, R2, L3, R3. The rest of the keyboard is the MSX's own.
 # APP_BUTTON_NAMES names them in the menus, and APP_BUTTON_ORDER lists them by libretro's numbers.

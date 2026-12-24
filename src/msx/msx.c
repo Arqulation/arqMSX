@@ -91,7 +91,7 @@ static void vdpRunTo(struct Msx* o, int32_t clock) {
 		return;
 	}
 	while (m->vdpClock < clock) {
-		m->vdpClock += (int32_t) msxVdpStep(o);
+		m->vdpClock += (int32_t) (m->vdp.stage == 1 ? msxVdpDots(o, (uint32_t) (clock - m->vdpClock)) : msxVdpStep(o));
 	}
 }
 
