@@ -229,6 +229,7 @@ int main(int argc, char** argv) {
 	int different = 0, at = -1, best = 0, bestAt = 0;
 	int lastTape = 0, tapeFrames = 0;
 	char line[128];
+	int heard = 0;  // frames with the sound cartridge's SCC-I playing
 	for (int frame = 0; frame < frames; frame++) {
 		while (input && at <= frame) {
 			if (at >= 0) {
@@ -267,6 +268,17 @@ int main(int argc, char** argv) {
 		if (msx.tape && (msx.c.waited <= 20 || msxTapeRuns(&msx))) {
 			lastTape = frame;
 			tapeFrames += msxTapeRuns(&msx);
+		}
+		const struct Scc* const scc = &msx.m.cart[0].scc;
+		for (int n = 0; msx.cart[0].type == CART_SOUND && n < SCC_CHANNELS; n++) {
+			bool wave = false;
+			for (int i = 1; i < SCC_WAVE; i++) {
+				wave |= scc->wave[n][i] != scc->wave[n][0];
+			}
+			if (wave && (scc->keys >> n & 1) && scc->volume[n] && scc->period[n] > 8) {
+				heard++;
+				break;
+			}
 		}
 		size_t const bytes = (size_t) msx.soundFrames * 4;
 		uLong const soundNow = crc32(crc32(0, NULL, 0), (const Bytef*) msx.samples, (uInt) bytes);
@@ -307,6 +319,14 @@ int main(int argc, char** argv) {
 	const struct Cart* const c = &msx.cart[0];
 	printf("%08x %s%s start=%u size=%uK last=%08lx all=%08lx sound=%08lx moving=%d colours=%d best=%d@%d pc=%04x\n", c->crc, cartTypeName(c->type),
 		c->known ? "" : "?", c->start, c->fileSize >> 10, last, pictures, sounds, different, countColours(), best, bestAt, msx.m.cpu.pc);
+	if (msx.cart[0].type == CART_SOUND) {
+		size_t filled = 0;
+		for (size_t i = 0; i < sizeof(msx.soundRam); i++) {
+			filled += msx.soundRam[i] != 0;
+		}
+		printf("  sound cartridge: %u bytes set, heard in %d frames, mode %02x banks %02x %02x %02x %02x\n", (unsigned) filled, heard, msx.m.cart[0].flags, msx.m.cart[0].bank[0],
+			msx.m.cart[0].bank[1], msx.m.cart[0].bank[2], msx.m.cart[0].bank[3]);
+	}
 	if (getenv("MEMORY")) {
 		// The registers, the slots, and what each processor's memory reads now, then all of the RAM (and an MSX's video RAM)
 		FILE* const f = fopen(getenv("MEMORY"), "wb");

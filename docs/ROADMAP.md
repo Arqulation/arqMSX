@@ -37,12 +37,12 @@ the controller.
 - [x] .dsk images, with what's written kept beside the saves; disk swapping and playlists
 - [ ] Every disk game to hand starts and answers input
       1,506 first disks were tried. These still stop or show nothing: 02B05C62 (one maker's system disk), 2990B188,
-      33575926, 41CEE38F (its title is spoilt on an MSX2, right on an MSX2+), 65B627C1, 673AF38F, 6F0AF281 (wants its RAM
-      in slot 3-2 or 3-3), 96811CC3, B0470865, B5FE4117, EAB68399, EBE9CA53. 02644601 wants BASIC at 80 columns first,
+      33575926, 65B627C1 (copy-protected, and this image has lost the protection), 673AF38F, 6F0AF281 (wants its RAM
+      in slot 3-2 or 3-3), 96811CC3, B0470865, EBE9CA53. 02644601 wants BASIC at 80 columns first,
       and 684FCFBF waits for F2 with nothing on the screen. A few MSX games on disk need the Computer option's MSX:
       1223BFC3, 4982E03F, 4AE7652E, 60FED079
 - [x] The V9958, and the MSX2+ with its cartridges and Kanji BASIC, chosen for the disks made for it
-- [x] MSX-MUSIC on the YM2413 (Arqulators'), and Konami's sound cartridge with the SCC-I
+- [x] MSX-MUSIC on the YM2413 (Arqulators'), and Konami's sound cartridge with the SCC-I, for the 20 disks known to use it
 - [x] The FM-PAC, with the memory it saves games in
       5B89BC9D and 9F92F165 stop with it in; they run without it, which is how it starts
 - [x] Track images (.dmk), for disks whose format a .dsk can't hold

@@ -270,6 +270,8 @@ bool msxWantsCtrl(uint32_t crc);
 bool msxWantsTurbo(uint32_t crc);
 // Or an MSX2+
 bool msxWantsPlus(uint32_t crc);
+// Or Konami's sound cartridge
+bool msxWantsSoundCart(uint32_t crc);
 // Or MSX-AUDIO: its first disk's, or its cartridge's
 bool msxWantsAudio(uint32_t crc);
 // Whether a tape's program looks for the RAM in slot 2 (ramInSlot2), by the image's CRC-32

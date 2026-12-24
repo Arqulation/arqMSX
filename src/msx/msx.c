@@ -612,7 +612,9 @@ uint8_t msxPortRead(struct Msx* o, uint8_t port) {
 	case 0x99:
 		return msxVdpStatus(o);
 	case 0xA2:
-		return msxPsgLoad(&m->psg, m->psg.address);
+		// The joysticks are read whichever way register 7 has the port, as in the chips that most MSXs have the PSG
+		// in: with an AY-3-8910's own way a game that sets it to FF would see its triggers held for ever, and wait
+		return m->psg.address == 14 ? psgPort(0) : m->psg.address == 15 ? m->psg.regs[15] : msxPsgLoad(&m->psg, m->psg.address);
 	case 0xA8:
 		return m->portA;
 	case 0xA9: {
@@ -976,6 +978,17 @@ bool msxWantsTurbo(uint32_t crc) {
 bool msxWantsPlus(uint32_t crc) {
 	static const uint32_t disks[] = {
 #include "plus.inc"
+	};
+	return isIn(disks, sizeof(disks) / sizeof(*disks), crc);
+}
+
+// Disks that came with Konami's sound cartridge or ask for one with an SCC, by MAME's software lists, and those found to
+// play on it or fill its memory. Others take it for something else, and stop or go wrong with it in
+bool msxWantsSoundCart(uint32_t crc) {
+	static const uint32_t disks[] = {
+		0x022A8AB4, 0x06D5E953, 0x19D9E9D1, 0x2099513A, 0x3C1FEC87, 0x45E900C9, 0x46F2047D, 0x718FA491, 0x74DF1878,
+		0x79879196, 0x7F3987B0, 0x9A277E94, 0xAC12EB55, 0xAC5474DF, 0xBFAB140F, 0xD1AE967C, 0xDB1F5926, 0xE7AFB254,
+		0xEC0ECD55, 0xFAACF3A6,
 	};
 	return isIn(disks, sizeof(disks) / sizeof(*disks), crc);
 }

@@ -129,6 +129,18 @@ static void ports(void) {
 	msxPortWrite(&o, 0xA0, 15), msxPortWrite(&o, 0xA1, 0x6F);
 	msxPortWrite(&o, 0xA0, 14);
 	CHECK((msxPortRead(&o, 0xA2) & 0x3F) == 0x3F);
+	// Whichever way register 7 has the ports
+	msxPortWrite(&o, 0xA0, 15), msxPortWrite(&o, 0xA1, 0x0F);
+	msxPortWrite(&o, 0xA0, 14), msxPortWrite(&o, 0xA1, 0);
+	for (int way = 0; way < 4; way++) {
+		msxPortWrite(&o, 0xA0, 7), msxPortWrite(&o, 0xA1, (uint8_t) (way << 6 | 0x3F));
+		CHECK(msxPortRead(&o, 0xA2) == (way << 6 | 0x3F));
+		msxPortWrite(&o, 0xA0, 14);
+		CHECK((msxPortRead(&o, 0xA2) & 0x3F) == (0x3F & ~(MSX_UP | MSX_TRIGGER_A)));
+		msxPortWrite(&o, 0xA0, 15);
+		CHECK(msxPortRead(&o, 0xA2) == 0x0F);
+	}
+	msxPortWrite(&o, 0xA0, 7), msxPortWrite(&o, 0xA1, 0x80);
 }
 
 // A ROM whose every 8 KB says its number, in slot 1, seen in all four pages

@@ -88,7 +88,8 @@ static struct retro_core_option_v2_definition optionDefinitions[] = {
 		NULL, "audio", { { "auto", "Auto" }, { "enabled", "On" }, { "disabled", "Off" }, { NULL, NULL } }, "auto" },
 	{ "arq_msx_sound_cartridge", "Sound Cartridge", NULL,
 		"Konami's sound cartridge in a free slot: 128 KB of memory and the SCC-I, for a few of their games on disk. "
-		"Auto: with every game on disk. An FM-PAC with a cartridge game leaves no slot for it. Applies on Restart.",
+		"Auto: for the disks known to use it. On: for others that can, though some games stop with it in. "
+		"An FM-PAC with a cartridge game leaves no slot for it. Applies on Restart.",
 		NULL, "audio", { { "auto", "Auto" }, { "enabled", "On" }, { "disabled", "Off" }, { NULL, NULL } }, "auto" },
 	{ "arq_msx_controller", "Controller 1", NULL,
 		"Joystick and Keys: the pad is joystick 1, and presses the cursor keys, Space (A) and the keys below "
@@ -813,7 +814,7 @@ static void setMachine(const char* path) {
 	const char* const audio = optionValue(environ_cb, "arq_msx_audio");
 	msx.audio = audio && !strcmp(audio, "enabled") ? true : audio && !strcmp(audio, "disabled") ? false : msxWantsAudio(gameOnDisk ? firstDisk : msx.cart[0].crc);
 	const char* const sound = optionValue(environ_cb, "arq_msx_sound_cartridge");
-	bool const in = sound && !strcmp(sound, "enabled") ? true : sound && !strcmp(sound, "disabled") ? false : gameOnDisk;
+	bool const in = sound && !strcmp(sound, "enabled") ? true : sound && !strcmp(sound, "disabled") ? false : gameOnDisk && msxWantsSoundCart(firstDisk);
 	msxSoundCart(&msx, !in || (!gameOnDisk && msx.cart[1].type == CART_FMPAC) ? -1 : gameOnDisk || gameOnTape ? 0 : 1);
 }
 
