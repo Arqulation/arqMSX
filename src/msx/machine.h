@@ -48,7 +48,13 @@ bool turboRead(struct Msx*, uint16_t address, uint8_t* v);
 bool turboWrite(struct Msx*, uint16_t address, uint8_t v);
 bool turboIn(struct Msx*, uint8_t port, uint8_t* v);
 bool turboOut(struct Msx*, uint8_t port, uint8_t v);
+void turboDiskDrives(struct Msx*);
 void turboDiskRun(struct Msx*, uint32_t time);
+// The same controller at Panasonic's registers (turbo.c), 0 to 3 from 7FF8
+uint8_t panasonicDiskRead(struct Msx*, int n);
+void panasonicDiskWrite(struct Msx*, int n, uint8_t v);
+void panasonicDiskReset(struct Msx*);
+void panasonicDiskLoaded(struct Msx*);
 // The PCM: when its level next changes, as a clock of this frame (past the frame for not), and that done
 int32_t turboPcmDue(const struct Msx*);
 void turboPcmTurn(struct Msx*);

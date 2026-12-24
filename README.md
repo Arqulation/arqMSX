@@ -22,7 +22,7 @@ in its place from the system folder:
 | `KANJI.ROM` or `fs-a1gt_kanjifont.rom` | The Kanji characters of an MSX2+ or turbo R |
 | `MSX2PMUS.ROM` | MSX-MUSIC's, which a few games need for their FM music |
 | `FMPAC.ROM` | The FM-PAC's, for the MSX-MUSIC option's FM-PAC |
-| `PHILIPSDISK.ROM` or `DISK.ROM` | A floppy drive's, for games on disk (with an MSX2's two). `NATIONALDISK.ROM` and `MICROSOLDISK.ROM` are used without either |
+| `PHILIPSDISK.ROM` or `DISK.ROM` | A floppy drive's, for games on disk (with an MSX2's two). `NATIONALDISK.ROM`, `MICROSOLDISK.ROM` and `PANASONICDISK.ROM` are used without either, and the last for the two disks known to need it |
 
 ## Building
 

@@ -111,6 +111,12 @@ void turboMap(struct Msx* o, unsigned block) {
 
 // --- The drive
 
+void turboDiskDrives(struct Msx* o) {
+	o->turboDrives.heads[0] = 2, o->turboDrives.heads[1] = 0;
+	o->turboDrives.cylinders = MSX_CYLINDERS;
+	o->turboDrives.clock = 4000000;
+}
+
 void turboDiskRun(struct Msx* o, uint32_t time) {
 	upd765Run(&o->t.fdc, &o->turboDrives, time);
 }
@@ -172,6 +178,29 @@ static void diskOut(struct Msx* o, unsigned at, uint8_t v) {
 		upd765Write(&t->fdc, &o->turboDrives, v);
 		break;
 	}
+}
+
+// Panasonic's interface has the same controller and two registers, without the ROM's banks and the line that says a
+// disk was changed: 0 and 1 are written, 2 is read and 3 is both
+uint8_t panasonicDiskRead(struct Msx* o, int n) {
+	return n >= 2 ? diskIn(o, 0x3FF2 + (unsigned) n) : 0xFF;
+}
+
+void panasonicDiskWrite(struct Msx* o, int n, uint8_t v) {
+	if (n != 2) {
+		diskOut(o, 0x3FF2 + (unsigned) n, v);
+	}
+}
+
+void panasonicDiskReset(struct Msx* o) {
+	o->t.motors = o->t.control = 0;
+	upd765Reset(&o->t.fdc);
+	motor(o);
+}
+
+void panasonicDiskLoaded(struct Msx* o) {
+	upd765Loaded(&o->t.fdc, &o->turboDrives);
+	motor(o);
 }
 
 // --- What isn't simply memory
@@ -612,9 +641,7 @@ bool msxSetTurbo(struct Msx* o, const uint8_t* firmware, size_t size) {
 	o->plus = o->turbo = true;
 	o->disk = true;
 	o->diskKind = MSX_DISK_TURBO;
-	o->turboDrives.heads[0] = 2, o->turboDrives.heads[1] = 0;
-	o->turboDrives.cylinders = MSX_CYLINDERS;
-	o->turboDrives.clock = 4000000;
+	turboDiskDrives(o);
 	return true;
 }
 

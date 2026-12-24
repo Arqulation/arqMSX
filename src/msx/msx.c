@@ -267,7 +267,7 @@ static void diskRunTo(struct Msx* o, int32_t clock) {
 		int64_t const time = (int64_t) (clock - d->clock) * 88000 + d->rest;
 		d->clock = clock;
 		d->rest = (int32_t) (time % 945);
-		if (o->turbo) {
+		if (o->turbo || o->diskKind == MSX_DISK_PANASONIC) {
 			turboDiskRun(o, (uint32_t) (time / 945));
 		} else {
 			wd179xRun(&d->fdc, &o->drives, (uint32_t) (time / 945));
@@ -283,12 +283,16 @@ static inline int diskAt(const struct Msx* o, uint16_t address) {
 		return -1;
 	}
 	return o->diskKind == MSX_DISK_PHILIPS && at >= 0x3FF8 ? (int) (at & 7) :
+		o->diskKind == MSX_DISK_PANASONIC && at >= 0x3FF8 && at < 0x3FFC ? (int) (at & 7) :
 		o->diskKind == MSX_DISK_NATIONAL && at >= 0x3FB8 && at < 0x3FBD ? (int) (at & 7) : -1;
 }
 
 static uint8_t diskRegister(struct Msx* o, int n) {
 	struct MsxDisk* const d = &o->d;
 	diskRunTo(o, o->m.clock);
+	if (o->diskKind == MSX_DISK_PANASONIC) {
+		return panasonicDiskRead(o, n);
+	}
 	if (n < 4) {
 		return wd179xRead(&d->fdc, &o->drives, (unsigned) n);
 	}
@@ -325,7 +329,9 @@ static void diskSelect(struct Msx* o) {
 
 static void diskSetRegister(struct Msx* o, int n, uint8_t v) {
 	diskRunTo(o, o->m.clock);
-	if (n < 4) {
+	if (o->diskKind == MSX_DISK_PANASONIC) {
+		panasonicDiskWrite(o, n, v);
+	} else if (n < 4) {
 		if (!n && (v & 0xE0) == 0x80 && !o->d.read) {
 			o->d.read = 1;
 		}
@@ -914,10 +920,12 @@ bool msxSetDiskRom(struct Msx* o, const uint8_t* rom, size_t size) {
 		return false;
 	}
 	// Whose it is shows in where its program looks for the registers
-	bool drive = false, lines = false, national = false, status = false, control = false;
+	bool drive = false, lines = false, national = false, status = false, control = false, motors = false, state = false;
 	for (size_t i = 0; i + 2 < size; i++) {
 		bool const load = rom[i] == 0x3A || rom[i] == 0x32 || rom[i] == 0x21;
 		drive |= load && rom[i + 1] == 0xFD && rom[i + 2] == 0x7F;
+		motors |= rom[i] == 0x32 && rom[i + 1] == 0xF9 && rom[i + 2] == 0x7F;
+		state |= rom[i] == 0x3A && rom[i + 1] == 0xFA && rom[i + 2] == 0x7F;
 		national |= load && rom[i + 1] == 0xBC && rom[i + 2] == 0x7F;
 		lines |= (load || rom[i] == 0x11 || rom[i] == 0x01) && rom[i + 1] == 0xFF && (rom[i + 2] == 0x7F || rom[i + 2] == 0xBF);
 		status |= rom[i] == 0xDB && rom[i + 1] == 0xD0;
@@ -927,6 +935,9 @@ bool msxSetDiskRom(struct Msx* o, const uint8_t* rom, size_t size) {
 		o->diskKind = MSX_DISK_PHILIPS;
 	} else if (national) {
 		o->diskKind = MSX_DISK_NATIONAL;
+	} else if (motors && state) {
+		o->diskKind = MSX_DISK_PANASONIC;
+		turboDiskDrives(o);
 	} else if (status && control) {
 		o->diskKind = MSX_DISK_MICROSOL;
 	} else {
@@ -949,6 +960,8 @@ void msxSetDisk(struct Msx* o, struct ArqDisk* disk, bool protect) {
 	if (o->turbo) {
 		upd765Changed(&o->t.fdc, &o->turboDrives);
 		o->t.changed |= 1;
+	} else if (o->diskKind == MSX_DISK_PANASONIC) {
+		upd765Changed(&o->t.fdc, &o->turboDrives);
 	}
 }
 
@@ -980,6 +993,12 @@ bool msxWantsPlus(uint32_t crc) {
 #include "plus.inc"
 	};
 	return isIn(disks, sizeof(disks) / sizeof(*disks), crc);
+}
+
+// 96811CC3 stops with an interface whose ROM, to read into 4000-7FFF, takes the memory at 8000 away with interrupts
+// on, as Philips's does: its own interrupt's program is there. 2990B188 waits for ever with those that have a WD2793.
+bool msxWantsPanasonic(uint32_t crc) {
+	return crc == 0x96811CC3 || crc == 0x2990B188;
 }
 
 // Disks that came with Konami's sound cartridge or ask for one with an SCC, by MAME's software lists, and those found to
@@ -1073,8 +1092,12 @@ void msxReset(struct Msx* o) {
 	} else if (o->disk) {
 		o->d.side = o->d.control = o->d.read = 0;
 		o->d.clock = m->clock;
-		diskSelect(o);
-		wd179xReset(&o->d.fdc, &o->drives);
+		if (o->diskKind == MSX_DISK_PANASONIC) {
+			panasonicDiskReset(o);
+		} else {
+			diskSelect(o);
+			wd179xReset(&o->d.fdc, &o->drives);
+		}
 	}
 	msxMapMemory(o);
 }
@@ -1088,6 +1111,7 @@ void msxPower(struct Msx* o) {
 	}
 	memset(m, 0, sizeof(*m));
 	memset(&o->d, 0, sizeof(o->d));
+	memset(&o->t.fdc, 0, sizeof(o->t.fdc));
 	memset(o->soundRam, 0, sizeof(o->soundRam));
 	for (int n = 0; n < 2; n++) {
 		memcpy(m->cart[n].sram, kept[n], CART_SRAM_MAX);
@@ -1146,13 +1170,22 @@ static size_t soundRamAt(const struct Msx* o) {
 	return tapeAt(o) + (o->tape ? sizeof(struct MsxTape) : 0);
 }
 
+static size_t diskStateAt(const struct Msx* o) {
+	return soundRamAt(o) + (hasSoundCart(o) ? CART_SOUND_RAM : 0);
+}
+
+static bool hasPanasonicDisk(const struct Msx* o) {
+	return o->disk && o->diskKind == MSX_DISK_PANASONIC;
+}
+
 size_t msxStateSize(const struct Msx* o) {
-	return soundRamAt(o) + (hasSoundCart(o) ? CART_SOUND_RAM : 0) + (o->disk ? sizeof(struct MsxDisk) : 0);
+	return diskStateAt(o) + (o->disk ? sizeof(struct MsxDisk) : 0) + (hasPanasonicDisk(o) ? sizeof(struct Upd765) + 2 : 0);
 }
 
 // What's in it beside the machine: a drive, MSX-MUSIC, both, those with MSX-AUDIO, and all of them with a tape
-static char stateParts(const struct Msx* o) {
-	return "0DMBadmbTUVWtuvw"[(o->disk ? 1 : 0) + (hasMusic(o) ? 2 : 0) + (o->audio ? 4 : 0) + (o->tape ? 8 : 0)];
+static uint8_t stateParts(const struct Msx* o) {
+	char const parts = "0DMBadmbTUVWtuvw"[(o->disk ? 1 : 0) + (hasMusic(o) ? 2 : 0) + (o->audio ? 4 : 0) + (o->tape ? 8 : 0)];
+	return (uint8_t) (parts | (hasPanasonicDisk(o) ? 0x80 : 0));
 }
 
 void msxSaveState(const struct Msx* o, uint8_t* out) {
@@ -1167,7 +1200,7 @@ void msxSaveState(const struct Msx* o, uint8_t* out) {
 		memcpy(out + turboAt(o), &o->t, sizeof(o->t));
 	}
 	out[7] = (uint8_t) stateKind(o);
-	out[6] = (uint8_t) stateParts(o);
+	out[6] = stateParts(o);
 	if (hasMusic(o)) {
 		memcpy(out + musicAt(o), &o->f, sizeof(o->f));
 	}
@@ -1181,7 +1214,13 @@ void msxSaveState(const struct Msx* o, uint8_t* out) {
 		memcpy(out + soundRamAt(o), o->soundRam, CART_SOUND_RAM);
 	}
 	if (o->disk) {
-		memcpy(out + msxStateSize(o) - sizeof(o->d), &o->d, sizeof(o->d));
+		uint8_t* const at = out + diskStateAt(o);
+		memcpy(at, &o->d, sizeof(o->d));
+		if (hasPanasonicDisk(o)) {
+			memcpy(at + sizeof(o->d), &o->t.fdc, sizeof(o->t.fdc));
+			at[sizeof(o->d) + sizeof(o->t.fdc)] = o->t.motors;
+			at[sizeof(o->d) + sizeof(o->t.fdc) + 1] = o->t.control;
+		}
 	}
 }
 
@@ -1238,13 +1277,20 @@ bool msxLoadState(struct Msx* o, const uint8_t* in, size_t size) {
 	m->irq = m->irq != 0;
 	if (o->disk) {
 		struct MsxDisk* const d = &o->d;
-		memcpy(d, in + msxStateSize(o) - sizeof(*d), sizeof(*d));
+		const uint8_t* const at = in + diskStateAt(o);
+		memcpy(d, at, sizeof(*d));
 		d->clock = d->clock < -MSX_LINE || d->clock > frame ? m->clock : d->clock;
 		d->rest = d->rest < 0 || d->rest >= 945 ? 0 : d->rest;
 		d->side &= 1;
 		d->read = d->read < MSX_CTRL_FRAMES ? d->read : MSX_CTRL_FRAMES;
 		if (o->turbo) {
 			memset(&d->fdc, 0, sizeof(d->fdc));  // (it has another)
+		} else if (hasPanasonicDisk(o)) {
+			memset(&d->fdc, 0, sizeof(d->fdc));
+			memcpy(&o->t.fdc, at + sizeof(*d), sizeof(o->t.fdc));
+			o->t.motors = at[sizeof(*d) + sizeof(o->t.fdc)];
+			o->t.control = at[sizeof(*d) + sizeof(o->t.fdc) + 1];
+			panasonicDiskLoaded(o);
 		} else {
 			wd179xLoaded(&d->fdc, &o->drives);
 			diskSelect(o);

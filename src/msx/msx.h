@@ -170,9 +170,10 @@ struct MsxTape {
 	uint16_t reads, busy;
 };
 
-// The floppy interfaces, each with a WD2793: Philips's, which Sony and others have too, its registers at 7FF8;
-// National's, at 7FB8; and Microsol's, on ports D0 to D4
-enum MsxDiskKind { MSX_DISK_PHILIPS, MSX_DISK_NATIONAL, MSX_DISK_MICROSOL, MSX_DISK_TURBO };
+// The floppy interfaces. Three with a WD2793: Philips's, which Sony and others have too, its registers at 7FF8;
+// National's, at 7FB8; and Microsol's, on ports D0 to D4. And two with the turbo R's TC8566AF, struct MsxTurbo's: its
+// own, and that of Panasonic's later MSX2s and MSX2+s, at 7FF8, whose states have the controller after the rest
+enum MsxDiskKind { MSX_DISK_PHILIPS, MSX_DISK_NATIONAL, MSX_DISK_MICROSOL, MSX_DISK_TURBO, MSX_DISK_PANASONIC };
 
 struct Msx {
 	struct MsxMachine m;
@@ -200,7 +201,7 @@ struct Msx {
 	bool disk;
 	enum MsxDiskKind diskKind;
 	struct Wd179xDrives drives;
-	struct Upd765Drives turboDrives;  // the turbo R's
+	struct Upd765Drives turboDrives;  // the TC8566AF's
 	// Ctrl is held down from power on until this many frames after the first sector is read, 0 for not at all: the
 	// disk system then keeps no memory for a second drive. Some games need that (msxWantsCtrl) and others stop
 	// without the second drive.
@@ -270,6 +271,8 @@ bool msxWantsCtrl(uint32_t crc);
 bool msxWantsTurbo(uint32_t crc);
 // Or an MSX2+
 bool msxWantsPlus(uint32_t crc);
+// Or Panasonic's floppy interface
+bool msxWantsPanasonic(uint32_t crc);
 // Or Konami's sound cartridge
 bool msxWantsSoundCart(uint32_t crc);
 // Or MSX-AUDIO: its first disk's, or its cartridge's

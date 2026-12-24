@@ -635,13 +635,18 @@ static void loadKanjiBasic(void) {
 	}
 }
 
+static uint32_t firstDisk;  // the CRC-32 of the disk the game started with
+
 // The floppy drive, by its interface's ROM under its usual names
 static bool loadDiskRom(void) {
 	static const char* const names[] = { "PHILIPSDISK.ROM", "PHILIPSDISK.rom", "philipsdisk.rom", "DISK.ROM", "DISK.rom", "disk.rom",
-		"NATIONALDISK.ROM", "NATIONALDISK.rom", "nationaldisk.rom", "MICROSOLDISK.ROM", "MICROSOLDISK.rom", "microsoldisk.rom" };
-	for (size_t i = 0; i < sizeof(names) / sizeof(*names); i++) {
+		"NATIONALDISK.ROM", "NATIONALDISK.rom", "nationaldisk.rom", "MICROSOLDISK.ROM", "MICROSOLDISK.rom", "microsoldisk.rom",
+		"PANASONICDISK.ROM", "PANASONICDISK.rom", "panasonicdisk.rom" };
+	// Panasonic's is last, or first for the disks that need it
+	size_t const count = sizeof(names) / sizeof(*names), first = msxWantsPanasonic(firstDisk) ? count - 3 : 0;
+	for (size_t i = 0; i < count; i++) {
 		size_t size = 0;
-		uint8_t* const rom = arqSystemFile(environ_cb, names[i], &size);
+		uint8_t* const rom = arqSystemFile(environ_cb, names[(first + i) % count], &size);
 		bool const good = rom && msxSetDiskRom(&msx, rom, size);
 		free(rom);
 		if (good) {
@@ -743,7 +748,6 @@ static bool european(const char* path) {
 }
 
 static char gamePath[4096];
-static uint32_t firstDisk;  // the CRC-32 of the disk the game started with
 
 // Every machine setting that applies on Restart
 static void setBiosFor(const char* path) {

@@ -768,6 +768,53 @@ static void drive(void) {
 		FD_PUT(4, 0);
 		CHECK(o.d.fdc.drive == WD179X_NO_DRIVE);
 	}
+	// Panasonic's: the same sector by the TC8566AF, and states made up over it
+	static const uint8_t panasonic[] = { 0x32, 0xF9, 0x7F, 0x3A, 0xFA, 0x7F };
+	memset(rom + 0x100, 0, sizeof(uses));
+	memcpy(rom + 0x100, panasonic, sizeof(panasonic));
+	fresh();
+	CHECK(msxSetDiskRom(&o, rom, sizeof(rom)) && o.diskKind == MSX_DISK_PANASONIC);
+	msxSetDisk(&o, disk, false);
+	msxPower(&o);
+	msxPortWrite(&o, 0xAB, 0x82);
+	msxPortWrite(&o, 0xA8, 0xE8);
+	CHECK(msxBusRead(&o, 0x4000) == 'A' && msxBusRead(&o, 0x7FF8) == 0xFF && msxBusRead(&o, 0x7FFA) == 0x80);
+	msxBusWrite(&o, 0x7FF8, 0x14);
+	for (int i = 0; i < 400; i++) {
+		o.m.clock += 20000;
+		diskRunTo(&o, o.m.clock);
+	}
+	static const uint8_t readSector[] = { 0x46, 0x04, 0, 1, 3, 2, 3, 0x50, 0xFF };
+	for (size_t i = 0; i < sizeof(readSector); i++) {
+		o.m.clock += 1000;
+		CHECK((msxBusRead(&o, 0x7FFA) & 0xC0) == 0x80);
+		msxBusWrite(&o, 0xBFFB, readSector[i]);
+	}
+	int had = 0;
+	for (int i = 0; i < 400000 && (msxBusRead(&o, 0x7FFA) & 0xE0) != 0xC0; i++) {
+		o.m.clock += 60;
+		if ((msxBusRead(&o, 0x7FFA) & 0xE0) == 0xE0) {
+			CHECK(had < 512 && msxBusRead(&o, 0x7FFB) == image[11 * 512 + had]);
+			had++;
+		}
+	}
+	CHECK(had == 512);
+	size_t const length = msxStateSize(&o);
+	uint8_t* const made = malloc(length);
+	CHECK(made && length == sizeof(o.m) + sizeof(o.d) + 16 + sizeof(o.t.fdc) + 2);
+	msxSaveState(&o, made);
+	struct Upd765 const before = o.t.fdc;
+	memset(&o.t.fdc, 0x55, sizeof(o.t.fdc));
+	CHECK(msxLoadState(&o, made, length) && !memcmp(&before, &o.t.fdc, sizeof(before)));
+	for (int i = 0; made && i < 300; i++) {
+		msxSaveState(&o, made);
+		for (size_t k = 16; k < length; k++) {
+			made[k] = rand() & 1 ? (uint8_t) rand() : made[k];
+		}
+		CHECK(msxLoadState(&o, made, length));
+		msxRunFrame(&o);
+	}
+	free(made);
 	msxSetDisk(&o, NULL, false);
 	arqDiskClose(disk);
 	msxSetDiskRom(&o, NULL, 0);
