@@ -233,11 +233,18 @@ bool cartLoad(struct Cart* c, const uint8_t* rom, size_t size, enum CartType typ
 		}
 	}
 	if (!c->known) {
-		// The BIOS's byte at 2D says which MSX this is, and a program with something for a later one reads it
+		// The BIOS's byte at 2D says which MSX this is, and a program with something for a later one reads it. One for
+		// an MSX2 calls its second ROM (through 015F), or writes the palette and the registers by the V9938's own two
+		// ports: a single OUT to one of them is chance.
+		unsigned palette = 0, registers = 0;
 		c->msx2 = false;
 		for (size_t i = 0; i + 2 < size; i++) {
 			c->msx2 |= rom[i] == 0x3A && rom[i + 1] == 0x2D && !rom[i + 2];
+			c->msx2 |= rom[i] == 0xCD && rom[i + 1] == 0x5F && rom[i + 2] == 1;
+			palette += rom[i] == 0xD3 && rom[i + 1] == 0x9A;
+			registers += rom[i] == 0xD3 && rom[i + 1] == 0x9B;
 		}
+		c->msx2 |= palette + registers > 1;
 	}
 	if (type != CART_NONE && type != c->type) {
 		c->type = type;

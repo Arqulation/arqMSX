@@ -53,7 +53,7 @@ struct Cart {
 	uint8_t start;
 	bool repeats;        // a plain one that shows all over its slot, its upper address lines not looked at
 	bool known;          // found in the table, not guessed
-	bool msx2;           // one for the MSX2, or (guessed) one that asks which machine it's on
+	bool msx2;           // one for the MSX2, or (guessed) one with an MSX2's instructions in it
 	bool usesDisk;       // it calls the disk system, at F37D
 	uint32_t crc;        // of the file as it came
 	uint8_t* ram;        // CART_SOUND's, the machine's to keep
