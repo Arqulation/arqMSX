@@ -354,7 +354,7 @@ static inline bool diskPort(const struct Msx* o, uint8_t port) {
 // --- The memory
 
 // Slot 0 is the BIOS, 1 and 2 the cartridges, 3 the RAM. None is expanded but the MSX2's slot 3, whose first
-// part is the RAM, second the sub-ROM, third the floppy drive's and fourth MSX-MUSIC's; its register is at FFFF in all of them.
+// part is the RAM, second the sub-ROM (and an MSX2+'s Kanji BASIC), third the floppy drive's and fourth MSX-MUSIC's; its register is at FFFF in all of them.
 enum { SLOT_BIOS, SLOT_CART1, SLOT_CART2, SLOT_RAM };
 
 // Whether slot 2 has the RAM, on an MSX of the makers' who put it there
@@ -405,6 +405,8 @@ void msxMapMemory(struct Msx* o) {
 						o->m2.ram + (o->m2.segment[page] * 0x4000u + (block & 1) * 0x2000u) % MSX2_RAM;
 				} else if (sub == 1 && !page) {
 					o->readFrom[block] = o->subBios + block * 0x2000;
+				} else if (sub == 1 && page < 3 && o->plus && o->hasKanjiBasic) {
+					o->readFrom[block] = o->kanjiBasic + (block - 2) * 0x2000;
 				} else if (sub == 3 && page == 1 && o->music && !msxHasFmPac(o)) {
 					o->readFrom[block] = o->musicRom + (block & 1) * 0x2000;
 				}
@@ -878,6 +880,14 @@ void msxSetCbios(struct Msx* o) {
 	turboOff(o);
 }
 
+bool msxSetKanjiBasic(struct Msx* o, const uint8_t* rom, size_t size) {
+	o->hasKanjiBasic = rom && size == sizeof(o->kanjiBasic) && rom[0] == 'A' && rom[1] == 'B';
+	if (o->hasKanjiBasic) {
+		memcpy(o->kanjiBasic, rom, size);
+	}
+	return o->hasKanjiBasic;
+}
+
 bool msxSetMusicRom(struct Msx* o, const uint8_t* rom, size_t size) {
 	if (!rom) {
 		setRom(o->musicRom, sizeof(o->musicRom), cbiosMusic, sizeof(cbiosMusic), cbiosMusicFill);
@@ -959,6 +969,13 @@ bool msxWantsCtrl(uint32_t crc) {
 bool msxWantsTurbo(uint32_t crc) {
 	static const uint32_t disks[] = {
 #include "turbor.inc"
+	};
+	return isIn(disks, sizeof(disks) / sizeof(*disks), crc);
+}
+
+bool msxWantsPlus(uint32_t crc) {
+	static const uint32_t disks[] = {
+#include "plus.inc"
 	};
 	return isIn(disks, sizeof(disks) / sizeof(*disks), crc);
 }

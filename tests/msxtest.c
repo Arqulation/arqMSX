@@ -313,6 +313,36 @@ static void msx2(void) {
 
 // MSX-MUSIC: its ROM's slot, a note on its chip that stops with the switch or the machine without it, its
 // states, and random ones
+// An MSX2+'s Kanji BASIC, in the second and third quarters of the part of slot 3 with the sub-ROM; an MSX2 has none
+static void kanjiBasic(void) {
+	static uint8_t rom[0x8000];
+	for (int i = 0; i < 0x8000; i++) {
+		rom[i] = (uint8_t) (i ^ i >> 8);
+	}
+	fresh();
+	msx2SetCbios(&o);
+	CHECK(!msxSetKanjiBasic(&o, rom, sizeof(rom)) && !o.hasKanjiBasic);
+	rom[0] = 'A', rom[1] = 'B';
+	CHECK(!msxSetKanjiBasic(&o, rom, 0x4000));
+	CHECK(msxSetKanjiBasic(&o, rom, sizeof(rom)));
+	for (int plus = 0; plus < 2; plus++) {
+		o.plus = plus;
+		msxPower(&o);
+		msxPortWrite(&o, 0xAB, 0x82);
+		msxPortWrite(&o, 0xA8, 0xFF);
+		msxBusWrite(&o, 0xFFFF, 0x15);
+		CHECK(msxBusRead(&o, 0x0000) == o.subBios[0]);
+		static const uint16_t places[] = { 0x4000, 0x5FFF, 0x6000, 0x7FFF, 0x8000, 0xA123, 0xBFFF };
+		for (int i = 0; i < 7; i++) {
+			msxBusWrite(&o, places[i], 0x12);
+			CHECK(msxBusRead(&o, places[i]) == (plus ? rom[places[i] - 0x4000] : 0xFF));
+		}
+	}
+	o.plus = false;
+	msxSetKanjiBasic(&o, NULL, 0);
+	CHECK(!o.hasKanjiBasic);
+}
+
 static void music(void) {
 	static uint8_t rom[0x4000];
 	CHECK(!msxSetMusicRom(&o, rom, sizeof(rom)));
@@ -896,6 +926,7 @@ int main(void) {
 	ports();
 	mappers();
 	states();
+	kanjiBasic();
 	music();
 	fmPac();
 	audio();

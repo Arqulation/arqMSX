@@ -165,6 +165,14 @@ int main(int argc, char** argv) {
 		free(rom);
 	}
 	msx.audio = getenv("AUDIO") != NULL;
+	if (getenv("KANJIBASIC")) {
+		uint8_t* const rom = readFile(getenv("KANJIBASIC"), &size);
+		if (!rom || !msxSetKanjiBasic(&msx, rom, size)) {
+			fprintf(stderr, "%s isn't Kanji BASIC\n", getenv("KANJIBASIC"));
+			return 1;
+		}
+		free(rom);
+	}
 	msx.ramInSlot2 = getenv("RAM2") != NULL;
 	if (getenv("TAPE")) {
 		uint8_t* const image = readFile(getenv("TAPE"), &size);

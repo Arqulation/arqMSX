@@ -59,7 +59,7 @@ static const struct KeysName keyNames[] = {
 
 static struct retro_core_option_v2_definition optionDefinitions[] = {
 	{ "arq_msx_model", "Computer", NULL,
-		"Auto: an MSX2 for the games made for one, a turbo R for those known to need it, else an MSX. MSX2 runs nearly every "
+		"Auto: an MSX2 for the games made for one, an MSX2+ or a turbo R for those known to need it, else an MSX. MSX2 runs nearly every "
 		"MSX game too. MSX2+ and turbo R need their own ROMs in the system folder. Applies on Restart.",
 		NULL, "system", { { "auto", "Auto" }, { "msx", "MSX" }, { "msx2", "MSX2" }, { "msx2plus", "MSX2+" }, { "turbor", "MSX turbo R" }, { NULL, NULL } }, "auto" },
 	{ "arq_msx_bios", "BIOS", NULL,
@@ -622,6 +622,18 @@ static void loadKanji(void) {
 	}
 }
 
+// And an MSX2+'s BASIC for them
+static void loadKanjiBasic(void) {
+	static const char* const names[] = { "MSXKANJI.ROM", "MSXKANJI.rom", "msxkanji.rom" };
+	bool good = false;
+	for (size_t i = 0; i < sizeof(names) / sizeof(*names) && !good; i++) {
+		size_t size = 0;
+		uint8_t* const rom = arqSystemFile(environ_cb, names[i], &size);
+		good = rom && msxSetKanjiBasic(&msx, rom, size);
+		free(rom);
+	}
+}
+
 // The floppy drive, by its interface's ROM under its usual names
 static bool loadDiskRom(void) {
 	static const char* const names[] = { "PHILIPSDISK.ROM", "PHILIPSDISK.rom", "philipsdisk.rom", "DISK.ROM", "DISK.rom", "disk.rom",
@@ -741,7 +753,7 @@ static void setBiosFor(const char* path) {
 	msx.pal = region && !strcmp(region, "pal") ? true : region && !strcmp(region, "ntsc") ? false : european(path);
 	const char* const model = optionValue(environ_cb, "arq_msx_model");
 	const char* const dot = path ? strrchr(path, '.') : NULL;
-	bool const plus = model && !strcmp(model, "msx2plus");
+	bool const plus = model && !strcmp(model, "msx2plus") ? true : (!model || !strcmp(model, "auto")) && gameOnDisk && msxWantsPlus(firstDisk);
 	bool const cbios = optionIs(environ_cb, "arq_msx_bios", "cbios");
 	bool const known = gameOnDisk && (!model || !strcmp(model, "auto")) && msxWantsTurbo(firstDisk);
 	bool const msx2 = plus || (model && (!strcmp(model, "msx2") || !strcmp(model, "turbor"))) ? true : model && !strcmp(model, "msx") ? false :
@@ -773,6 +785,7 @@ static void setBiosFor(const char* path) {
 	if (plus && !cbios && loadBios2(BIOS_PLUS)) {
 		msx.plus = true;
 		loadKanji();
+		loadKanjiBasic();
 		return;
 	}
 	if (!cbios && (load(first) || load(!first))) {

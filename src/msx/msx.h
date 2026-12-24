@@ -184,6 +184,9 @@ struct Msx {
 	struct MsxDisk d;
 	// MSX-MUSIC's ROM, in slot 3's fourth part: an MSX2 has it, with music set
 	uint8_t musicRom[0x4000];
+	// An MSX2+'s Kanji BASIC, after its sub-ROM in slot 3's second part, if it's given
+	uint8_t kanjiBasic[0x8000];
+	bool hasKanjiBasic;
 	bool music;
 	bool audio;  // MSX-AUDIO is there
 	// The tape in the recorder, its owner's (msxSetTape). Its bytes are to come at once, and it's to be started at BASIC
@@ -248,6 +251,8 @@ void msx2SetCbios(struct Msx* o);
 // BIOS at 50000, sub-ROM at 70000 and Kanji driver after it, disk system at 60000, MSX-MUSIC at 7C000 and the option
 // ROM at 48000). It brings its floppy drive and MSX-MUSIC.
 bool msxSetTurbo(struct Msx*, const uint8_t* firmware, size_t size);
+// The ROM with an MSX2+'s Kanji BASIC (CALL KANJI), 32 KB; NULL takes it away. False when it isn't one
+bool msxSetKanjiBasic(struct Msx*, const uint8_t* rom, size_t size);
 // MSX-MUSIC for an MSX2, by its ROM (16 KB), or C-BIOS's own for NULL. music in struct Msx takes it away.
 bool msxSetMusicRom(struct Msx*, const uint8_t* rom, size_t size);
 // A floppy drive, by its interface's ROM, which says which kind it is. NULL takes it away. An MSX has it in slot 2's place. False when the ROM is another kind's.
@@ -263,6 +268,8 @@ bool msxTapeRuns(const struct Msx*);
 bool msxWantsCtrl(uint32_t crc);
 // Or one that needs a turbo R
 bool msxWantsTurbo(uint32_t crc);
+// Or an MSX2+
+bool msxWantsPlus(uint32_t crc);
 // Or MSX-AUDIO: its first disk's, or its cartridge's
 bool msxWantsAudio(uint32_t crc);
 // Whether a tape's program looks for the RAM in slot 2 (ramInSlot2), by the image's CRC-32
