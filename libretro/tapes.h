@@ -17,6 +17,8 @@ enum { TAPES_MOST = 40 };
 bool tapesOpen(retro_environment_t environment, const struct retro_game_info* game, void (*insert)(struct ArqTape* tape));
 void tapesClose(void);
 unsigned tapesCount(void);
+// The first one's image's CRC-32, 0 without one
+uint32_t tapesCrc(void);
 
 // A byte of a save state: the tape that's in. Load it before the machine's part, which has a place on it.
 uint8_t tapesSave(void);

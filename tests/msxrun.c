@@ -165,6 +165,7 @@ int main(int argc, char** argv) {
 		free(rom);
 	}
 	msx.audio = getenv("AUDIO") != NULL;
+	msx.ramInSlot2 = getenv("RAM2") != NULL;
 	if (getenv("TAPE")) {
 		uint8_t* const image = readFile(getenv("TAPE"), &size);
 		struct ArqTape* const tape = image ? arqTapeOpen(image, size) : NULL;

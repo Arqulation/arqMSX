@@ -2,6 +2,7 @@
  *
  * SPDX-License-Identifier: GPL-2.0-or-later */
 #include "tapes.h"
+#include "crc32.h"
 #include "files.h"
 
 #include <file/archive_file.h>
@@ -19,6 +20,7 @@ static struct {
 } tapes[TAPES_MOST];
 static unsigned count, current;
 static bool out;
+static uint32_t firstCrc;
 static void (*insertTape)(struct ArqTape*);
 
 static bool isTape(const char* path) {
@@ -28,6 +30,9 @@ static bool isTape(const char* path) {
 static void add(const char* path, const uint8_t* data, size_t size) {
 	struct ArqTape* const tape = count < TAPES_MOST ? arqTapeOpen(data, size) : NULL;
 	if (tape) {
+		if (!count) {
+			firstCrc = arqCrc32(data, size);
+		}
 		const char* const inner = strrchr(path, '#');
 		const char* const name = path_basename(inner ? inner + 1 : path);
 		const char* const dot = strrchr(name, '.');
@@ -209,6 +214,10 @@ void tapesClose(void) {
 
 unsigned tapesCount(void) {
 	return count;
+}
+
+uint32_t tapesCrc(void) {
+	return count ? firstCrc : 0;
 }
 
 uint8_t tapesSave(void) {

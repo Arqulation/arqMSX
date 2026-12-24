@@ -357,6 +357,11 @@ static inline bool diskPort(const struct Msx* o, uint8_t port) {
 // part is the RAM, second the sub-ROM, third the floppy drive's and fourth MSX-MUSIC's; its register is at FFFF in all of them.
 enum { SLOT_BIOS, SLOT_CART1, SLOT_CART2, SLOT_RAM };
 
+// Whether slot 2 has the RAM, on an MSX of the makers' who put it there
+static inline bool ramInSlot2(const struct Msx* o) {
+	return o->ramInSlot2 && !o->msx2 && !o->disk && o->cart[1].type == CART_NONE;
+}
+
 // The mapper's RAM, in 16 KB
 static inline unsigned ramSegments(const struct Msx* o) {
 	return (o->turbo ? TURBO_RAM : MSX2_RAM) / 0x4000;
@@ -405,9 +410,13 @@ void msxMapMemory(struct Msx* o) {
 				}
 				break;
 			}
-			o->readFrom[block] = o->writeTo[block] = o->m.ram + block * 0x2000;
+			o->readFrom[block] = o->writeTo[block] = ramInSlot2(o) ? NULL : o->m.ram + block * 0x2000;
 			break;
 		default:
+			if (slot == SLOT_CART2 && ramInSlot2(o)) {
+				o->readFrom[block] = o->writeTo[block] = o->m.ram + block * 0x2000;
+				break;
+			}
 			o->readFrom[block] = cartBlock(&o->cart[slot - 1], &o->m.cart[slot - 1], block);
 			break;
 		}
@@ -954,6 +963,19 @@ bool msxWantsTurbo(uint32_t crc) {
 	return isIn(disks, sizeof(disks) / sizeof(*disks), crc);
 }
 
+// Tapes found to stop with the RAM in slot 3 and go on with it in 2. Several are by one maker who put it there
+bool msxWantsSlot2(uint32_t crc) {
+	static const uint32_t tapes[] = {
+		0x0F2F5296, 0x11B75F83, 0x2CED249D, 0x5ACE93ED, 0x5EAD1F9D, 0x7EC002EA, 0x81F85C69, 0x89517540, 0x8B2FF75A,
+		0x994EB452, 0xBF2678D3,
+	};
+	return isIn(tapes, sizeof(tapes) / sizeof(*tapes), crc);
+}
+
+bool msxTapeWantsMsx2(uint32_t crc) {
+	return crc == 0x5399FD47;
+}
+
 bool msxInsert(struct Msx* o, int slot, const uint8_t* rom, size_t size, enum CartType type) {
 	return cartLoad(&o->cart[slot], rom, size, type);
 }
@@ -1074,7 +1096,7 @@ static size_t turboAt(const struct Msx* o) {
 }
 
 static char stateKind(const struct Msx* o) {
-	return o->turbo ? '4' : o->plus ? '3' : o->msx2 ? '2' : '1';
+	return o->turbo ? '4' : o->plus ? '3' : o->msx2 ? '2' : ramInSlot2(o) ? 'S' : '1';
 }
 
 // Where MSX-MUSIC and the sound cartridge's RAM are in a state

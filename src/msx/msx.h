@@ -204,6 +204,7 @@ struct Msx {
 	uint8_t holdCtrl;
 	uint8_t bios[0xC000], subBios[0x4000];
 	bool cbios;       // its BIOS is C-BIOS
+	bool ramInSlot2;  // an MSX's RAM is there, as some makers had it, and not in slot 3 (with no cartridge or drive in 2)
 	bool msx2, plus;  // an MSX2 or later, and the MSX2+ among them, with a V9958
 	bool turbo;       // and the turbo R among those
 	uint8_t* firmware;  // its ROMs, as its 4 MB have them, or the first 512 KB of that
@@ -264,6 +265,10 @@ bool msxWantsCtrl(uint32_t crc);
 bool msxWantsTurbo(uint32_t crc);
 // Or MSX-AUDIO: its first disk's, or its cartridge's
 bool msxWantsAudio(uint32_t crc);
+// Whether a tape's program looks for the RAM in slot 2 (ramInSlot2), by the image's CRC-32
+bool msxWantsSlot2(uint32_t crc);
+// Whether one wants more than 64 KB, which an MSX2 has
+bool msxTapeWantsMsx2(uint32_t crc);
 // A cartridge in slot 1 or 2 (0 or 1)
 bool msxInsert(struct Msx*, int slot, const uint8_t* rom, size_t size, enum CartType type);
 // Whether an FM-PAC is in a slot: it's MSX-MUSIC for any of the machines, and an MSX2's own is then taken away. It's

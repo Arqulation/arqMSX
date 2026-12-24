@@ -556,8 +556,26 @@ static void tape(void) {
 	o.c.waited = 100;
 	CHECK(msxPortRead(&o, 0xA9) == 0xFE);
 	o.keys[0] = 0, o.startTape = false;
+	// The RAM in slot 2, as some makers had it, and nothing in 3
 	size_t const size = msxStateSize(&o);
 	uint8_t *const first = malloc(size), *const second = malloc(size);
+	msxSaveState(&o, second);
+	o.ramInSlot2 = true;
+	msxPower(&o);
+	for (int slot = 0; slot < 4; slot++) {
+		msxPortWrite(&o, 0xA8, (uint8_t) (slot * 0x55));
+		static const uint16_t places[] = { 0, 0x4000, 0xC000, 0xFFFF };
+		for (int i = 0; i < 4; i++) {
+			uint8_t const was = msxBusRead(&o, places[i]);
+			msxBusWrite(&o, places[i], (uint8_t) ~was);
+			CHECK(msxBusRead(&o, places[i]) == (slot == 2 ? (uint8_t) ~was : was));
+			CHECK(slot != 3 || was == 0xFF);
+		}
+	}
+	CHECK(!msxLoadState(&o, second, size));  // (another machine's state)
+	o.ramInSlot2 = false;
+	msxPower(&o);
+	CHECK(msxLoadState(&o, second, size));
 	msxSetTape(&o, t);
 	o.m.cpu.halt = 1, o.m.cpu.iff1 = 0;
 	msxRunFrame(&o);

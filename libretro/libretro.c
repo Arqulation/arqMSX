@@ -31,6 +31,7 @@ static retro_log_printf_t logger;
 
 static struct Msx msx;
 static bool loaded;
+static bool gameOnDisk, gameOnTape;
 static uint16_t colors[16];
 static uint16_t video[MSX2_WIDTH * MSX_HEIGHT];
 // The border's lines and dots left out at each edge
@@ -65,6 +66,10 @@ static struct retro_core_option_v2_definition optionDefinitions[] = {
 		"Auto: a Japanese or international MSX BIOS from the system folder, to match the game's name, else "
 		"C-BIOS. C-BIOS: the free one built in, which runs most cartridges but not BASIC. Applies on Restart.",
 		NULL, "system", { { "auto", "Auto" }, { "international", "International" }, { "japanese", "Japanese" }, { "cbios", "C-BIOS" }, { NULL, NULL } }, "auto" },
+	{ "arq_msx_ram_slot", "MSX Memory Slot", NULL,
+		"Where an MSX has its memory, which differed by maker. Auto: slot 3, or slot 2 for the games on tape known to need "
+		"it there. Slot 2: for another tape that stops as it starts. Applies on Restart.",
+		NULL, "system", { { "auto", "Auto" }, { "slot2", "Slot 2" }, { "slot3", "Slot 3" }, { NULL, NULL } }, "auto" },
 	{ "arq_msx_region", "Region", NULL,
 		"Auto: 50 Hz for a game whose name has a European country or Europe and not Japan, else 60 Hz. NTSC: 60 "
 		"frames a second. PAL: 50 a second. Applies on Restart.",
@@ -648,10 +653,16 @@ static void loadMusicRom(void) {
 	msxSetMusicRom(&msx, NULL, 0);
 }
 
+// Whether an MSX is to have its RAM in slot 2, for a game on tape
+static bool wantsSlot2(void) {
+	const char* const ram = optionValue(environ_cb, "arq_msx_ram_slot");
+	return gameOnTape && (ram && !strcmp(ram, "slot2") ? true : ram && !strcmp(ram, "slot3") ? false : msxWantsSlot2(tapesCrc()));
+}
+
 // The FM-PAC in slot 2, if it's asked for and its ROM is there
 static void insertFmPac(void) {
 	static const char* const names[] = { "FMPAC.ROM", "FMPAC.rom", "fmpac.rom" };
-	if (!optionIs(environ_cb, "arq_msx_music", "fmpac") || msxHasFmPac(&msx)) {
+	if (!optionIs(environ_cb, "arq_msx_music", "fmpac") || msxHasFmPac(&msx) || wantsSlot2()) {
 		return;
 	}
 	for (size_t i = 0; i < sizeof(names) / sizeof(*names); i++) {
@@ -719,7 +730,6 @@ static bool european(const char* path) {
 }
 
 static char gamePath[4096];
-static bool gameOnDisk, gameOnTape;
 static uint32_t firstDisk;  // the CRC-32 of the disk the game started with
 
 // Every machine setting that applies on Restart
@@ -735,7 +745,7 @@ static void setBiosFor(const char* path) {
 	bool const cbios = optionIs(environ_cb, "arq_msx_bios", "cbios");
 	bool const known = gameOnDisk && (!model || !strcmp(model, "auto")) && msxWantsTurbo(firstDisk);
 	bool const msx2 = plus || (model && (!strcmp(model, "msx2") || !strcmp(model, "turbor"))) ? true : model && !strcmp(model, "msx") ? false :
-		gameOnDisk || msx.cart[0].msx2 || msxWantsAudio(msx.cart[0].crc) || (dot && !strcasecmp(dot, ".mx2"));
+		gameOnDisk || (gameOnTape && msxTapeWantsMsx2(tapesCrc())) || msx.cart[0].msx2 || msxWantsAudio(msx.cart[0].crc) || (dot && !strcasecmp(dot, ".mx2"));
 	// The MSX2's clock starts at the player's
 	time_t const now = time(NULL);
 	const struct tm* const t = localtime(&now);
@@ -768,6 +778,10 @@ static void setBiosFor(const char* path) {
 	if (!cbios && (load(first) || load(!first))) {
 		return;
 	}
+	// (A tape can't do without BASIC: an MSX's then, if that's what there is)
+	if (!cbios && msx2 && gameOnTape && (loadBios(first) || loadBios(!first))) {
+		return;
+	}
 	if (msx2) {
 		msx2SetCbios(&msx);
 	} else {
@@ -781,12 +795,13 @@ static void setMachine(const char* path) {
 	if (!drive && !msx.disk && disksCount()) {
 		loadDiskRom();  // (the turbo R's own went with it)
 	}
+	msx.ramInSlot2 = wantsSlot2();
 	msx.startTape = !optionIs(environ_cb, "arq_msx_autostart", "disabled");
 	const char* const audio = optionValue(environ_cb, "arq_msx_audio");
 	msx.audio = audio && !strcmp(audio, "enabled") ? true : audio && !strcmp(audio, "disabled") ? false : msxWantsAudio(gameOnDisk ? firstDisk : msx.cart[0].crc);
 	const char* const sound = optionValue(environ_cb, "arq_msx_sound_cartridge");
 	bool const in = sound && !strcmp(sound, "enabled") ? true : sound && !strcmp(sound, "disabled") ? false : gameOnDisk;
-	msxSoundCart(&msx, !in || (!gameOnDisk && msx.cart[1].type == CART_FMPAC) ? -1 : gameOnDisk ? 0 : 1);
+	msxSoundCart(&msx, !in || (!gameOnDisk && msx.cart[1].type == CART_FMPAC) ? -1 : gameOnDisk || gameOnTape ? 0 : 1);
 }
 
 // The game, from memory, a file or the first cartridge in an archive
