@@ -32,7 +32,8 @@ the controller.
 - [x] The V9938 in the machine
 - [x] The memory mapper (256 KB), expanded slots and the sub-ROM
 - [x] The RP5C01 clock
-- [ ] The clock's settings kept between sessions
+- [x] The clock's settings, which BASIC's SET keeps, saved with each game (.rtc)
+- [x] Cheats: RAM held at a value
 - [ ] Every cartridge in the set starts and answers input
 - [x] The mouse, and the dial sold with two games, plugged in by themselves for the games known to need them
 - [ ] Plain paddles and the trackball: nothing in the set is known to need them

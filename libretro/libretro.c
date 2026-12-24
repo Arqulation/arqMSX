@@ -16,6 +16,7 @@
 #include <file/file_path.h>
 #include <lists/string_list.h>
 
+#include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -530,6 +531,106 @@ static void readInput(void) {
 // Frames run for each one shown while a tape is read, with Tape Loading on Fast
 enum { FAST_FRAMES = 8 };
 
+// --- Cheats: each AAAA:VV, several joined by + or on lines of their own, as arqCLSC and arqMOS have them: VV is
+// written before every frame where the Z80 has RAM at AAAA. On an MSX2, whose RAM is in 16 KB that it moves about,
+// that is what's in AAAA's quarter then, and PP/AAAA:VV is 16 KB number PP whether it's there or not. They're read
+// again when one changes, and save states don't hold them.
+enum { CHEATS_MOST = 256, CHEAT_WRITES = 256 };
+static char* cheatText[CHEATS_MOST];
+static bool cheatOn[CHEATS_MOST];
+static struct {
+	int16_t segment;  // -1: whichever is there
+	uint16_t address;
+	uint8_t value;
+} cheatWrites[CHEAT_WRITES];
+static int cheatWriteCount;
+static bool cheatsOn, cheatsChanged;
+
+// Up to most hex digits, moving past them: -1 without one, or with more
+static long cheatNumber(const char** at, int most) {
+	long value = 0;
+	int digits = 0;
+	for (; isxdigit((unsigned char) **at); ++*at, digits++) {
+		int const c = tolower((unsigned char) **at);
+		value = digits < most ? value << 4 | (c <= '9' ? c - '0' : c - 'a' + 10) : 0;
+	}
+	return digits && digits <= most ? value : -1;
+}
+
+static bool cheatParse(const char* code) {
+	static const char* const between = " \t+\r\n,;";
+	while (*(code += strspn(code, between))) {
+		long segment = -1, address = cheatNumber(&code, 4);
+		if (*code == '/') {
+			segment = address, code++;
+			address = cheatNumber(&code, 4);
+			if (segment < 0 || segment > 0xFF) {
+				return false;
+			}
+		}
+		if (address < 0 || (*code != ':' && *code != '=')) {
+			return false;
+		}
+		code++;
+		long const value = cheatNumber(&code, 2);
+		if (value < 0 || (*code && !strchr(between, *code))) {
+			return false;
+		}
+		if (cheatWriteCount < CHEAT_WRITES) {
+			cheatWrites[cheatWriteCount].segment = (int16_t) segment;
+			cheatWrites[cheatWriteCount].address = (uint16_t) address;
+			cheatWrites[cheatWriteCount++].value = (uint8_t) value;
+		}
+	}
+	return true;
+}
+
+static void cheatsApply(void) {
+	if (cheatsChanged) {
+		cheatsChanged = false;
+		cheatWriteCount = 0;
+		bool good = true;
+		for (int i = 0; i < CHEATS_MOST; i++) {
+			int const before = cheatWriteCount;
+			if (cheatOn[i] && !cheatParse(cheatText[i])) {
+				cheatWriteCount = before;  // one with a part that's wrong is left out whole
+				good = false;
+			}
+		}
+		if (!good) {
+			struct retro_message message = { "arqMSX: a cheat code wasn't understood (AAAA:VV writes VV to RAM at AAAA)", 240 };
+			environ_cb(RETRO_ENVIRONMENT_SET_MESSAGE, &message);
+		}
+	}
+	for (int i = 0; i < cheatWriteCount; i++) {
+		msxPoke(&msx, cheatWrites[i].segment, cheatWrites[i].address, cheatWrites[i].value);
+	}
+}
+
+void retro_cheat_reset(void) {
+	for (int i = 0; i < CHEATS_MOST; i++) {
+		free(cheatText[i]);
+		cheatText[i] = NULL;
+		cheatOn[i] = false;
+	}
+	cheatWriteCount = 0;
+	cheatsOn = cheatsChanged = false;
+}
+
+void retro_cheat_set(unsigned index, bool enabled, const char* code) {
+	if (index >= CHEATS_MOST) {
+		return;
+	}
+	free(cheatText[index]);
+	cheatText[index] = code ? strdup(code) : NULL;
+	cheatOn[index] = enabled && cheatText[index];
+	cheatsOn = false;
+	for (int i = 0; i < CHEATS_MOST; i++) {
+		cheatsOn |= cheatOn[i];
+	}
+	cheatsChanged = true;
+}
+
 void retro_run(void) {
 	input_poll_cb();
 	bool updated = false;
@@ -537,6 +638,9 @@ void retro_run(void) {
 		readOptions();
 	}
 	readInput();
+	if (cheatsOn) {
+		cheatsApply();
+	}
 	bool const pal = msx.pal;
 	msxRunFrame(&msx);
 	for (int i = 1; i < FAST_FRAMES && msx.fastTape && msxTapeRuns(&msx); i++) {
@@ -1076,6 +1180,7 @@ void retro_unload_game(void) {
 	msxSetDiskRom(&msx, NULL, 0);
 	gameOnDisk = false;
 	msxUnload(&msx);
+	retro_cheat_reset();
 	loaded = false;
 	oskUse(NULL, 0);
 }
@@ -1117,17 +1222,14 @@ bool retro_unserialize(const void* data, size_t size) {
 	return true;
 }
 
-void retro_cheat_reset(void) {}
-void retro_cheat_set(unsigned index, bool enabled, const char* code) {
-	(void) index, (void) enabled, (void) code;
-}
-
+// (The clock's are what BASIC's SET keeps in its battery RAM, its last two blocks)
 void* retro_get_memory_data(unsigned id) {
-	return !loaded ? NULL : id == RETRO_MEMORY_SYSTEM_RAM ? (msx.msx2 ? msx.m2.ram : msx.m.ram) : id == RETRO_MEMORY_VIDEO_RAM ? (msx.msx2 ? msx.m2.vdp.vram : msx.m.vdp.vram) :
+	return !loaded ? NULL : id == RETRO_MEMORY_SYSTEM_RAM ? (msx.turbo ? msx.t.ram : msx.msx2 ? msx.m2.ram : msx.m.ram) : id == RETRO_MEMORY_VIDEO_RAM ? (msx.msx2 ? msx.m2.vdp.vram : msx.m.vdp.vram) :
+		id == RETRO_MEMORY_RTC && msx.msx2 ? (void*) msx.m2.rtc.block[2] :
 		id == RETRO_MEMORY_SAVE_RAM && msx.cart[savingSlot()].sramSize ? msx.m.cart[savingSlot()].sram : NULL;
 }
 
 size_t retro_get_memory_size(unsigned id) {
-	return !loaded ? 0 : id == RETRO_MEMORY_SYSTEM_RAM ? (msx.msx2 ? sizeof(msx.m2.ram) : sizeof(msx.m.ram)) : id == RETRO_MEMORY_VIDEO_RAM ? (msx.msx2 ? sizeof(msx.m2.vdp.vram) : sizeof(msx.m.vdp.vram)) :
-		id == RETRO_MEMORY_SAVE_RAM ? msx.cart[savingSlot()].sramSize : 0;
+	return !loaded ? 0 : id == RETRO_MEMORY_SYSTEM_RAM ? (msx.turbo ? sizeof(msx.t.ram) : msx.msx2 ? sizeof(msx.m2.ram) : sizeof(msx.m.ram)) : id == RETRO_MEMORY_VIDEO_RAM ? (msx.msx2 ? sizeof(msx.m2.vdp.vram) : sizeof(msx.m.vdp.vram)) :
+		id == RETRO_MEMORY_RTC ? (msx.msx2 ? 2 * sizeof(msx.m2.rtc.block[2]) : 0) : id == RETRO_MEMORY_SAVE_RAM ? msx.cart[savingSlot()].sramSize : 0;
 }

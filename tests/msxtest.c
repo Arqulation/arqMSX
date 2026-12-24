@@ -297,6 +297,10 @@ static void msx2(void) {
 	CHECK(msxBusRead(&o, 0x8000) == 3 && msxBusRead(&o, 0) == 3);
 	msxUnload(&o);
 	CHECK(msxInsert(&o, 0, cart, sizeof(cart), CART_PLAIN));
+	// A cheat's write, seen by the CPU: an MSX's RAM
+	msxPortWrite(&o, 0xA8, 0xFC);
+	msxPoke(&o, -1, 0xC123, 0x5A);
+	CHECK(msxBusRead(&o, 0xC123) == 0x5A);
 	// A leap year's end of February, and the year's
 	struct Rp5c01 c = { 0 };
 	rp5c01Set(&c, 2024, 2, 28, 3, 23, 59, 59);

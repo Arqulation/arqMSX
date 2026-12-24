@@ -24,6 +24,12 @@ in its place from the system folder:
 | `FMPAC.ROM` | The FM-PAC's, for the MSX-MUSIC option's FM-PAC |
 | `PHILIPSDISK.ROM` or `DISK.ROM` | A floppy drive's, for games on disk (with an MSX2's two). `NATIONALDISK.ROM`, `MICROSOLDISK.ROM` and `PANASONICDISK.ROM` are used without either, and the last for the two disks known to need it |
 
+## Cheats
+
+A code is `AAAA:VV`, in hexadecimal: before every frame, `VV` is written to the RAM at address `AAAA`. Join several with
+`+`. An MSX2 has more RAM than addresses, 16 KB at a time: `AAAA` is what's there at that moment, and `PP/AAAA:VV` is
+always 16 KB number `PP`.
+
 ## Building
 
 ```sh

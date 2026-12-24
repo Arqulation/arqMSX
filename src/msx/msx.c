@@ -1048,6 +1048,15 @@ bool msxTapeWantsMsx2(uint32_t crc) {
 	return crc == 0x5399FD47;
 }
 
+void msxPoke(struct Msx* o, int segment, uint16_t address, uint8_t v) {
+	if (o->msx2) {
+		unsigned const at = segment < 0 ? o->m2.segment[address >> 14] : (unsigned) segment;
+		(o->turbo ? o->t.ram : o->m2.ram)[at % ramSegments(o) * 0x4000u + (address & 0x3FFF)] = v;
+	} else if (segment < 0) {
+		o->m.ram[address] = v;
+	}
+}
+
 // Disks whose loaders set slot 3's register for the machine they were made on, or by its first part being the RAM
 int msxRamPartFor(uint32_t crc) {
 	static const uint32_t first[] = {

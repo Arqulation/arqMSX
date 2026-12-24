@@ -302,6 +302,9 @@ bool msxWantsSlot2(uint32_t crc);
 // Whether one wants more than 64 KB, which an MSX2 has
 bool msxTapeWantsMsx2(uint32_t crc);
 
+// Writes to the RAM at an address, for a cheat: an MSX2's in one of its 16 KB, or in what's in the address's quarter (-1)
+void msxPoke(struct Msx* o, int segment, uint16_t address, uint8_t v);
+
 // The part of slot 3 that a disk's program looks for an international MSX2's RAM in (ramPart), and whether it needs an
 // MSX instead, by its CRC-32
 int msxRamPartFor(uint32_t crc);
