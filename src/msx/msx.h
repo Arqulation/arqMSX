@@ -284,6 +284,14 @@ bool msxWantsAudio(uint32_t crc);
 bool msxWantsSlot2(uint32_t crc);
 // Whether one wants more than 64 KB, which an MSX2 has
 bool msxTapeWantsMsx2(uint32_t crc);
+// What a game needs of the pad that others don't, by the same CRC-32s
+struct MsxPad {
+	uint32_t crc;
+	int8_t start;  // the key it waits for to begin or to take the joystick, -1 for none
+	bool letters;  // whether it moves with Q, A, O and P and not with the joystick or the cursor keys
+	bool second;   // whether the only joystick it takes is the second port's
+};
+struct MsxPad msxPadFor(uint32_t crc);
 // A cartridge in slot 1 or 2 (0 or 1)
 bool msxInsert(struct Msx*, int slot, const uint8_t* rom, size_t size, enum CartType type);
 // Whether an FM-PAC is in a slot: it's MSX-MUSIC for any of the machines, and an MSX2's own is then taken away. It's

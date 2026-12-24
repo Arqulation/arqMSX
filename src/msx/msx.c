@@ -1028,6 +1028,18 @@ bool msxTapeWantsMsx2(uint32_t crc) {
 	return crc == 0x5399FD47;
 }
 
+struct MsxPad msxPadFor(uint32_t crc) {
+	static const struct MsxPad games[] = {
+#include "pads.inc"
+	};
+	for (size_t i = 0; i < sizeof(games) / sizeof(*games); i++) {
+		if (games[i].crc == crc) {
+			return games[i];
+		}
+	}
+	return (struct MsxPad) { crc, -1, false, false };
+}
+
 bool msxInsert(struct Msx* o, int slot, const uint8_t* rom, size_t size, enum CartType type) {
 	return cartLoad(&o->cart[slot], rom, size, type);
 }

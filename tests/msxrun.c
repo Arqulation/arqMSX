@@ -24,6 +24,9 @@
 //   PLAY=1          plays: from frame 300 on, now and then a direction, a trigger or a key, on joystick 1
 //                   and the cursor keys and space alike, and 1 and Return
 //   ANSWERS=1       tries each of the pad's buttons as it goes, and tells which did something
+//   ANSWERS=2       looks too for a key that gets a game waiting at a menu to answer the pad, or Q, A, O and P
+//   BOTH=1          the pad is joystick 2 too, for ANSWERS
+//   GAME=crc        the pad is as the core has it for the game with this CRC-32, for ANSWERS
 //   INPUT=file      lines "frame joy hex" or "frame key n held" from which joystick 1's lines (MSX_UP...)
 //                   or a key (enum MsxKey) change
 //   FRAMES=1        a line a frame: its number, and its picture's and sound's CRC-32
@@ -125,7 +128,7 @@ static void play(int frame) {
 // moment, and what's on the screen after is compared with nothing pressed; then one that did something is pressed.
 // A direction answers when it and its opposite don't look the same. When none has, every key is tried, to see which
 // the game wants.
-static const struct {
+static struct {
 	const char* name;
 	uint8_t joystick;
 	int key;
@@ -138,6 +141,7 @@ static const struct {
 enum { PAD = sizeof(pad) / sizeof(*pad), TRIED_EVERY = 75, TRIED_HELD = 10, TRIED_AFTER = 14 };
 static struct {
 	int tries, answered[PAD], vertical, horizontal, keyTries, keys[MSX_KEYS], next, held;
+	bool exploring, letters, second;
 	uint8_t* state;
 	struct ArqDisk* disk;
 	uint8_t* changes;
@@ -146,11 +150,16 @@ static struct {
 
 static void hold(int button) {
 	memset(msx.keys, 0, sizeof(msx.keys));
-	msx.joystick[0] = 0;
+	msx.joystick[0] = msx.joystick[1] = 0;
 	if (button >= 0) {
 		msx.joystick[0] = pad[button].joystick;
+		msx.joystick[1] = answers.second ? pad[button].joystick : 0;
 		if (pad[button].key >= 0) {
 			key(pad[button].key, true);
+		}
+		if (button < 4 && answers.letters) {
+			static const int letters[4] = { MSX_KEY_Q, MSX_KEY_A, MSX_KEY_O, MSX_KEY_P };
+			key(letters[button], true);
 		}
 	}
 }
@@ -175,6 +184,87 @@ static uLong tried(int what) {
 	}
 	(void) msxLoadState(&msx, answers.state, msxStateSize(&msx));
 	return picture;
+}
+
+// --- Looking for the key a menu waits for
+
+// Runs on from where the machine is, holding a key first (-1: none)
+static void pressed(int k, int frames) {
+	for (int i = 0; i < frames; i++) {
+		hold(-1);
+		if (i < TRIED_HELD && k >= 0) {
+			key(k, true);
+		}
+		msxRunFrame(&msx);
+	}
+	hold(-1);
+}
+
+// The keys of a layout, up, down, left and right: whether each pair does two different things here, 0 to 2. It leaves
+// the machine elsewhere.
+static int pairs(const uint8_t* here, const int* layout) {
+	uLong seen[4];
+	for (int i = 0; i < 4; i++) {
+		(void) msxLoadState(&msx, here, msxStateSize(&msx));
+		for (int f = 0; f < TRIED_HELD + TRIED_AFTER; f++) {
+			hold(f < TRIED_HELD && layout[i] < PAD ? layout[i] : -1);
+			if (f < TRIED_HELD && layout[i] >= PAD) {
+				key(layout[i] - PAD, true);
+			}
+			msxRunFrame(&msx);
+		}
+		hold(-1);
+		seen[i] = pictureNow();
+	}
+	return (seen[0] != seen[1]) + (seen[2] != seen[3]);
+}
+
+static void explore(int frame) {
+	// (the last is letters few games move with: where they differ too, something is being typed)
+	static const int layouts[3][4] = { { 0, 1, 2, 3 }, { PAD + MSX_KEY_Q, PAD + MSX_KEY_A, PAD + MSX_KEY_O, PAD + MSX_KEY_P },
+		{ PAD + MSX_KEY_G, PAD + MSX_KEY_V, PAD + MSX_KEY_U, PAD + MSX_KEY_H } };
+	static const int then[] = { -1, MSX_KEY_0, MSX_KEY_SPACE };
+	enum { MOST = 16 };
+	uint8_t* const here = malloc(msxStateSize(&msx));
+	uLong looks[MOST];
+	int first[MOST] = { -1 }, count = 1;
+	looks[0] = tried(-1);
+	for (int k = 0; k < MSX_KEYS && count < MOST; k++) {
+		uLong const look = tried(PAD + k);
+		int i = 0;
+		while (i < count && looks[i] != look) {
+			i++;
+		}
+		if (i == count) {
+			looks[count] = look, first[count++] = k;
+		}
+	}
+	for (int i = 0; i < count; i++) {
+		int least[2] = { 1, 1 };  // (0 or Space after it is told only if it does more)
+		for (int t = 0; t < 3; t++) {
+			int score[3] = { 0, 0, 0 };
+			(void) msxLoadState(&msx, answers.state, msxStateSize(&msx));
+			pressed(first[i], 60);
+			pressed(then[t], 60);
+			for (int later = 0; later < 3; later++) {
+				pressed(-1, 60);
+				msxSaveState(&msx, here);
+				for (int l = 0; l < 3; l++) {
+					score[l] += pairs(here, layouts[l]);
+				}
+				(void) msxLoadState(&msx, here, msxStateSize(&msx));
+			}
+			if (score[0] > least[0] || score[1] > least[1]) {
+				least[0] = score[0] > least[0] ? score[0] : least[0], least[1] = score[1] > least[1] ? score[1] : least[1];
+				printf("  at %d key %d then %d: pad %d qaop %d other %d\n", frame, first[i], then[t], score[0], score[1], score[2]);
+			}
+		}
+	}
+	free(here);
+	if (answers.disk) {
+		(void) arqDiskChangesLoad(answers.disk, answers.changes, answers.changesSize);
+	}
+	(void) msxLoadState(&msx, answers.state, msxStateSize(&msx));
 }
 
 static void tryPad(int frame) {
@@ -205,8 +295,14 @@ static void tryPad(int frame) {
 			answers.keys[i] += tried(PAD + i) != nothing;
 		}
 	}
+	if (answers.exploring && answers.tries % 10 == 2 && answers.vertical + answers.horizontal < 3) {
+		explore(frame);
+	}
 	answers.next++;
 	answers.held = count ? acted[answers.next % count] : 4 + answers.next % (PAD - 4);
+	if (getenv("GAME") && answers.next % 5 == 0) {
+		answers.held = 6;  // (Start, which may take a while to show)
+	}
 	hold(answers.held);
 }
 
@@ -325,6 +421,14 @@ int main(int argc, char** argv) {
 	msx.pal = getenv("PAL") != NULL;
 	bool const playing = getenv("PLAY") != NULL, eachFrame = getenv("FRAMES") != NULL, states = getenv("STATES") != NULL;
 	bool const answering = getenv("ANSWERS") != NULL;
+	answers.exploring = answering && atoi(getenv("ANSWERS")) > 1;
+	answers.second = getenv("BOTH") != NULL;
+	if (getenv("GAME")) {
+		// (the pad as the core has it for a game, by its CRC-32)
+		struct MsxPad const needs = msxPadFor((uint32_t) strtoul(getenv("GAME"), NULL, 16));
+		pad[6].key = needs.start >= 0 ? needs.start : pad[6].key;
+		answers.letters = needs.letters, answers.second = needs.second;
+	}
 	answers.state = malloc(msxStateSize(&msx)), answers.disk = disk, answers.changes = changes, answers.changesSize = changesSize;
 	int const shots = getenv("SHOTS") ? atoi(getenv("SHOTS")) : 0;
 	FILE* const input = getenv("INPUT") ? fopen(getenv("INPUT"), "r") : NULL;

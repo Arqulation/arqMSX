@@ -22,6 +22,8 @@ the controller.
       r800-timing is within two counts of an FS-A1ST's, and a CALL's and an interrupt's by r800-irq within 6%
 - [ ] The undocumented mixes of its modes
 - [x] The on-screen keyboard (Arqulators'), and keys on the pad's buttons
+- [x] What a game needs of the pad, for the 86 known to need something: the key that starts it, Q, A, O and P on the
+      D-pad, or joystick 2 (pads.inc)
 - [ ] A second cartridge, for the ones that work with another
 
 ## 2. MSX2 cartridges

@@ -100,7 +100,13 @@ static struct retro_core_option_v2_definition optionDefinitions[] = {
 		"Select opens a keyboard over the picture. A presses a key, Y holds one down until it's pressed again, and "
 		"L and R change pages.",
 		NULL, "input", SWITCH_VALUES, "enabled" },
-	KEY_OPTION("start", "Start", "F1"),
+	{ "arq_msx_letters", "D-Pad Letters", NULL,
+		"The D-pad presses Q, A, O and P too, which many games on tape move up, down, left and right with. Auto: for the "
+		"games known to need it. On: for another that does, though they are typed where a game asks for a name.",
+		NULL, "input", { { "auto", "Auto" }, { "enabled", "On" }, { "disabled", "Off" }, { NULL, NULL } }, "auto" },
+	{ "arq_msx_key_start", "Start Button's Key", "Start Button",
+		"The key this button of controller 1 presses. Auto: the one that starts the game or picks the joystick in it, "
+		"for games known to need another, else F1.", NULL, "input_keys", { { NULL, NULL } }, "Auto" },
 	KEY_OPTION("x", "X", "Return"),
 	KEY_OPTION("y", "Y", "M"),
 	KEY_OPTION("l", "L", "1"),
@@ -176,6 +182,9 @@ static const struct {
 };
 enum { BUTTONS = sizeof(buttons) / sizeof(*buttons) };
 static int buttonKeys[BUTTONS];
+// What the game loaded is known to need of the pad
+static struct MsxPad gamePad = { 0, -1, false, false };
+static bool letters;
 static bool joystickOn = true, cursorKeys = true, oskWanted = true;
 
 // The keyboard on the screen: the international MSX's, and its number pad
@@ -261,6 +270,12 @@ static void readOptions(void) {
 	for (int i = 0; i < BUTTONS; i++) {
 		buttonKeys[i] = keysOption(environ_cb, buttons[i].option, keyNames, buttons[i].key);
 	}
+	const char* const start = optionValue(environ_cb, buttons[0].option);
+	if (!start || !strcmp(start, "Auto")) {
+		buttonKeys[0] = gamePad.start >= 0 ? gamePad.start : buttons[0].key;
+	}
+	const char* const wantLetters = optionValue(environ_cb, "arq_msx_letters");
+	letters = wantLetters && !strcmp(wantLetters, "enabled") ? true : wantLetters && !strcmp(wantLetters, "disabled") ? false : gamePad.letters && cursorKeys;
 	static const struct {
 		const char* key;
 		uint8_t bit;
@@ -293,6 +308,10 @@ void retro_set_environment(retro_environment_t cb) {
 	cb(RETRO_ENVIRONMENT_SET_CONTROLLER_INFO, (void*) info);
 	arqVfsSetup(cb);
 	keysOptions(optionDefinitions, "arq_msx_key_", keyNames);
+	// Start has Auto before the rest
+	static struct KeysName startNames[sizeof(keyNames) / sizeof(*keyNames) + 1] = { { "Auto", -1 } };
+	memcpy(startNames + 1, keyNames, sizeof(keyNames));
+	keysOptions(optionDefinitions, "arq_msx_key_start", startNames);
 	optionsGive(cb, &options);
 	struct retro_log_callback log;
 	logger = cb(RETRO_ENVIRONMENT_GET_LOG_INTERFACE, &log) ? log.log : NULL;
@@ -396,11 +415,11 @@ static void pressOsk(const struct OskKey* key) {
 static void readInput(void) {
 	static const struct {
 		unsigned id;
-		uint8_t line, key;
+		uint8_t line, key, letter;
 	} stick[6] = {
-		{ RETRO_DEVICE_ID_JOYPAD_UP, MSX_UP, MSX_KEY_UP }, { RETRO_DEVICE_ID_JOYPAD_DOWN, MSX_DOWN, MSX_KEY_DOWN },
-		{ RETRO_DEVICE_ID_JOYPAD_LEFT, MSX_LEFT, MSX_KEY_LEFT }, { RETRO_DEVICE_ID_JOYPAD_RIGHT, MSX_RIGHT, MSX_KEY_RIGHT },
-		{ RETRO_DEVICE_ID_JOYPAD_A, MSX_TRIGGER_A, MSX_KEY_SPACE }, { RETRO_DEVICE_ID_JOYPAD_B, MSX_TRIGGER_B, 0 },
+		{ RETRO_DEVICE_ID_JOYPAD_UP, MSX_UP, MSX_KEY_UP, MSX_KEY_Q }, { RETRO_DEVICE_ID_JOYPAD_DOWN, MSX_DOWN, MSX_KEY_DOWN, MSX_KEY_A },
+		{ RETRO_DEVICE_ID_JOYPAD_LEFT, MSX_LEFT, MSX_KEY_LEFT, MSX_KEY_O }, { RETRO_DEVICE_ID_JOYPAD_RIGHT, MSX_RIGHT, MSX_KEY_RIGHT, MSX_KEY_P },
+		{ RETRO_DEVICE_ID_JOYPAD_A, MSX_TRIGGER_A, MSX_KEY_SPACE, 0 }, { RETRO_DEVICE_ID_JOYPAD_B, MSX_TRIGGER_B, 0, 0 },
 	};
 	memset(msx.keys, 0, sizeof(msx.keys));
 	keysRead(input_state_cb, heldKeys, press);
@@ -434,10 +453,14 @@ static void readInput(void) {
 				if (!port && cursorKeys && i < 5) {
 					press(stick[i].key);
 				}
+				if (!port && letters && i < 4) {
+					press(stick[i].letter);
+				}
 			}
 		}
 		msx.joystick[port] = port || joystickOn ? lines : 0;
 	}
+	msx.joystick[1] |= gamePad.second ? msx.joystick[0] : 0;
 	for (int i = 0; i < BUTTONS; i++) {
 		if (buttonKeys[i] >= 0 && pads[0][buttons[i].id]) {
 			press(buttonKeys[i]);
@@ -940,6 +963,8 @@ bool retro_load_game(const struct retro_game_info* game) {
 		msxSetDiskRom(&msx, NULL, 0);
 	}
 	insertFmPac();
+	gamePad = msxPadFor(gameOnDisk ? firstDisk : gameOnTape ? tapesCrc() : msx.cart[0].crc);
+	readOptions();
 	setMachine(gamePath);
 	if (gameOnDisk && !msx.disk) {
 		retro_unload_game();
