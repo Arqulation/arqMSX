@@ -29,7 +29,7 @@ static void fresh(void) {
 // The clocks an instruction takes, in the Z80's
 static int timed(const uint8_t* code, size_t size) {
 	fresh();
-	memcpy(o.m.ram + 0x100, code, size);
+	memcpy(o.m.ram + MSX_RAM_AT(0x100), code, size);
 	o.m.cpu.pc = 0x100;
 	o.m.cpu.sp = 0xF000;
 	o.m.cpu.hl.word = o.m.cpu.ix.word = o.m.cpu.iy.word = 0x2000;
@@ -64,7 +64,7 @@ static void timing(void) {
 	// The interrupt in mode 1: 13 clocks and the acknowledge's wait
 	fresh();
 	o.m.cpu.iff1 = o.m.cpu.iff2 = 1, o.m.cpu.im = 1, o.m.cpu.sp = 0xF000, o.m.cpu.pc = 0x100;
-	o.m.ram[0x38] = 0xC9;
+	o.m.ram[MSX_RAM_AT(0x38)] = 0xC9;
 	o.m.vdp.irqFrame.pending = o.m.vdp.irqFrame.enable = 1;
 	o.m.irq = 1;
 	CHECK(z80Irq(0xFF) && o.m.cpu.pc == 0x38 && o.m.clock / MSX_CPU == 13);
@@ -85,19 +85,19 @@ static void timing(void) {
 	fresh();
 	static const uint8_t wait[] = { 0x3E, 0xE0, 0xD3, 0x99, 0x3E, 0x81, 0xD3, 0x99, 0xED, 0x56, 0xFB, 0x76, 0x18, 0xFD };
 	static const uint8_t handler[] = { 0xF5, 0xDB, 0x99, 0x3A, 0, 0x40, 0x3C, 0x32, 0, 0x40, 0xF1, 0xFB, 0xC9 };
-	memcpy(o.m.ram + 0x100, wait, sizeof(wait));
-	memcpy(o.m.ram + 0x38, handler, sizeof(handler));
+	memcpy(o.m.ram + MSX_RAM_AT(0x100), wait, sizeof(wait));
+	memcpy(o.m.ram + MSX_RAM_AT(0x38), handler, sizeof(handler));
 	o.m.cpu.pc = 0x100, o.m.cpu.sp = 0xF000;
 	for (int i = 0; i < 10; i++) {
 		msxRunFrame(&o);
 	}
-	CHECK(o.m.ram[0x4000] == 10);
+	CHECK(o.m.ram[MSX_RAM_AT(0x4000)] == 10);
 }
 
 static void ports(void) {
 	fresh();
 	// Each page from its own slot, as port A says
-	o.m.ram[0x0000] = 0x11, o.m.ram[0x4000] = 0x22, o.m.ram[0x8000] = 0x33, o.m.ram[0xC000] = 0x44;
+	o.m.ram[MSX_RAM_AT(0x0000)] = 0x11, o.m.ram[MSX_RAM_AT(0x4000)] = 0x22, o.m.ram[MSX_RAM_AT(0x8000)] = 0x33, o.m.ram[MSX_RAM_AT(0xC000)] = 0x44;
 	msxPortWrite(&o, 0xA8, 0xF0);
 	CHECK(msxPortRead(&o, 0xA8) == 0xF0);
 	CHECK(msxBusRead(&o, 0) == 0xF3 && msxBusRead(&o, 0x4000) == 0 && msxBusRead(&o, 0x8000) == 0x33 && msxBusRead(&o, 0xC000) == 0x44);
@@ -244,10 +244,10 @@ static void cbios(void) {
 	CHECK(msxInsert(&o, 0, cart, sizeof(cart), CART_PLAIN));
 	o.cart[0].start = 1;
 	msxPower(&o);
-	for (int i = 0; i < 400 && o.m.ram[0xE000] != 0x5A; i++) {
+	for (int i = 0; i < 400 && o.m.ram[MSX_RAM_AT(0xE000)] != 0x5A; i++) {
 		msxRunFrame(&o);
 	}
-	CHECK(o.m.ram[0xE000] == 0x5A);
+	CHECK(o.m.ram[MSX_RAM_AT(0xE000)] == 0x5A);
 }
 
 // The MSX2's own: C-BIOS starts a cartridge on it, which writes the video RAM through the V9938; the mapper,

@@ -437,11 +437,11 @@ void msxMapMemory(struct Msx* o) {
 				}
 				break;
 			}
-			o->readFrom[block] = o->writeTo[block] = ramInSlot2(o) ? NULL : o->m.ram + block * 0x2000;
+			o->readFrom[block] = o->writeTo[block] = ramInSlot2(o) ? NULL : o->m.ram + MSX_RAM_AT(block * 0x2000);
 			break;
 		default:
 			if (slot == SLOT_CART2 && ramInSlot2(o)) {
-				o->readFrom[block] = o->writeTo[block] = o->m.ram + block * 0x2000;
+				o->readFrom[block] = o->writeTo[block] = o->m.ram + MSX_RAM_AT(block * 0x2000);
 				break;
 			}
 			o->readFrom[block] = cartBlock(&o->cart[slot - 1], &o->m.cart[slot - 1], block);
@@ -1053,7 +1053,7 @@ void msxPoke(struct Msx* o, int segment, uint16_t address, uint8_t v) {
 		unsigned const at = segment < 0 ? o->m2.segment[address >> 14] : (unsigned) segment;
 		(o->turbo ? o->t.ram : o->m2.ram)[at % ramSegments(o) * 0x4000u + (address & 0x3FFF)] = v;
 	} else if (segment < 0) {
-		o->m.ram[address] = v;
+		o->m.ram[MSX_RAM_AT(address)] = v;
 	}
 }
 

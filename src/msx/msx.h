@@ -75,6 +75,10 @@ struct MsxPort {
 	uint8_t x, y, step, counting;
 };
 
+// Where an address's byte is in an MSX's RAM: the last 16 KB first, as an MSX2's BIOS lays its RAM out, so that
+// achievements and cheats find a game's variables at the same places on both
+#define MSX_RAM_AT(address) ((address) ^ 0xC000)
+
 struct MsxMachine {
 	struct Z80 cpu;
 	struct Tms9918 vdp;
@@ -90,7 +94,7 @@ struct MsxMachine {
 	// The sample being added up: its sum and the steps in it; and the high-pass filter's last input and output
 	int32_t sampleSum, sampleSteps;
 	int32_t filterIn, filterOut;
-	uint8_t ram[0x10000];
+	uint8_t ram[0x10000];         // an address is at MSX_RAM_AT
 	struct CartState cart[2];
 	struct MsxPort port[2];
 	uint16_t dial;  // where it's turned to
