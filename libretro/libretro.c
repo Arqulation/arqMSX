@@ -1088,7 +1088,11 @@ static void insertTape(struct ArqTape* tape) {
 
 // Whether a file that says it's a cartridge is really a disk's image: just its size, and with its boot sector
 static bool diskInside(const uint8_t* data, size_t size) {
-	return (size == 737280 || size == 368640) && data[0x15] >= 0xF8 && (data[0] == 0xEB || data[0] == 0xE9) && !data[0x0B] && data[0x0C] == 2;
+	if (size != 737280 && size != 368640) {
+		return false;
+	}
+	// (A game's later disks can have an empty first sector: no board has a ROM of that size)
+	return (data[0x15] >= 0xF8 && (data[0] == 0xEB || data[0] == 0xE9) && !data[0x0B] && data[0x0C] == 2) || data[0] != 'A' || data[1] != 'B';
 }
 
 bool retro_load_game(const struct retro_game_info* game) {

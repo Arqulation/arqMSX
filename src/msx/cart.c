@@ -255,6 +255,8 @@ bool cartLoad(struct Cart* c, const uint8_t* rom, size_t size, enum CartType typ
 		c->type = CART_FMPAC;  // (what programs look for too)
 	} else if (c->type == CART_NONE) {
 		c->type = cartGuess(c->rom, c->fileSize, &c->start);
+		// One page that starts below its header's 4000 is there in both, its A14 not looked at
+		c->repeats = c->type == CART_PLAIN && c->fileSize <= 0x4000 && rom[0] == 'A' && rom[1] == 'B' && word(rom + 2) && word(rom + 2) < 0x4000;
 	}
 	if (c->type == CART_PLAIN && c->fileSize == 0x10000) {
 		c->start = 0;
