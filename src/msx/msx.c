@@ -60,6 +60,9 @@ static int32_t vdpRow(const struct Msx* o, uint32_t y) {
 #define TMS9918_IRQ(o, level) ((o)->m.irq = (level))
 #define TMS9918_FRAME(o) ((void) (o))
 #define TMS9918_SYNC(o) vdpSync(o)
+#define TMS9918_ACCESS(o) ((o)->m.vdpAccess)
+#define TMS9918_TOO_FAST(o) ((o)->tooFast)
+#define TMS9918_AHEAD(o) ((o)->m.vdpClock - (o)->m.clock)
 #include "tms9918.inc"
 
 // The V9938's lines from the border's first, of which the machine shows 240: the display's 192 or 212 are in

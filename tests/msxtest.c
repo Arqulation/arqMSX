@@ -978,8 +978,107 @@ static void turbo(void) {
 	free(rom);
 }
 
+// The video chip with a CPU too fast for it. The loops, and what real MSXs gave (openMSX's doc/internal/
+// tms99x8-too-fast-writes and vdp-status-race/msx1), are those of tests run on them: bytes wrong of 1,024 written or
+// read in screen 2, and frames missed of 1,000 waited for by polling. The place a loop starts in moves the first two.
+static void vdpSetup(uint16_t address, bool write, uint8_t mode) {
+	msxPortWrite(&o, 0x99, 2), msxPortWrite(&o, 0x99, 0x80);
+	msxPortWrite(&o, 0x99, mode), msxPortWrite(&o, 0x99, 0x81);
+	msxPortWrite(&o, 0x99, (uint8_t) address), msxPortWrite(&o, 0x99, (uint8_t) (address >> 8 | (write ? 0x40 : 0)));
+	o.m.clock += 1000;
+}
+
+static bool keeps;
+static int wrongBytes(bool write, int gap, int last, int start, uint8_t mode, int* skipped) {
+	fresh();
+	o.tooFast = !keeps;
+	memset(o.m.vdp.vram, 0xEE, sizeof(o.m.vdp.vram));
+	for (int i = 0; !write && i < 1024; i++) {
+		o.m.vdp.vram[0x1000 + i] = (uint8_t) i;
+	}
+	o.m.clock = MSX_LINE * 5 + start;
+	vdpSetup(0x1000, write, mode);
+	int wrong = 0;
+	for (int i = 0; i < 1024; i++) {
+		if (write) {
+			msxPortWrite(&o, 0x98, (uint8_t) i);
+		} else {
+			wrong += msxPortRead(&o, 0x98) != (uint8_t) i;
+		}
+		o.m.clock += (i % 8 == 7 ? last : gap) * MSX_CPU;
+	}
+	for (int i = 0; write && i < 1024; i++) {
+		wrong += o.m.vdp.vram[0x1000 + i] != (uint8_t) i;
+	}
+	*skipped = o.m.vdp.io.controlValue & 0x3FFF;
+	return wrong;
+}
+
+static void tooFast(void) {
+	static const struct {
+		bool write;
+		int gap, last, least, most;
+		uint8_t mode;
+	} loops[] = {
+		{ true, 24, 24, 80, 200, 0x40 },   // 108 and 97 on the HX-21
+		{ true, 25, 25, 70, 110, 0x40 },   // 89 and 78
+		{ true, 25, 46, 55, 95, 0x40 },    // 69 and 64
+		{ true, 27, 27, 0, 0, 0x40 },
+		{ true, 12, 12, 0, 0, 0x00 },      // (the display off)
+		{ true, 12, 12, 0, 0, 0x50 },      // (and in text)
+		{ false, 25, 25, 20, 45, 0x40 },   // 26 to 32 on the HX-10D
+		{ false, 26, 26, 0, 0, 0x40 },
+		{ false, 23, 23, 900, 1023, 0x40 },  // 957 to 1022
+		{ false, 18, 18, 960, 1023, 0x40 },
+	};
+	for (size_t n = 0; n < sizeof(loops) / sizeof(*loops); n++) {
+		int sum = 0, at = 0;
+		for (int i = 0; i < 50; i++) {
+			int const wrong = wrongBytes(loops[n].write, loops[n].gap, loops[n].last, i * 137, loops[n].mode, &at);
+			sum += wrong;
+			// A byte lost isn't an address lost
+			CHECK(!loops[n].write || at == 0x1400 || at == 0x1401);
+		}
+		if (getenv("SHOW")) {
+			printf("%s %d T, mode %02X: %d wrong of 1024\n", loops[n].write ? "write" : "read", loops[n].gap, loops[n].mode, sum / 50);
+		}
+		CHECK(sum / 50 >= loops[n].least && sum / 50 <= loops[n].most);
+	}
+	int at;
+	keeps = true;
+	CHECK(!wrongBytes(true, 12, 12, 0, 0x40, &at) && at == 0x1400 && !wrongBytes(false, 12, 12, 0, 0x40, &at));
+	keeps = false;
+	static const int waits[][2] = { { 39, 22 }, { 49, 13 }, { 64, 19 }, { 94, 6 } };
+	for (int n = 0; n < 4; n++) {
+		fresh();
+		int lost = 0;
+		int64_t frame = 0, seen = -1;
+		uint32_t random = 1;
+		for (int waited = 0; waited < 1000;) {
+			if (o.m.clock >= frameClocks(&o)) {
+				vdpRunTo(&o, frameClocks(&o));
+				o.m.clock -= frameClocks(&o), o.m.vdpClock -= frameClocks(&o);
+				frame++;
+			}
+			if (msxPortRead(&o, 0x99) & 0x80) {
+				lost += seen >= 0 && frame - seen > 1;
+				seen = frame;
+				waited++;
+				random = random * 1103515245 + 12345;
+				o.m.clock += (int32_t) (random >> 16 & 0x3FFF) * MSX_CPU;
+			}
+			o.m.clock += waits[n][0] * MSX_CPU;
+		}
+		if (getenv("SHOW")) {
+			printf("a loop of %d T: %d frames missed of 1000, %d on the HX-10D\n", waits[n][0], lost, waits[n][1]);
+		}
+		CHECK(lost >= 1 && lost <= waits[n][1] * 2 + 8);
+	}
+}
+
 int main(void) {
 	cbios();
+	tooFast();
 	msx2();
 	timing();
 	ports();

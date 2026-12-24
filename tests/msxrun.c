@@ -23,11 +23,13 @@
 //   TYPE=n          the cartridge's kind (cart.h) rather than the one found
 //   PLAY=1          plays: from frame 300 on, now and then a direction, a trigger or a key, on joystick 1
 //                   and the cursor keys and space alike, and 1 and Return
+//   ANSWERS=1       tries each of the pad's buttons as it goes, and tells which did something
 //   INPUT=file      lines "frame joy hex" or "frame key n held" from which joystick 1's lines (MSX_UP...)
 //                   or a key (enum MsxKey) change
 //   FRAMES=1        a line a frame: its number, and its picture's and sound's CRC-32
 //   DUMP=1          the registers, slots, VDP and stack at the end, for an MSX2
 //   SHOTS=n         keeps every nth picture too, as picture.ppm.<frame>
+//   TOOFAST=1       what comes too soon for an MSX's video chip goes wrong
 //   STATES=1        saves and loads a state every 60 frames, through a machine filled with other bytes
 #include "msx/msx.h"
 
@@ -119,6 +121,109 @@ static void play(int frame) {
 	key(MSX_KEY_1, what & 0x80), key(MSX_KEY_RETURN, what & 0x40);
 }
 
+// Whether a game answers the pad as the core has it by default. Every so often each of its buttons is tried from the same
+// moment, and what's on the screen after is compared with nothing pressed; then one that did something is pressed.
+// A direction answers when it and its opposite don't look the same. When none has, every key is tried, to see which
+// the game wants.
+static const struct {
+	const char* name;
+	uint8_t joystick;
+	int key;
+} pad[] = {
+	{ "up", MSX_UP, MSX_KEY_UP }, { "down", MSX_DOWN, MSX_KEY_DOWN }, { "left", MSX_LEFT, MSX_KEY_LEFT }, { "right", MSX_RIGHT, MSX_KEY_RIGHT },
+	{ "A", MSX_TRIGGER_A, MSX_KEY_SPACE }, { "B", MSX_TRIGGER_B, -1 }, { "start", 0, MSX_KEY_F1 }, { "X", 0, MSX_KEY_RETURN },
+	{ "Y", 0, MSX_KEY_M }, { "L", 0, MSX_KEY_1 }, { "R", 0, MSX_KEY_2 }, { "L2", 0, MSX_KEY_3 }, { "R2", 0, MSX_KEY_N },
+	{ "L3", 0, MSX_KEY_ESC }, { "R3", 0, MSX_KEY_F5 },
+};
+enum { PAD = sizeof(pad) / sizeof(*pad), TRIED_EVERY = 75, TRIED_HELD = 10, TRIED_AFTER = 14 };
+static struct {
+	int tries, answered[PAD], vertical, horizontal, keyTries, keys[MSX_KEYS], next, held;
+	uint8_t* state;
+	struct ArqDisk* disk;
+	uint8_t* changes;
+	size_t changesSize;
+} answers;
+
+static void hold(int button) {
+	memset(msx.keys, 0, sizeof(msx.keys));
+	msx.joystick[0] = 0;
+	if (button >= 0) {
+		msx.joystick[0] = pad[button].joystick;
+		if (pad[button].key >= 0) {
+			key(pad[button].key, true);
+		}
+	}
+}
+
+static uLong pictureNow(void) {
+	return msx.msx2 ? crc32(0, (const Bytef*) msx.picture2, sizeof(msx.picture2)) : crc32(0, msx.picture, MSX_WIDTH * MSX_HEIGHT);
+}
+
+// The picture after a button, or a key after them, was held
+static uLong tried(int what) {
+	for (int i = 0; i < TRIED_HELD + TRIED_AFTER; i++) {
+		hold(i < TRIED_HELD && what < PAD ? what : -1);
+		if (i < TRIED_HELD && what >= PAD) {
+			key(what - PAD, true);
+		}
+		msxRunFrame(&msx);
+	}
+	hold(-1);
+	uLong const picture = pictureNow();
+	if (answers.disk) {
+		(void) arqDiskChangesLoad(answers.disk, answers.changes, answers.changesSize);
+	}
+	(void) msxLoadState(&msx, answers.state, msxStateSize(&msx));
+	return picture;
+}
+
+static void tryPad(int frame) {
+	int const since = frame % TRIED_EVERY;
+	if (since) {
+		hold(since <= TRIED_HELD ? answers.held : -1);
+		return;
+	}
+	msxSaveState(&msx, answers.state);
+	if (answers.disk && !arqDiskChangesSave(answers.disk, answers.changes, answers.changesSize)) {
+		return;
+	}
+	uLong const nothing = tried(-1);
+	uLong seen[PAD];
+	int acted[PAD], count = 0;
+	for (int i = 0; i < PAD; i++) {
+		seen[i] = tried(i);
+		if (seen[i] != nothing) {
+			answers.answered[i]++;
+			acted[count++] = i;
+		}
+	}
+	answers.vertical += seen[0] != seen[1];
+	answers.horizontal += seen[2] != seen[3];
+	if (++answers.tries % 6 == 0 && answers.vertical + answers.horizontal < 3) {
+		answers.keyTries++;
+		for (int i = 0; i < MSX_KEYS; i++) {
+			answers.keys[i] += tried(PAD + i) != nothing;
+		}
+	}
+	answers.next++;
+	answers.held = count ? acted[answers.next % count] : 4 + answers.next % (PAD - 4);
+	hold(answers.held);
+}
+
+static void tellAnswers(void) {
+	printf("  answers: %d tries, vertical %d, horizontal %d;", answers.tries, answers.vertical, answers.horizontal);
+	for (int i = 0; i < PAD; i++) {
+		printf(" %s %d", pad[i].name, answers.answered[i]);
+	}
+	printf("; %d tries of the keys:", answers.keyTries);
+	for (int i = 0; i < MSX_KEYS; i++) {
+		if (answers.keys[i]) {
+			printf(" %d:%d", i, answers.keys[i]);
+		}
+	}
+	printf("\n");
+}
+
 int main(int argc, char** argv) {
 	if (argc < 4) {
 		fprintf(stderr, "msxrun <bios.rom> <game.rom or -> <frames> [picture.ppm] [sound.raw]\n");
@@ -165,6 +270,7 @@ int main(int argc, char** argv) {
 		free(rom);
 	}
 	msx.audio = getenv("AUDIO") != NULL;
+	msx.tooFast = getenv("TOOFAST") != NULL;
 	if (getenv("KANJIBASIC")) {
 		uint8_t* const rom = readFile(getenv("KANJIBASIC"), &size);
 		if (!rom || !msxSetKanjiBasic(&msx, rom, size)) {
@@ -218,6 +324,8 @@ int main(int argc, char** argv) {
 	uint8_t* const changes = malloc(changesSize + 1);
 	msx.pal = getenv("PAL") != NULL;
 	bool const playing = getenv("PLAY") != NULL, eachFrame = getenv("FRAMES") != NULL, states = getenv("STATES") != NULL;
+	bool const answering = getenv("ANSWERS") != NULL;
+	answers.state = malloc(msxStateSize(&msx)), answers.disk = disk, answers.changes = changes, answers.changesSize = changesSize;
 	int const shots = getenv("SHOTS") ? atoi(getenv("SHOTS")) : 0;
 	FILE* const input = getenv("INPUT") ? fopen(getenv("INPUT"), "r") : NULL;
 	FILE* const sound = argc > 5 ? fopen(argv[5], "wb") : NULL;
@@ -244,6 +352,11 @@ int main(int argc, char** argv) {
 		}
 		if (playing) {
 			play(msx.tape ? frame - lastTape - 1 : frame);  // (300 frames after the tape was last listened to)
+		}
+		if (answering && (msx.tape ? frame - lastTape - 1 : frame) >= 300) {
+			tryPad(frame);
+		} else if (answering) {
+			hold(-1);
 		}
 		if (states && frame % 60 == 59) {
 			msxSaveState(&msx, state);
@@ -319,6 +432,9 @@ int main(int argc, char** argv) {
 	const struct Cart* const c = &msx.cart[0];
 	printf("%08x %s%s start=%u size=%uK last=%08lx all=%08lx sound=%08lx moving=%d colours=%d best=%d@%d pc=%04x\n", c->crc, cartTypeName(c->type),
 		c->known ? "" : "?", c->start, c->fileSize >> 10, last, pictures, sounds, different, countColours(), best, bestAt, msx.m.cpu.pc);
+	if (answering) {
+		tellAnswers();
+	}
 	if (msx.cart[0].type == CART_SOUND) {
 		size_t filled = 0;
 		for (size_t i = 0; i < sizeof(msx.soundRam); i++) {

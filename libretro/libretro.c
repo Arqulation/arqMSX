@@ -131,6 +131,10 @@ static struct retro_core_option_v2_definition optionDefinitions[] = {
 		"Holds Ctrl as a game on disk starts, which frees the memory kept for a second drive. Auto: for games known "
 		"to need it. On: for another that asks for Ctrl at power on or reset, or runs out of memory. Applies on Restart.",
 		NULL, "media", { { "auto", "Auto" }, { "enabled", "On" }, { "disabled", "Off" }, { NULL, NULL } }, "auto" },
+	{ "arq_msx_fast_writes", "Fast Video Writes", NULL,
+		"Some MSX games send the video chip bytes faster than many MSXs could take them. All Arrive: none is lost, as "
+		"on an MSX2. As on an MSX: those too fast damage the picture, as Texas Instruments' chip had it.",
+		NULL, "advanced", { { "all", "All Arrive" }, { "real", "As on an MSX" }, { NULL, NULL } }, "all" },
 	{ "arq_msx_channel_a", "PSG Channel A", NULL, "The sound chip's first channel.", NULL, "advanced", SWITCH_VALUES, "enabled" },
 	{ "arq_msx_channel_b", "PSG Channel B", NULL, "The sound chip's second channel.", NULL, "advanced", SWITCH_VALUES, "enabled" },
 	{ "arq_msx_channel_c", "PSG Channel C", NULL, "The sound chip's third channel.", NULL, "advanced", SWITCH_VALUES, "enabled" },
@@ -265,6 +269,7 @@ static void readOptions(void) {
 		{ "arq_msx_channel_click", MSX_MUTE_CLICK }, { "arq_msx_channel_cart", MSX_MUTE_CART },
 		{ "arq_msx_channel_music", MSX_MUTE_MUSIC }, { "arq_msx_channel_pcm", MSX_MUTE_PCM }, { "arq_msx_channel_audio", MSX_MUTE_AUDIO },
 	};
+	msx.tooFast = optionIs(environ_cb, "arq_msx_fast_writes", "real");
 	msx.fastTape = !optionIs(environ_cb, "arq_msx_tape_loading", "real");
 	msx.muted = 0;
 	for (size_t i = 0; i < sizeof(channels) / sizeof(*channels); i++) {

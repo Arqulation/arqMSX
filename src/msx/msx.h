@@ -67,6 +67,7 @@ enum { MSX_MUTE_A = 1, MSX_MUTE_B = 2, MSX_MUTE_C = 4, MSX_MUTE_CLICK = 8, MSX_M
 struct MsxMachine {
 	struct Z80 cpu;
 	struct Tms9918 vdp;
+	struct Tms9918Access vdpAccess;  // (an MSX2 has no use for it)
 	struct Ay8910 psg;
 	// The Z80's, the VDP's and the PSG's times in this frame, and the frames since power
 	int32_t clock, vdpClock, soundClock;
@@ -192,6 +193,7 @@ struct Msx {
 	bool audio;  // MSX-AUDIO is there
 	// The tape in the recorder, its owner's (msxSetTape). Its bytes are to come at once, and it's to be started at BASIC
 	struct ArqTape* tape;
+	bool tooFast;  // a byte written to or read from an MSX's video chip too soon after another goes wrong, as it does in one
 	bool fastTape, startTape;
 	uint16_t tapeOn, tapeIn;  // the BIOS's routines for a header tone and a byte
 	uint8_t soundRam[CART_SOUND_RAM];  // the sound cartridge's, saved with it there

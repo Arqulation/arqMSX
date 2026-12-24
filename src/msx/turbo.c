@@ -15,7 +15,7 @@ static struct Msx* msx;
 enum { BUS_DRAM, BUS_ROM, BUS_SLOT };
 // The R800's cycles: a ROM's of the machine, a slot's until the R800 goes on and until the bus is free; a port's;
 // and those from one of the VDP's ports to its next
-enum { ROM_CYCLES = 3, SLOT_CYCLES = 4, SLOT_BUSY = 6, PORT_CYCLES = 6, VDP_CYCLES = 62 };
+enum { ROM_CYCLES = 3, SLOT_CYCLES = 4, SLOT_BUSY = 6, PORT_CYCLES = 6, PORT_BUSY = 8, VDP_CYCLES = 62 };
 // The timer counts every 28 of the R800's cycles
 enum { TIMER_CLOCKS = 42 };
 // Where the ROMs are in the firmware
@@ -572,11 +572,19 @@ static inline uint32_t accessCycles(uint16_t address, bool fresh) {
 static uint32_t portCycles(uint8_t port) {
 	struct MsxTurbo* const t = &msx->t;
 	bool const vdp = port >= 0x98 && port <= 0x9B;
-	uint32_t const wait = untilBus(t, vdp ? t->vdpFree : t->cycles);
+	uint32_t const wait = untilBus(t, vdp && (int32_t) (t->vdpFree - t->busFree) > 0 ? t->vdpFree : t->busFree);
 	if (vdp) {
 		t->vdpFree = t->cycles + wait + VDP_CYCLES;
 	}
+	t->busFree = t->cycles + wait + PORT_BUSY;
 	return wait + PORT_CYCLES;
+}
+
+// The DRAM's refresh starts with the slower bus, and takes longer with the program in a cartridge, whose last access
+// it waits for
+static uint32_t refreshCycles(uint16_t pc) {
+	const struct MsxTurbo* const t = &msx->t;
+	return msx->bus[pc >> 13] == BUS_SLOT ? untilBus(t, t->busFree) + 28 : untilBus(t, t->cycles) + 25;
 }
 
 #define z80 (msx->t.cpu)
@@ -590,6 +598,7 @@ static uint32_t portCycles(uint8_t port) {
 #define Z80_OUT(address, data) msxPortWrite(msx, (uint8_t) (address), (uint8_t) (data))
 #define R800_ACCESS(address, fresh) accessCycles(address, fresh)
 #define R800_IO(address) portCycles((uint8_t) (address))
+#define R800_REFRESHES(pc) refreshCycles(pc)
 #include "z80.inc"
 
 void turboRun(struct Msx* o) {
@@ -686,7 +695,7 @@ void turboLoaded(struct Msx* o, int32_t frame) {
 	r800Loaded();
 	t->fast = !(t->reg[6] & CPU_Z80);
 	t->half &= 1;
-	if (t->busFree - t->cycles > SLOT_BUSY + 1) {
+	if (t->busFree - t->cycles > PORT_BUSY + 1) {
 		t->busFree = t->cycles;
 	}
 	if (t->vdpFree - t->cycles > VDP_CYCLES + 1) {

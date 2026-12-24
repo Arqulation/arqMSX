@@ -15,7 +15,11 @@ the controller.
 - [x] The SCC (Arqulators')
 - [ ] Every cartridge in the set starts and answers input
 - [ ] The Z80 and VDP test programs
-- [ ] The TMS9918's access slots: a byte written too soon after the last is lost
+- [x] The TMS9918's access slots: bytes written or read too soon go wrong as measured on real MSXs, with Fast Video
+      Writes set to that. By default they all arrive, as on an MSX2: many games on tape are too fast for the chip
+- [x] A frame's flag set just as its status register is read is lost, on all three video chips
+- [x] Tests of the processors run on real machines: ZEXALL and ZEXDOC pass, and the turbo R's timing by openMSX's
+      r800-timing is within two counts of an FS-A1ST's, and a CALL's and an interrupt's by r800-irq within 6%
 - [ ] The undocumented mixes of its modes
 - [x] The on-screen keyboard (Arqulators'), and keys on the pad's buttons
 - [ ] A second cartridge, for the ones that work with another
