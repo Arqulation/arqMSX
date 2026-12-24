@@ -49,7 +49,7 @@ the controller.
       02644601 wants BASIC at 80 columns first, and 684FCFBF waits for F2 with nothing on the screen. Ten disks are
       given an MSX, which they need
 - [x] The MSX2's RAM in slot 3-2, as Philips's have it, with an international BIOS, and in 3-0 with a Japanese one: about 60
-      of 424 MSX disks stopped with it in 3-0. 17 want it in 3-3 and 3 in 3-0, which they're given (MSX2 Memory Slot)
+      of 424 MSX disks stopped with it in 3-0. 17 want it in 3-3 and 6 in 3-0, which they're given (MSX2 Memory Slot)
 - [x] The V9958, and the MSX2+ with its cartridges and Kanji BASIC, chosen for the disks made for it
 - [x] MSX-MUSIC on the YM2413 (Arqulators'), and Konami's sound cartridge with the SCC-I, for the 20 disks known to use it
 - [x] The FM-PAC, with the memory it saves games in
