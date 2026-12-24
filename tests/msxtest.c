@@ -1077,7 +1077,72 @@ static void tooFast(void) {
 	}
 }
 
+static uint8_t portB(uint8_t v) {
+	msxPortWrite(&o, 0xA0, 15), msxPortWrite(&o, 0xA1, v);
+	msxPortWrite(&o, 0xA0, 14);
+	return msxPortRead(&o, 0xA2) & 0x3F;
+}
+
+// A mouse's two moves, as pin 8 of its port asks for their halves
+static unsigned mouse(uint8_t port, int32_t gap) {
+	unsigned moves = 0;
+	for (int i = 0; i < 4; i++) {
+		o.m.clock += gap;
+		moves = moves << 4 | (portB((uint8_t) (0x0F | port | (i & 1 ? 0 : port ? 0x20 : 0x10))) & 15);
+	}
+	return moves;
+}
+
+static void devices(void) {
+	fresh();
+	int32_t const slow = (int32_t) (MSX_CRYSTAL / 100), quick = 600;
+	o.device[0] = MSX_MOUSE;
+	portB(0x0F);
+	msxMouse(&o, 0, 5, -3);
+	o.m.clock += slow;
+	CHECK(mouse(0, quick) == 0xFB03);  // (5 right and 3 up, the other way)
+	o.m.clock += slow;
+	CHECK(mouse(0, quick) == 0);
+	// A long move is told in parts
+	msxMouse(&o, 0, 200, 0);
+	o.m.clock += slow;
+	CHECK(mouse(0, quick) == 0x8100);
+	o.m.clock += slow;
+	CHECK(mouse(0, quick) == (unsigned) (uint8_t) -73 << 8);
+	// Left half read, it begins again; read without a rest, it goes on to the next
+	msxMouse(&o, 0, 1, 1);
+	o.m.clock += slow;
+	CHECK((portB(0x1F) & 15) == 15);
+	o.m.clock += slow;
+	CHECK((portB(0x0F) & 15) == 0);
+	o.joystick[0] = MSX_TRIGGER_B;
+	CHECK((portB(0x0F) & 0x30) == 0x10);
+	// And in the other port, whose lines are its own
+	o.joystick[0] = 0, o.device[0] = MSX_JOYSTICK, o.device[1] = MSX_MOUSE;
+	portB(0x4F);
+	msxMouse(&o, 1, -1, 2);
+	o.m.clock += slow;
+	CHECK(mouse(0x40, quick) == 0x01FE);
+	// The dial: counted while pin 8 is high, then shifted out by pin 6, its highest bit first
+	o.device[1] = MSX_JOYSTICK, o.device[0] = MSX_DIAL, o.m.dial = 0x155;
+	portB(0x0E);
+	portB(0x1E);
+	o.m.clock += (int32_t) (MSX_CRYSTAL / 1000);
+	CHECK(!(portB(0x1E) & 1));
+	o.m.clock += (int32_t) (MSX_CRYSTAL / 200);
+	unsigned count = 0;
+	for (int i = 0; i < 9; i++) {
+		count = count << 1 | (portB(0x1E) & 1);
+		portB(0x1F);
+	}
+	CHECK(count == 0x155);
+	CHECK(portB(0x1E) & 2);
+	o.joystick[0] = MSX_TRIGGER_A;
+	CHECK(!(portB(0x1E) & 2));
+}
+
 int main(void) {
+	devices();
 	cbios();
 	tooFast();
 	msx2();

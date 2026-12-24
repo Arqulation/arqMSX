@@ -114,7 +114,9 @@ static uint8_t psgPort(int port) {
 	uint8_t const b = msx->m.psg.regs[15];
 	int const n = b >> 6 & 1;
 	uint8_t lines = 0x3F;
-	if (!(b >> (4 + n) & 1)) {
+	if (msx->device[n]) {
+		lines = portLines(msx, n);
+	} else if (!(b >> (4 + n) & 1)) {
 		lines &= (uint8_t) ~msx->joystick[n];
 	}
 	lines &= (uint8_t) (0x0F | (b >> (2 * n) & 3) << 4);
@@ -715,6 +717,9 @@ void msxPortWrite(struct Msx* o, uint8_t port, uint8_t v) {
 		break;
 	case 0xA1:
 		msxSoundTo(o, m->clock);
+		if (m->psg.address == 15 && (o->device[0] || o->device[1])) {
+			portWrite(o, m->psg.regs[15], v);
+		}
 		msxPsgStore(&m->psg, m->psg.address, v);
 		break;
 	case 0xA8:
@@ -816,6 +821,7 @@ void msxRunFrame(struct Msx* o) {
 	if (o->tape) {
 		tapeFrame(o, frame);
 	}
+	portFrame(o, frame);
 	m->clock -= frame;
 	m->vdpClock -= frame;
 	m->soundClock -= frame;
@@ -1040,6 +1046,18 @@ struct MsxPad msxPadFor(uint32_t crc) {
 	return (struct MsxPad) { crc, -1, false, false };
 }
 
+int msxDeviceFor(uint32_t crc) {
+	// (each has been seen to follow it)
+	static const uint32_t mouse[] = {
+		0x0B47D718, 0x13D533A4, 0x2255AF44, 0x2FFB49C3, 0x325BB241, 0x33C37313, 0x3735F401, 0x3D319C50, 0x481D4290,
+		0x49502478, 0x4F69A06C, 0x576A52E2, 0x5BD0508C, 0x6E878ECE, 0x73F59C09, 0x9B447E70, 0x9F852807, 0xA3AB0257,
+		0xAA9B895F, 0xB7E86DAF, 0xD59783FA, 0xDAC04ED9, 0xE01BADEE, 0xE3B6DDD1,
+	};
+	static const uint32_t dial[] = { 0x00D36AF6, 0xC9A22DFC };
+	return isIn(mouse, sizeof(mouse) / sizeof(*mouse), crc) ? MSX_MOUSE :
+		isIn(dial, sizeof(dial) / sizeof(*dial), crc) ? MSX_DIAL : MSX_JOYSTICK;
+}
+
 bool msxInsert(struct Msx* o, int slot, const uint8_t* rom, size_t size, enum CartType type) {
 	return cartLoad(&o->cart[slot], rom, size, type);
 }
@@ -1149,6 +1167,7 @@ void msxPower(struct Msx* o) {
 		}
 		o->m2.rtc.left = (int32_t) MSX_CRYSTAL;
 	}
+	portPower(o);
 	z80Power(MOSFET_NMOS);
 	if (o->turbo) {
 		turboPower(o);
@@ -1290,6 +1309,7 @@ bool msxLoadState(struct Msx* o, const uint8_t* in, size_t size) {
 		}
 	}
 	m->irq = m->irq != 0;
+	portLoaded(o, frame);
 	if (o->disk) {
 		struct MsxDisk* const d = &o->d;
 		const uint8_t* const at = in + diskStateAt(o);

@@ -22,7 +22,7 @@ the controller.
       r800-timing is within two counts of an FS-A1ST's, and a CALL's and an interrupt's by r800-irq within 6%
 - [ ] The undocumented mixes of its modes
 - [x] The on-screen keyboard (Arqulators'), and keys on the pad's buttons
-- [x] What a game needs of the pad, for the 86 known to need something: the key that starts it, Q, A, O and P on the
+- [x] What a game needs of the pad, for the 101 known to need something: the key that starts it, Q, A, O and P on the
       D-pad, or joystick 2 (pads.inc)
 - [ ] A second cartridge, for the ones that work with another
 
@@ -34,7 +34,8 @@ the controller.
 - [x] The RP5C01 clock
 - [ ] The clock's settings kept between sessions
 - [ ] Every cartridge in the set starts and answers input
-- [ ] Paddles, the mouse and the trackball
+- [x] The mouse, and the dial sold with two games, plugged in by themselves for the games known to need them
+- [ ] Plain paddles and the trackball: nothing in the set is known to need them
 
 ## 3. Disks and MSX2+
 
@@ -63,7 +64,7 @@ the controller.
       1,294 were tried. 11 of them need the MSX's RAM in slot 2 and one needs an MSX2's, which they're given. These don't
       start: 883EE148, BFD0362D and EC823423 lack part of what they load; 24EC771B leaves interrupts without a handler,
       which 5399FD47, the same otherwise, has; CF7C9DE7 is for a Japanese machine, and stops on ours too
-- [x] The Kanji ROM, for the MSX2+ and the turbo R
+- [x] The Kanji ROM, for the MSX2, MSX2+ and turbo R
 - [x] The FS-A1GT's MIDI, as if nothing were plugged in: its status, timer and interrupt
 - [ ] Every turbo R disk to hand starts and answers input
       75 first disks were tried, and 61 start. These need DOS 2 but their boot sectors ask for DOS 1, so BASIC refuses their

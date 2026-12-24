@@ -42,6 +42,8 @@ enum { MSX_SOUND_MAX = MSX_LINE * TMS9918_LINES_PAL / (MSX_PSG_STEP * MSX_SAMPLE
 
 // A joystick's lines, as they're given to the machine; held is 1
 enum { MSX_UP = 0x01, MSX_DOWN = 0x02, MSX_LEFT = 0x04, MSX_RIGHT = 0x08, MSX_TRIGGER_A = 0x10, MSX_TRIGGER_B = 0x20 };
+enum MsxDevice { MSX_JOYSTICK, MSX_MOUSE, MSX_DIAL };
+enum { MSX_DIAL_LEAST = 110, MSX_DIAL_MOST = 380 };  // how far the dial turns
 
 // The keyboard's matrix: a key is its row times 8 and its bit (the international layout's legends)
 enum MsxKey {
@@ -64,6 +66,15 @@ enum { MSX_KEY_ROWS = MSX_KEYS / 8 };
 enum { MSX_MUTE_A = 1, MSX_MUTE_B = 2, MSX_MUTE_C = 4, MSX_MUTE_CLICK = 8, MSX_MUTE_CART = 16, MSX_MUTE_MUSIC = 32, MSX_MUTE_PCM = 64, MSX_MUTE_AUDIO = 128 };
 
 // What's saved: everything but the ROMs
+// A mouse's or a dial's part of a joystick port. When pin 8 last changed; the moves still to be told, the two being
+// told and which half of them; the dial's count as it goes, and the bits left of the last
+struct MsxPort {
+	int32_t changed;
+	int16_t moveX, moveY;
+	uint16_t count, shift;
+	uint8_t x, y, step, counting;
+};
+
 struct MsxMachine {
 	struct Z80 cpu;
 	struct Tms9918 vdp;
@@ -81,6 +92,8 @@ struct MsxMachine {
 	int32_t filterIn, filterOut;
 	uint8_t ram[0x10000];
 	struct CartState cart[2];
+	struct MsxPort port[2];
+	uint16_t dial;  // where it's turned to
 };
 
 // And the MSX2's own, saved after it
@@ -222,6 +235,9 @@ struct Msx {
 	bool pal;
 	int date[7];  // the MSX2's clock at power on: the year, month, day, weekday, hour, minute and second
 	struct Cart cart[2];
+	// What's in each joystick port. The mouse's and the dial's buttons are joystick's triggers; msxMouse and msxDial
+	// move them
+	uint8_t device[2];
 	uint8_t joystick[2];
 	uint8_t keys[MSX_KEY_ROWS];  // held is 1
 	uint8_t muted;
@@ -292,6 +308,12 @@ struct MsxPad {
 	bool second;   // whether the only joystick it takes is the second port's
 };
 struct MsxPad msxPadFor(uint32_t crc);
+// And what it needs in joystick port 1, an enum MsxDevice
+int msxDeviceFor(uint32_t crc);
+// Moves the mouse, right and down
+void msxMouse(struct Msx*, int port, int x, int y);
+// Turns the dial, to the right
+void msxDial(struct Msx*, int by);
 // A cartridge in slot 1 or 2 (0 or 1)
 bool msxInsert(struct Msx*, int slot, const uint8_t* rom, size_t size, enum CartType type);
 // Whether an FM-PAC is in a slot: it's MSX-MUSIC for any of the machines, and an MSX2's own is then taken away. It's

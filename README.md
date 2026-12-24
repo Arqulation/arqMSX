@@ -19,7 +19,7 @@ in its place from the system folder:
 | `MSX2P.ROM` and `MSX2PEXT.ROM` | An MSX2+'s, for its games on disk and the Computer option's MSX2+ |
 | `fs-a1gt_firmware.rom` | A turbo R's (Panasonic's FS-A1GT), all 4 MB: games for it on disk need it. Or its parts: `MSXTR.ROM`, `MSXTREXT.ROM`, `MSXTRMUS.ROM`, `MSXDOS23.ROM` and, if there, `MSXTROPT.ROM` |
 | `MSXKANJI.ROM` | An MSX2+'s Kanji BASIC, which a few of its games need |
-| `KANJI.ROM` or `fs-a1gt_kanjifont.rom` | The Kanji characters of an MSX2+ or turbo R |
+| `KANJI.ROM` or `fs-a1gt_kanjifont.rom` | The Kanji characters of a Japanese MSX2, MSX2+ or turbo R |
 | `MSX2PMUS.ROM` | MSX-MUSIC's, which a few games need for their FM music |
 | `FMPAC.ROM` | The FM-PAC's, for the MSX-MUSIC option's FM-PAC |
 | `PHILIPSDISK.ROM` or `DISK.ROM` | A floppy drive's, for games on disk (with an MSX2's two). `NATIONALDISK.ROM`, `MICROSOLDISK.ROM` and `PANASONICDISK.ROM` are used without either, and the last for the two disks known to need it |

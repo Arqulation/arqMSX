@@ -86,6 +86,13 @@ static inline bool tapeToStart(const struct Msx* o) {
 	return o->startTape && !o->cbios && o->c.waited <= TAPE_TYPE_AFTER;
 }
 
+// The mouse and the dial in the joystick ports (port.c): port B written, what they give, and the frame over
+void portPower(struct Msx*);
+void portLoaded(struct Msx*, int32_t frame);
+void portFrame(struct Msx*, int32_t frame);
+void portWrite(struct Msx*, uint8_t before, uint8_t now);
+uint8_t portLines(struct Msx*, int n);
+
 // The interrupts beside the VDP's
 static inline bool otherIrq(const struct Msx* o) {
 	return (o->turbo && turboIrq(o)) || audioIrq(o);

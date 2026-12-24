@@ -96,6 +96,14 @@ static struct retro_core_option_v2_definition optionDefinitions[] = {
 		"too, for games that read only the keyboard. Joystick: joystick 1 and the keys below. Keys: the "
 		"keyboard only, with joystick 1 unplugged.",
 		NULL, "input", { { "both", "Joystick and Keys" }, { "joystick", "Joystick" }, { "keys", "Keys" }, { NULL, NULL } }, "both" },
+	{ "arq_msx_port1", "Joystick Port 1", NULL,
+		"Auto: the mouse or the dial for games known to need it, else the joystick. Mouse: for others that can use one. "
+		"Dial: the controller sold with a few games that knock bricks out. Either is moved with a mouse, the sticks or the "
+		"D-pad; A and B are its buttons.",
+		NULL, "input", { { "auto", "Auto" }, { "joystick", "Joystick" }, { "mouse", "Mouse" }, { "dial", "Dial" }, { NULL, NULL } }, "auto" },
+	{ "arq_msx_mouse_speed", "Mouse Speed", NULL,
+		"How far the mouse or the dial goes for a move of yours, of a stick or of the D-pad.",
+		NULL, "input", { { "50", "50%" }, { "75", "75%" }, { "100", "100%" }, { "150", "150%" }, { "200", "200%" }, { NULL, NULL } }, "100" },
 	{ "arq_msx_osk", "On-Screen Keyboard", NULL,
 		"Select opens a keyboard over the picture. A presses a key, Y holds one down until it's pressed again, and "
 		"L and R change pages.",
@@ -184,6 +192,8 @@ enum { BUTTONS = sizeof(buttons) / sizeof(*buttons) };
 static int buttonKeys[BUTTONS];
 // What the game loaded is known to need of the pad
 static struct MsxPad gamePad = { 0, -1, false, false };
+static int gameDevice = MSX_JOYSTICK;
+static int mouseSpeed = 100;
 static bool letters;
 static bool joystickOn = true, cursorKeys = true, oskWanted = true;
 
@@ -221,7 +231,7 @@ static const struct OskPage numberPage = { "NUMBER PAD", numberKeys, sizeof(numb
 static void giveDescriptors(void) {
 	static const struct OskPage* const pages[] = { &keyboardPage, &numberPage };
 	oskUse(pages, loaded && oskWanted ? 2 : 0);
-	static struct retro_input_descriptor d[2 * 6 + BUTTONS + 2];
+	static struct retro_input_descriptor d[2 * 6 + BUTTONS + 4 + 2];
 	static char names[BUTTONS][24];
 	static const struct {
 		unsigned id;
@@ -233,7 +243,10 @@ static void giveDescriptors(void) {
 	unsigned n = 0;
 	for (unsigned port = 0; port < 2; port++) {
 		for (int i = 0; i < 6; i++) {
-			const char* const name = i == 4 && !port && cursorKeys ? "Trigger A / Space" : stick[i].name;
+			static const char* const mouse[] = { "Mouse Up", "Mouse Down", "Mouse Left", "Mouse Right", "Left Button", "Right Button" };
+			static const char* const dial[] = { "Up", "Down", "Turn Left", "Turn Right", "Button", "B" };
+			const char* const name = !port && msx.device[0] ? (msx.device[0] == MSX_MOUSE ? mouse : dial)[i] :
+				i == 4 && !port && cursorKeys ? "Trigger A / Space" : stick[i].name;
 			d[n++] = (struct retro_input_descriptor) { port, RETRO_DEVICE_JOYPAD, 0, stick[i].id, name };
 		}
 	}
@@ -243,6 +256,11 @@ static void giveDescriptors(void) {
 				snprintf(names[i], sizeof(names[i]), "Key: %s", k->name);
 				d[n++] = (struct retro_input_descriptor) { 0, RETRO_DEVICE_JOYPAD, 0, buttons[i].id, names[i] };
 			}
+		}
+	}
+	if (msx.device[0]) {
+		for (unsigned i = 0; i < 4; i++) {
+			d[n++] = (struct retro_input_descriptor) { 0, RETRO_DEVICE_ANALOG, i >> 1, i & 1, i & 1 ? "Move Up and Down" : "Move Left and Right" };
 		}
 	}
 	if (oskHas()) {
@@ -266,6 +284,11 @@ static void readOptions(void) {
 	const char* const controller = optionValue(environ_cb, "arq_msx_controller");
 	joystickOn = !controller || strcmp(controller, "keys");
 	cursorKeys = !controller || strcmp(controller, "joystick");
+	const char* const port1 = optionValue(environ_cb, "arq_msx_port1");
+	msx.device[0] = (uint8_t) (!port1 || !strcmp(port1, "auto") ? gameDevice : !strcmp(port1, "mouse") ? MSX_MOUSE :
+		!strcmp(port1, "dial") ? MSX_DIAL : MSX_JOYSTICK);
+	const char* const speed = optionValue(environ_cb, "arq_msx_mouse_speed");
+	mouseSpeed = speed && atoi(speed) > 0 ? atoi(speed) : 100;
 	oskWanted = !optionIs(environ_cb, "arq_msx_osk", "disabled");
 	for (int i = 0; i < BUTTONS; i++) {
 		buttonKeys[i] = keysOption(environ_cb, buttons[i].option, keyNames, buttons[i].key);
@@ -412,6 +435,33 @@ static void pressOsk(const struct OskKey* key) {
 	press((int) key->code);
 }
 
+// The mouse's or the dial's move this frame along an axis: a real mouse's, a stick's (finer near its middle) and the
+// D-pad's
+static int movedBy(unsigned axis, int pad) {
+	int v = input_state_cb(0, RETRO_DEVICE_MOUSE, 0, axis ? RETRO_DEVICE_ID_MOUSE_Y : RETRO_DEVICE_ID_MOUSE_X);
+	for (unsigned stick = 0; stick < 2 && !oskTakesPad(); stick++) {
+		int const at = input_state_cb(0, RETRO_DEVICE_ANALOG, stick, axis) / 328;  // to 100
+		int const past = at > 15 ? at - 15 : at < -15 ? at + 15 : 0;
+		v += past ? past * abs(past) * 7 / (85 * 85) + (past > 0 ? 1 : -1) : 0;
+	}
+	v += pad * 3;
+	int const scaled = v * mouseSpeed / 100;
+	return scaled ? scaled : (v > 0) - (v < 0);
+}
+
+static void movePort(const bool* pad) {
+	int const x = movedBy(0, pad[RETRO_DEVICE_ID_JOYPAD_RIGHT] - pad[RETRO_DEVICE_ID_JOYPAD_LEFT]);
+	int const y = movedBy(1, pad[RETRO_DEVICE_ID_JOYPAD_DOWN] - pad[RETRO_DEVICE_ID_JOYPAD_UP]);
+	if (msx.device[0] == MSX_MOUSE) {
+		msxMouse(&msx, 0, x, y);
+	} else {
+		msxDial(&msx, x);
+	}
+	msx.joystick[0] = (uint8_t) ((msx.joystick[0] & (MSX_TRIGGER_A | MSX_TRIGGER_B)) |
+		(input_state_cb(0, RETRO_DEVICE_MOUSE, 0, RETRO_DEVICE_ID_MOUSE_LEFT) ? MSX_TRIGGER_A : 0) |
+		(input_state_cb(0, RETRO_DEVICE_MOUSE, 0, RETRO_DEVICE_ID_MOUSE_RIGHT) ? MSX_TRIGGER_B : 0));
+}
+
 static void readInput(void) {
 	static const struct {
 		unsigned id;
@@ -450,7 +500,7 @@ static void readInput(void) {
 		for (int i = 0; i < 6; i++) {
 			if (pads[port][stick[i].id]) {
 				lines |= stick[i].line;
-				if (!port && cursorKeys && i < 5) {
+				if (!port && cursorKeys && i < 5 && (i == 4 || msx.device[0] != MSX_MOUSE)) {
 					press(stick[i].key);
 				}
 				if (!port && letters && i < 4) {
@@ -458,7 +508,10 @@ static void readInput(void) {
 				}
 			}
 		}
-		msx.joystick[port] = port || joystickOn ? lines : 0;
+		msx.joystick[port] = port || joystickOn || msx.device[0] ? lines : 0;
+	}
+	if (msx.device[0]) {
+		movePort(pads[0]);
 	}
 	msx.joystick[1] |= gamePad.second ? msx.joystick[0] : 0;
 	for (int i = 0; i < BUTTONS; i++) {
@@ -635,7 +688,7 @@ static bool loadTurbo(void) {
 	return good;
 }
 
-// The Kanji ROM of an MSX2+ or a turbo R
+// The Kanji ROM, which Japanese machines from the MSX2 on have
 static void loadKanji(void) {
 	static uint8_t kanji[0x40000];
 	static const char* const names[] = { "fs-a1gt_kanjifont.rom", "openmsx/fs-a1gt_kanjifont.rom", "KANJI.ROM", "KANJI.rom", "kanji.rom" };
@@ -815,9 +868,11 @@ static void setBiosFor(const char* path) {
 	bool const fromJapan = bios && !strcmp(bios, "japanese") ? true : bios && !strcmp(bios, "international") ? false : japanese(path);
 	int const first = fromJapan ? BIOS_JAPANESE : BIOS_INTERNATIONAL;
 	bool (*const load)(int) = msx2 ? loadBios2 : loadBios;
+	if (msx2) {
+		loadKanji();
+	}
 	if (plus && !cbios && loadBios2(BIOS_PLUS)) {
 		msx.plus = true;
-		loadKanji();
 		loadKanjiBasic();
 		return;
 	}
@@ -963,7 +1018,9 @@ bool retro_load_game(const struct retro_game_info* game) {
 		msxSetDiskRom(&msx, NULL, 0);
 	}
 	insertFmPac();
-	gamePad = msxPadFor(gameOnDisk ? firstDisk : gameOnTape ? tapesCrc() : msx.cart[0].crc);
+	uint32_t const crc = gameOnDisk ? firstDisk : gameOnTape ? tapesCrc() : msx.cart[0].crc;
+	gamePad = msxPadFor(crc);
+	gameDevice = msxDeviceFor(crc);
 	readOptions();
 	setMachine(gamePath);
 	if (gameOnDisk && !msx.disk) {

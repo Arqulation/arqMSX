@@ -27,6 +27,8 @@
 //   ANSWERS=2       looks too for a key that gets a game waiting at a menu to answer the pad, or Q, A, O and P
 //   BOTH=1          the pad is joystick 2 too, for ANSWERS
 //   GAME=crc        the pad is as the core has it for the game with this CRC-32, for ANSWERS
+//   DEVICE=n        what's in port 1: 1 a mouse, 2 a dial. INPUT moves it: "frame mouse x y", so far every frame from
+//                   then on, or "frame dial n"
 //   INPUT=file      lines "frame joy hex" or "frame key n held" from which joystick 1's lines (MSX_UP...)
 //                   or a key (enum MsxKey) change
 //   FRAMES=1        a line a frame: its number, and its picture's and sound's CRC-32
@@ -430,6 +432,9 @@ int main(int argc, char** argv) {
 		answers.letters = needs.letters, answers.second = needs.second;
 	}
 	answers.state = malloc(msxStateSize(&msx)), answers.disk = disk, answers.changes = changes, answers.changesSize = changesSize;
+	// What's in port 1, 1 a mouse and 2 a dial
+	int mouseX = 0, mouseY = 0;
+	msx.device[0] = (uint8_t) (getenv("DEVICE") ? atoi(getenv("DEVICE")) : 0);
 	int const shots = getenv("SHOTS") ? atoi(getenv("SHOTS")) : 0;
 	FILE* const input = getenv("INPUT") ? fopen(getenv("INPUT"), "r") : NULL;
 	FILE* const sound = argc > 5 ? fopen(argv[5], "wb") : NULL;
@@ -448,12 +453,16 @@ int main(int argc, char** argv) {
 				unsigned a = 0, b = 0;
 				if (sscanf(line, "%*d joy %x", &a) == 1) {
 					msx.joystick[0] = (uint8_t) a;
+				} else if (sscanf(line, "%*d mouse %d %d", &mouseX, &mouseY) == 2) {
+				} else if (sscanf(line, "%*d dial %u", &a) == 1) {
+					msxDial(&msx, (int) a - msx.m.dial);
 				} else if (sscanf(line, "%*d key %u %u", &a, &b) == 2 && a < MSX_KEYS) {
 					key((int) a, b);
 				}
 			}
 			at = fgets(line, sizeof(line), input) ? atoi(line) : frames;
 		}
+		msxMouse(&msx, 0, mouseX, mouseY);
 		if (playing) {
 			play(msx.tape ? frame - lastTape - 1 : frame);  // (300 frames after the tape was last listened to)
 		}
