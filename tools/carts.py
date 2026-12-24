@@ -35,7 +35,9 @@ ONE_GAME = {
 # bank with its own table of jumps; the RAM chip the list names for them is 2 KB.
 CORRECTED = {0xD8055F5F: ("CART_ASCII16_SRAM", 1), 0xB886D7F5: ("CART_ASCII16_SRAM", 1),
              # (and this one, listed as plain, sets all four of the SCC board's banks)
-             0x63084E71: ("CART_KONAMI_SCC", 0)}
+             0x63084E71: ("CART_KONAMI_SCC", 0),
+             # (one that's lost when an interrupt comes while it sets up its first song, and does on the Japanese MSX)
+             0xFA8F9BBC: ("CART_ASCII8", 0x40)}
 REPEATS, MSX2 = 0x80, 0x40  # cart.c's
 
 found, left = {}, {}
