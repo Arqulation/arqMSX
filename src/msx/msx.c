@@ -1072,8 +1072,8 @@ int msxRamPartFor(uint32_t crc) {
 // Disks that play on an MSX and stop on an MSX2, whichever part its RAM is in
 bool msxDiskWantsMsx(uint32_t crc) {
 	static const uint32_t disks[] = {
-		0x04B36C79, 0x37C55BB3, 0x58DE2F4D, 0x60FED079, 0x7262C09F, 0x8CCE9F21, 0x94C2822F, 0xA9C05807, 0xCF0C83BC,
-		0xF1C0D444,
+		0x04B36C79, 0x37C55BB3, 0x4982E03F, 0x4AE7652E, 0x4E08BD31, 0x51264160, 0x58DE2F4D, 0x60FED079, 0x7262C09F,
+		0x8CCE9F21, 0x94C2822F, 0xA9C05807, 0xCF0C83BC, 0xEE86DC5C, 0xF1C0D444,
 	};
 	return isIn(disks, sizeof(disks) / sizeof(*disks), crc);
 }
@@ -1094,8 +1094,8 @@ int msxDeviceFor(uint32_t crc) {
 	// (each has been seen to follow it)
 	static const uint32_t mouse[] = {
 		0x0B47D718, 0x13D533A4, 0x2255AF44, 0x2FFB49C3, 0x325BB241, 0x33C37313, 0x3735F401, 0x3D319C50, 0x481D4290,
-		0x49502478, 0x4F69A06C, 0x576A52E2, 0x5BD0508C, 0x6E878ECE, 0x73F59C09, 0x9B447E70, 0x9F852807, 0xA3AB0257,
-		0xAA9B895F, 0xB7E86DAF, 0xD59783FA, 0xDAC04ED9, 0xE01BADEE, 0xE3B6DDD1,
+		0x49502478, 0x4F69A06C, 0x576A52E2, 0x5BD0508C, 0x6E878ECE, 0x73F59C09, 0x961EC22B, 0x9B447E70, 0x9F852807,
+		0xA3AB0257, 0xAA9B895F, 0xB7E86DAF, 0xD59783FA, 0xDAC04ED9, 0xE01BADEE, 0xE3B6DDD1,
 	};
 	static const uint32_t dial[] = { 0x00D36AF6, 0xC9A22DFC };
 	return isIn(mouse, sizeof(mouse) / sizeof(*mouse), crc) ? MSX_MOUSE :
