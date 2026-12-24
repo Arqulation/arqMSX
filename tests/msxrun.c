@@ -12,6 +12,7 @@
 //   SUB=file        an MSX2 with this sub-ROM
 //   PLUS=1          that MSX2 an MSX2+ (whose BIOS and sub-ROM the two files should be)
 //   MSX2=1          an MSX2 with the C-BIOS built in
+//   RAMPART=n       the part of slot 3 that MSX2's RAM is in: 0, 2 or 3
 //   CART2=file      a cartridge in slot 2
 //   DISKROM=file    a floppy drive, by its interface's ROM
 //   DISK=file       the disk in it
@@ -378,6 +379,7 @@ int main(int argc, char** argv) {
 		free(rom);
 	}
 	msx.ramInSlot2 = getenv("RAM2") != NULL;
+	msx.ramPart = (uint8_t) (getenv("RAMPART") ? atoi(getenv("RAMPART")) : 0);
 	if (getenv("TAPE")) {
 		uint8_t* const image = readFile(getenv("TAPE"), &size);
 		struct ArqTape* const tape = image ? arqTapeOpen(image, size) : NULL;

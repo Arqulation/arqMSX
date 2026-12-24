@@ -198,9 +198,9 @@ struct Msx {
 	struct MsxAudio a;
 	struct MsxTape c;
 	struct MsxDisk d;
-	// MSX-MUSIC's ROM, in slot 3's fourth part: an MSX2 has it, with music set
+	// MSX-MUSIC's ROM, in slot 3: an MSX2 has it, with music set
 	uint8_t musicRom[0x4000];
-	// An MSX2+'s Kanji BASIC, after its sub-ROM in slot 3's second part, if it's given
+	// An MSX2+'s Kanji BASIC, after its sub-ROM in slot 3, if it's given
 	uint8_t kanjiBasic[0x8000];
 	bool hasKanjiBasic;
 	bool music;
@@ -211,7 +211,7 @@ struct Msx {
 	bool fastTape, startTape;
 	uint16_t tapeOn, tapeIn;  // the BIOS's routines for a header tone and a byte
 	uint8_t soundRam[CART_SOUND_RAM];  // the sound cartridge's, saved with it there
-	// The interface's ROM, in slot 3's third part on an MSX2 and slot 2 on an MSX; and the disks in its drives,
+	// The interface's ROM, in slot 3 on an MSX2 and slot 2 on an MSX; and the disks in its drives,
 	// which are whoever put them there's
 	uint8_t diskRom[0x4000];
 	bool disk;
@@ -225,6 +225,7 @@ struct Msx {
 	uint8_t bios[0xC000], subBios[0x4000];
 	bool cbios;       // its BIOS is C-BIOS
 	bool ramInSlot2;  // an MSX's RAM is there, as some makers had it, and not in slot 3 (with no cartridge or drive in 2)
+	uint8_t ramPart;  // which part of slot 3 an MSX2's RAM is in: 0, or 2 as in Philips's, or 3 as in a few
 	bool msx2, plus;  // an MSX2 or later, and the MSX2+ among them, with a V9958
 	bool turbo;       // and the turbo R among those
 	uint8_t* firmware;  // its ROMs, as its 4 MB have them, or the first 512 KB of that
@@ -300,6 +301,11 @@ bool msxWantsAudio(uint32_t crc);
 bool msxWantsSlot2(uint32_t crc);
 // Whether one wants more than 64 KB, which an MSX2 has
 bool msxTapeWantsMsx2(uint32_t crc);
+
+// The part of slot 3 that a disk's program looks for an international MSX2's RAM in (ramPart), and whether it needs an
+// MSX instead, by its CRC-32
+int msxRamPartFor(uint32_t crc);
+bool msxDiskWantsMsx(uint32_t crc);
 // What a game needs of the pad that others don't, by the same CRC-32s
 struct MsxPad {
 	uint32_t crc;

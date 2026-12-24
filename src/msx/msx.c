@@ -364,9 +364,22 @@ static inline bool diskPort(const struct Msx* o, uint8_t port) {
 
 // --- The memory
 
-// Slot 0 is the BIOS, 1 and 2 the cartridges, 3 the RAM. None is expanded but the MSX2's slot 3, whose first
-// part is the RAM, second the sub-ROM (and an MSX2+'s Kanji BASIC), third the floppy drive's and fourth MSX-MUSIC's; its register is at FFFF in all of them.
+// Slot 0 is the BIOS, 1 and 2 the cartridges, 3 the RAM. None is expanded but the MSX2's slot 3, whose register is
+// at FFFF in all of its parts.
 enum { SLOT_BIOS, SLOT_CART1, SLOT_CART2, SLOT_RAM };
+
+// What each of slot 3's parts holds: the RAM, the sub-ROM (and an MSX2+'s Kanji BASIC), the floppy drive's ROM and
+// MSX-MUSIC's, by the part the RAM is in: the first in most Japanese machines and the third in Philips's (the NMS 8250
+// and its kin, with the sub-ROM first and the drive's last). Sony's HB-F700P has it in the fourth.
+enum Part { PART_RAM, PART_SUB, PART_DISK, PART_MUSIC };
+
+static inline enum Part partAt(const struct Msx* o, unsigned page) {
+	static const uint8_t parts[4][4] = {
+		{ PART_RAM, PART_SUB, PART_DISK, PART_MUSIC }, { PART_RAM, PART_SUB, PART_DISK, PART_MUSIC },
+		{ PART_SUB, PART_MUSIC, PART_RAM, PART_DISK }, { PART_SUB, PART_MUSIC, PART_DISK, PART_RAM },
+	};
+	return (enum Part) parts[o->turbo ? 0 : o->ramPart & 3][o->m2.subslots >> (page * 2) & 3];
+}
 
 // Whether slot 2 has the RAM, on an MSX of the makers' who put it there
 static inline bool ramInSlot2(const struct Msx* o) {
@@ -385,7 +398,7 @@ static inline unsigned slotAt(const struct Msx* o, unsigned block) {
 // Whether the floppy drive's interface is what's there
 static inline bool diskSlot(const struct Msx* o, unsigned block) {
 	unsigned const slot = slotAt(o, block);
-	return o->disk && !o->turbo && (o->msx2 ? slot == SLOT_RAM && (o->m2.subslots >> (block & 6) & 3) == 2 : slot == SLOT_CART2);
+	return o->disk && !o->turbo && (o->msx2 ? slot == SLOT_RAM && partAt(o, block >> 1) == PART_DISK : slot == SLOT_CART2);
 }
 
 void msxMapMemory(struct Msx* o) {
@@ -409,16 +422,17 @@ void msxMapMemory(struct Msx* o) {
 			break;
 		case SLOT_RAM:
 			if (o->msx2) {
-				unsigned const page = block >> 1, sub = o->m2.subslots >> (page * 2) & 3;
+				unsigned const page = block >> 1;
+				enum Part const part = partAt(o, page);
 				o->readFrom[block] = NULL;
-				if (!sub) {
+				if (part == PART_RAM) {
 					o->readFrom[block] = o->writeTo[block] =
 						o->m2.ram + (o->m2.segment[page] * 0x4000u + (block & 1) * 0x2000u) % MSX2_RAM;
-				} else if (sub == 1 && !page) {
+				} else if (part == PART_SUB && !page) {
 					o->readFrom[block] = o->subBios + block * 0x2000;
-				} else if (sub == 1 && page < 3 && o->plus && o->hasKanjiBasic) {
+				} else if (part == PART_SUB && page < 3 && o->plus && o->hasKanjiBasic) {
 					o->readFrom[block] = o->kanjiBasic + (block - 2) * 0x2000;
-				} else if (sub == 3 && page == 1 && o->music && !msxHasFmPac(o)) {
+				} else if (part == PART_MUSIC && page == 1 && o->music && !msxHasFmPac(o)) {
 					o->readFrom[block] = o->musicRom + (block & 1) * 0x2000;
 				}
 				break;
@@ -1034,6 +1048,27 @@ bool msxTapeWantsMsx2(uint32_t crc) {
 	return crc == 0x5399FD47;
 }
 
+// Disks whose loaders set slot 3's register for the machine they were made on, or by its first part being the RAM
+int msxRamPartFor(uint32_t crc) {
+	static const uint32_t first[] = {
+		0x2D757773, 0x668685FA, 0xE5814AC4,
+	};
+	static const uint32_t fourth[] = {
+		0x02C44970, 0x301256E9, 0x439FBAB5, 0x5E386605, 0x69DF3813, 0x6BAE02D9, 0xB0FA7831, 0xB198FB54, 0xB67623FC,
+		0xBBE930E4, 0xCD87FD55, 0xD4405935, 0xDA04542F, 0xDC80CF50, 0xE4BF245F, 0xF01A0AF0, 0xF3CBD681,
+	};
+	return isIn(first, sizeof(first) / sizeof(*first), crc) ? 0 : isIn(fourth, sizeof(fourth) / sizeof(*fourth), crc) ? 3 : 2;
+}
+
+// Disks that play on an MSX and stop on an MSX2, whichever part its RAM is in
+bool msxDiskWantsMsx(uint32_t crc) {
+	static const uint32_t disks[] = {
+		0x04B36C79, 0x37C55BB3, 0x58DE2F4D, 0x60FED079, 0x7262C09F, 0x8CCE9F21, 0x94C2822F, 0xA9C05807, 0xCF0C83BC,
+		0xF1C0D444,
+	};
+	return isIn(disks, sizeof(disks) / sizeof(*disks), crc);
+}
+
 struct MsxPad msxPadFor(uint32_t crc) {
 	static const struct MsxPad games[] = {
 #include "pads.inc"
@@ -1184,7 +1219,7 @@ static size_t turboAt(const struct Msx* o) {
 }
 
 static char stateKind(const struct Msx* o) {
-	return o->turbo ? '4' : o->plus ? '3' : o->msx2 ? '2' : ramInSlot2(o) ? 'S' : '1';
+	return o->turbo ? '4' : o->plus ? '3' : o->msx2 ? (o->ramPart == 2 ? 'P' : o->ramPart == 3 ? 'Q' : '2') : ramInSlot2(o) ? 'S' : '1';
 }
 
 // Where MSX-MUSIC and the sound cartridge's RAM are in a state

@@ -32,6 +32,7 @@ static retro_log_printf_t logger;
 static struct Msx msx;
 static bool loaded;
 static bool gameOnDisk, gameOnTape;
+static uint32_t firstDisk;  // the CRC-32 of the disk the game started with
 static uint16_t colors[16];
 static uint16_t video[MSX2_WIDTH * MSX_HEIGHT];
 // The border's lines and dots left out at each edge
@@ -70,6 +71,11 @@ static struct retro_core_option_v2_definition optionDefinitions[] = {
 		"Where an MSX has its memory, which differed by maker. Auto: slot 3, or slot 2 for the games on tape known to need "
 		"it there. Slot 2: for another tape that stops as it starts. Applies on Restart.",
 		NULL, "system", { { "auto", "Auto" }, { "slot2", "Slot 2" }, { "slot3", "Slot 3" }, { NULL, NULL } }, "auto" },
+	{ "arq_msx_ram_part", "MSX2 Memory Slot", NULL,
+		"Where an MSX2 has its memory. Auto: slot 3-2 with an international BIOS, as Philips's have it, or where the game "
+		"is known to need it, and slot 3-0 with a Japanese one. Slot 3-3: for another game on disk that restarts or "
+		"stops as it loads. Applies on Restart.",
+		NULL, "system", { { "auto", "Auto" }, { "0", "Slot 3-0" }, { "2", "Slot 3-2" }, { "3", "Slot 3-3" }, { NULL, NULL } }, "auto" },
 	{ "arq_msx_region", "Region", NULL,
 		"Auto: 50 Hz for a game whose name has a European country or Europe and not Japan, else 60 Hz. NTSC: 60 "
 		"frames a second. PAL: 50 a second. Applies on Restart.",
@@ -610,6 +616,9 @@ static bool loadBios2(int kind) {
 		bool const good = bios && sub && bios[0] == 0xF3 && msx2SetBios(&msx, bios, size, sub, subSize);
 		free(bios), free(sub);
 		if (good) {
+			const char* const part = optionValue(environ_cb, "arq_msx_ram_part");
+			msx.ramPart = (uint8_t) (kind == BIOS_PLUS ? 0 : part && strcmp(part, "auto") ? atoi(part) :
+				kind == BIOS_JAPANESE ? 0 : msxRamPartFor(gameOnDisk ? firstDisk : 0));
 			return true;
 		}
 	}
@@ -716,7 +725,6 @@ static void loadKanjiBasic(void) {
 	}
 }
 
-static uint32_t firstDisk;  // the CRC-32 of the disk the game started with
 
 // The floppy drive, by its interface's ROM under its usual names
 static bool loadDiskRom(void) {
@@ -843,7 +851,7 @@ static void setBiosFor(const char* path) {
 	bool const cbios = optionIs(environ_cb, "arq_msx_bios", "cbios");
 	bool const known = gameOnDisk && (!model || !strcmp(model, "auto")) && msxWantsTurbo(firstDisk);
 	bool const msx2 = plus || (model && (!strcmp(model, "msx2") || !strcmp(model, "turbor"))) ? true : model && !strcmp(model, "msx") ? false :
-		gameOnDisk || (gameOnTape && msxTapeWantsMsx2(tapesCrc())) || msx.cart[0].msx2 || msxWantsAudio(msx.cart[0].crc) || (dot && !strcasecmp(dot, ".mx2"));
+		(gameOnDisk && !msxDiskWantsMsx(firstDisk)) || (gameOnTape && msxTapeWantsMsx2(tapesCrc())) || msx.cart[0].msx2 || msxWantsAudio(msx.cart[0].crc) || (dot && !strcasecmp(dot, ".mx2"));
 	// The MSX2's clock starts at the player's
 	time_t const now = time(NULL);
 	const struct tm* const t = localtime(&now);
@@ -884,6 +892,7 @@ static void setBiosFor(const char* path) {
 		return;
 	}
 	if (msx2) {
+		msx.ramPart = 0;
 		msx2SetCbios(&msx);
 	} else {
 		msxSetCbios(&msx);
