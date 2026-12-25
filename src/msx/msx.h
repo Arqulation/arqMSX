@@ -214,6 +214,7 @@ struct Msx {
 	// The tape in the recorder, its owner's (msxSetTape). Its bytes are to come at once, and it's to be started at BASIC
 	struct ArqTape* tape;
 	bool tooFast;  // a byte written to or read from an MSX's video chip too soon after another goes wrong, as it does in one
+	bool allSprites;  // a line's sprites past the 4 or 8 the video chip shows are drawn too
 	bool fastTape, startTape;
 	uint16_t tapeOn, tapeIn;  // the BIOS's routines for a header tone and a byte
 	uint8_t soundRam[CART_SOUND_RAM];  // the sound cartridge's, saved with it there

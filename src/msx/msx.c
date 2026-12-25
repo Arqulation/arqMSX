@@ -62,6 +62,7 @@ static int32_t vdpRow(const struct Msx* o, uint32_t y) {
 #define TMS9918_SYNC(o) vdpSync(o)
 #define TMS9918_ACCESS(o) ((o)->m.vdpAccess)
 #define TMS9918_TOO_FAST(o) ((o)->tooFast)
+#define TMS9918_ALL_SPRITES(o) ((o)->allSprites)
 #define TMS9918_AHEAD(o) ((o)->m.vdpClock - (o)->m.clock)
 #include "tms9918.inc"
 
@@ -79,6 +80,7 @@ static int32_t vdp2Row(const struct Msx* o, int y) {
 #define V9938_ROW(o, y) vdp2Row(o, y)
 #define V9938_IRQ(o, level) ((o)->m.irq = (level))
 #define V9938_FRAME(o) ((void) (o))
+#define V9938_ALL_SPRITES(o) ((o)->allSprites)
 #include "v9938.inc"
 
 static void vdpRunTo(struct Msx* o, int32_t clock) {

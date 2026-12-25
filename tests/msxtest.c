@@ -1201,10 +1201,63 @@ static void devices(void) {
 	CHECK(!(portB(0x1E) & 2));
 }
 
+// Ten sprites of 8 dots side by side on lines 51 to 58, one overlapping another: how many of their dots are drawn, and the
+// chip's status
+static int spriteDots(bool v9938, uint8_t mode0, uint8_t mode1, uint32_t attributes, uint32_t colors, bool all, uint8_t* status) {
+	static const uint8_t cart[0x2000] = { 'A', 'B' };
+	msxUnload(&o);
+	memset(&o, 0, sizeof(o));
+	v9938 ? msx2SetCbios(&o) : msxSetBios(&o, bios, sizeof(bios), NULL, 0);
+	CHECK(msxInsert(&o, 0, cart, sizeof(cart), CART_PLAIN));
+	msxPower(&o);
+	o.allSprites = all;
+	uint8_t* const vram = v9938 ? o.m2.vdp.vram : o.m.vdp.vram;
+	memset(vram, 0, 0x4000);
+	#define REG(r, v) (msxPortWrite(&o, 0x99, (uint8_t) (v)), msxPortWrite(&o, 0x99, 0x80 | (r)))
+	REG(0, mode0), REG(1, mode1), REG(7, 1);
+	REG(2, 6), REG(3, 0x80), REG(4, 0), REG(5, attributes >> 7), REG(6, 0x1800 >> 11);
+	memset(vram + 0x1800, 0xFF, 8);
+	for (unsigned i = 0; i < 10; i++) {
+		uint8_t const sprite[4] = { 50, (uint8_t) (i == 9 ? 64 : i * 16), 0, 15 };
+		memcpy(vram + attributes + i * 4, sprite, 4);
+		memset(vram + colors + i * 16, 15, 16);
+	}
+	vram[attributes + 40] = colors ? 216 : 208;
+	o.m.cpu.pc = 0x100, o.m.cpu.iff1 = 0;
+	uint8_t const loop[] = { 0x18, 0xFE };
+	msxPortWrite(&o, 0xAB, 0x82), msxPortWrite(&o, 0xA8, 0xFF);
+	for (unsigned i = 0; i < 2; i++) {
+		msxBusWrite(&o, (uint16_t) (0xC100 + i), loop[i]);
+	}
+	o.m.cpu.pc = 0xC100;
+	msxPortRead(&o, 0x99);
+	msxRunFrame(&o), msxRunFrame(&o);
+	*status = msxPortRead(&o, 0x99);
+	int dots = 0;
+	for (int i = 0; !v9938 && i < MSX_WIDTH * MSX_HEIGHT; i++) {
+		dots += o.picture[i] == 15;
+	}
+	for (int i = 0; v9938 && i < MSX2_WIDTH * MSX_HEIGHT; i++) {
+		dots += o.picture2[i] == 0x7FFF;
+	}
+	return v9938 ? dots / 2 : dots;
+}
+
+static void allSprites(void) {
+	uint8_t chip, more;
+	CHECK(spriteDots(false, 0, 0x40, 0x1B00, 0, false, &chip) == 4 * 64);
+	CHECK(spriteDots(false, 0, 0x40, 0x1B00, 0, true, &more) == 9 * 64);
+	CHECK(chip == more && (chip & 0x7F) == 0x44);
+	CHECK(spriteDots(true, 0, 0x40, 0x1B00, 0, false, &chip) == 4 * 64);
+	CHECK(spriteDots(true, 0, 0x40, 0x1B00, 0, true, &more) == 9 * 64);
+	CHECK(chip == more && (chip & 0x7F) == 0x44);
+}
+
 int main(void) {
 	devices();
 	cbios();
 	tooFast();
+	allSprites();
 	msx2();
 	timing();
 	ports();

@@ -158,6 +158,10 @@ static struct retro_core_option_v2_definition optionDefinitions[] = {
 		"Holds Ctrl as a game on disk starts, which frees the memory kept for a second drive. Auto: for games known "
 		"to need it. On: for another that asks for Ctrl at power on or reset, or runs out of memory. Applies on Restart.",
 		NULL, "media", { { "auto", "Auto" }, { "enabled", "On" }, { "disabled", "Off" }, { NULL, NULL } }, "auto" },
+	{ "arq_msx_sprite_limit", "Sprite Limit", NULL,
+		"The video chip shows at most 4 sprites on a line, or 8 in most MSX2 games, so crowded scenes flicker. None draws "
+		"them all, against the hardware: a few games hide things with the limit, and those will show.",
+		NULL, "advanced", { { "hardware", "4 or 8 a Line (Hardware)" }, { "none", "None" }, { NULL, NULL } }, "hardware" },
 	{ "arq_msx_fast_writes", "Fast Video Writes", NULL,
 		"Some MSX games send the video chip bytes faster than many MSXs could take them. All Arrive: none is lost, as "
 		"on an MSX2. As on an MSX: those too fast damage the picture, as Texas Instruments' chip had it.",
@@ -321,6 +325,7 @@ static void readOptions(void) {
 		{ "arq_msx_channel_music", MSX_MUTE_MUSIC }, { "arq_msx_channel_pcm", MSX_MUTE_PCM }, { "arq_msx_channel_audio", MSX_MUTE_AUDIO },
 	};
 	msx.tooFast = optionIs(environ_cb, "arq_msx_fast_writes", "real");
+	msx.allSprites = optionIs(environ_cb, "arq_msx_sprite_limit", "none");
 	msx.fastTape = !optionIs(environ_cb, "arq_msx_tape_loading", "real");
 	msx.drives.quick = msx.turboDrives.quick = !optionIs(environ_cb, "arq_msx_disk_loading", "real");
 	msx.muted = 0;
