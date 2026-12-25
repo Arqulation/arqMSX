@@ -73,9 +73,8 @@ static struct retro_core_option_v2_definition optionDefinitions[] = {
 		"it there. Slot 2: for another tape that stops as it starts. Applies on Restart.",
 		NULL, "system", { { "auto", "Auto" }, { "slot2", "Slot 2" }, { "slot3", "Slot 3" }, { NULL, NULL } }, "auto" },
 	{ "arq_msx_ram_part", "MSX2 Memory Slot", NULL,
-		"Where an MSX2 has its memory. Auto: slot 3-2 with an international BIOS, as Philips's have it, or where the game "
-		"is known to need it, and slot 3-0 with a Japanese one, but for a few. Slot 3-3: for another game on disk that restarts or "
-		"stops as it loads. Applies on Restart.",
+		"Where an MSX2 has its memory. Auto: slot 3-2, as Philips's have it, or where the game is known to "
+		"need it. Slot 3-0 or 3-3: for another game on disk that restarts or stops as it loads. Applies on Restart.",
 		NULL, "system", { { "auto", "Auto" }, { "0", "Slot 3-0" }, { "2", "Slot 3-2" }, { "3", "Slot 3-3" }, { NULL, NULL } }, "auto" },
 	{ "arq_msx_region", "Region", NULL,
 		"Auto: 50 Hz for a game whose name has a European country or Europe and not Japan, else 60 Hz. NTSC: 60 "
@@ -722,7 +721,7 @@ static bool loadBios2(int kind) {
 		if (good) {
 			const char* const part = optionValue(environ_cb, "arq_msx_ram_part");
 			msx.ramPart = (uint8_t) (kind == BIOS_PLUS ? 0 : part && strcmp(part, "auto") ? atoi(part) :
-				msxRamPartFor(gameOnDisk ? firstDisk : 0, kind == BIOS_JAPANESE));
+				msxRamPartFor(gameOnDisk ? firstDisk : 0));
 			return true;
 		}
 	}
