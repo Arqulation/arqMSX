@@ -212,7 +212,8 @@ static void mappers(void) {
 // Every kind of cartridge at every size it takes, its state and the machine's filled with random bytes,
 // loaded and run on: built with the sanitizers, a read outside anything stops it
 static void states(void) {
-	uint8_t* const state = malloc(msxStateSize(&o) + sizeof(struct MsxMusic));  // (the FM-PAC's has it too)
+	// (the FM-PAC's has its music too, and a flash chip's what's written to it)
+	uint8_t* const state = malloc(msxStateSize(&o) + sizeof(struct MsxMusic) + FLASH_HEADER + flashParts(CART_ASCII16X) * 0x10000);
 	uint32_t seed = 1;
 	for (int type = CART_PLAIN; type < CART_SOUND; type++) {
 		for (size_t size = 0x2000; size <= sizeof(rom); size *= 2) {
@@ -1283,12 +1284,81 @@ static void mix(void) {
 	CHECK(abs(counts[1] * 2 - counts[0] * 3) < 6 && abs(counts[2] - counts[0] * 3) < 6);
 }
 
+// A flash cartridge: erased and written as its data sheet says, kept in a state, and its ROM as it was
+static void flash(void) {
+	static struct CartState s;
+	static uint8_t state[0x200000];
+	for (int kind = 0; kind < 2; kind++) {
+		bool const wide = !kind;
+		fresh();
+		for (size_t i = 0; i < 0x80000; i++) {
+			rom[i] = (uint8_t) (i >> 13 ^ i);
+		}
+		CHECK(msxInsert(&o, 0, rom, 0x80000, wide ? CART_ASCII16X : CART_FLASH_SCC));
+		struct Cart* const c = &o.cart[0];
+		cartReset(c, &s);
+		uint16_t const one = wide ? 0x4AAA : 0x4555, two = wide ? 0x4555 : 0x42AA, page = wide ? 0x6000 : 0x5000;
+		#define FLASH(a, v) cartWrite(c, &s, (uint16_t) (a), (uint8_t) (v))
+		#define READ(a) (cartBlock(c, &s, (a) >> 13) ? cartBlock(c, &s, (a) >> 13)[(a) & 0x1FFF] : cartRead(c, &s, (uint16_t) (a)))
+		FLASH(page, 0);
+		FLASH(one, 0xAA), FLASH(two, 0x55), FLASH(one, 0x90);
+		CHECK(READ(0x4000) == 1 && READ(wide ? 0x4002 : 0x4001) == (wide ? 0x7E : 0xA4));
+		FLASH(0x4000, 0xF0);
+		CHECK(READ(0x4005) == 5);
+		uint8_t const last = wide ? 0x1C : 0x38;  // the bank the last 64 KB begin with
+		FLASH(one, 0xAA), FLASH(two, 0x55), FLASH(one, 0x80), FLASH(one, 0xAA), FLASH(two, 0x55);
+		FLASH(page, last), FLASH(0x4000, 0x30);
+		// (the bank's register is in the chip's address space too, so its write ended the command)
+		FLASH(one, 0xAA), FLASH(two, 0x55), FLASH(one, 0x80), FLASH(one, 0xAA), FLASH(two, 0x55), FLASH(0x4000, 0x30);
+		CHECK(READ(0x4005) == 0xFF && READ(0x5FFF) == 0xFF);
+		FLASH(one, 0xAA), FLASH(two, 0x55), FLASH(one, 0xA0), FLASH(0x4005, 0x5A);
+		FLASH(one, 0xAA), FLASH(two, 0x55), FLASH(one, 0xA0), FLASH(0x4005, 0xF3);
+		CHECK(READ(0x4005) == 0x52 && READ(0x4006) == 0xFF);
+		if (wide) {
+			FLASH(one, 0xAA), FLASH(two, 0x55), FLASH(0x4000, 0x25), FLASH(0x4000, 2);
+			FLASH(0x4010, 1), FLASH(0x4011, 2), FLASH(0x4012, 3), FLASH(0x4000, 0x29);
+			CHECK(READ(0x4010) == 1 && READ(0x4011) == 2 && READ(0x4012) == 3 && READ(0x4013) == 0xFF);
+		}
+		CHECK(rom[0x70005] == c->rom[0x70005]);
+		FLASH(page, 0);
+		CHECK(READ(0x4005) == 5);
+		CHECK(msxStateSize(&o) <= sizeof(state));
+		msxSaveState(&o, state);
+		c->flash[FLASH_HEADER + 5] = 0;
+		CHECK(msxLoadState(&o, state, msxStateSize(&o)) && c->flash[FLASH_HEADER + 5] == 0x52);
+	}
+}
+
+// A light gun over a white square on black: it sees it once the beam has passed, and for 26 lines
+static void gun(void) {
+	fresh();
+	o.device[0] = MSX_GUNSTICK;
+	o.gunX = 100, o.gunY = 100;
+	memset(o.picture, 1, sizeof(o.picture));
+	for (int y = 98; y < 103; y++) {
+		memset(o.picture + y * MSX_WIDTH + 98, 15, 5);
+	}
+	int seen = 0;
+	for (int line = 0; line < 150; line++) {
+		o.m.vdp.io.vcounter = (uint16_t) line, o.m.vdp.stage = 3, o.m.vdpClock = o.m.clock + 1;
+		seen += msxLight(&o);
+	}
+	CHECK(seen == 5 + 25);
+	o.gunX = 150;
+	o.m.vdp.io.vcounter = 85;
+	CHECK(!msxLight(&o));
+	o.gunX = -1;
+	CHECK(!msxLight(&o));
+}
+
 int main(void) {
 	devices();
 	cbios();
 	tooFast();
 	allSprites();
 	mix();
+	flash();
+	gun();
 	msx2();
 	timing();
 	ports();

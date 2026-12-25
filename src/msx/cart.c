@@ -25,7 +25,7 @@ static const struct Known known[] = {
 static const char* const typeNames[CART_TYPES] = {
 	"none", "plain", "ascii8", "ascii16", "ascii8_sram", "ascii16_sram", "konami", "konami_scc", "konami_sram", "konami_dac",
 	"fixed15", "bank4045", "halves", "bank8000", "bank8000_2", "bank0000", "multi_25", "multi_80", "multi_90", "multi_126", "write_once",
-	"swapped", "scrambled", "fmpac", "ascii16x", "sound",
+	"swapped", "scrambled", "fmpac", "ascii16x", "flash_scc", "sound",
 };
 
 const char* cartTypeName(enum CartType type) {
@@ -178,6 +178,7 @@ static bool sizeFits(enum CartType type, uint32_t size) {
 	case CART_ASCII8: case CART_ASCII8_SRAM: case CART_KONAMI: case CART_KONAMI_SCC: case CART_SCRAMBLED:
 	case CART_WRITE_ONCE: case CART_MULTI_25: case CART_MULTI_80: return size >= 0x8000 && size <= 256 * 0x2000;
 	case CART_ASCII16X: return size >= 0x8000 && size <= CART_ROM_MAX;
+	case CART_FLASH_SCC: return size == 0x80000;
 	default: return size >= 0x8000 && size <= 256 * 0x4000;
 	}
 }
@@ -222,7 +223,8 @@ bool cartLoad(struct Cart* c, const uint8_t* rom, size_t size, enum CartType typ
 			bool const plain = c->type == CART_PLAIN;
 			c->start = plain ? known[middle].arg & 3 : 0;
 			c->repeats = known[middle].arg & REPEATS;
-			c->sramSize = plain ? 0 : (known[middle].arg & (FOR_MSX2 - 1)) * 0x800u;
+			c->psg = c->type == CART_FLASH_SCC && (known[middle].arg & 1);
+			c->sramSize = plain || c->type == CART_FLASH_SCC ? 0 : (known[middle].arg & (FOR_MSX2 - 1)) * 0x800u;
 			c->msx2 = known[middle].arg & FOR_MSX2;
 			c->known = true;
 			break;
@@ -275,6 +277,14 @@ bool cartLoad(struct Cart* c, const uint8_t* rom, size_t size, enum CartType typ
 		cartUnload(c);
 		return false;
 	}
+	if (flashParts(c->type)) {
+		c->flashSize = FLASH_HEADER + flashParts(c->type) * 0x10000;
+		c->flash = calloc(1, c->flashSize);
+		if (!c->flash) {
+			cartUnload(c);
+			return false;
+		}
+	}
 	if (c->type == CART_SWAPPED || c->type == CART_SCRAMBLED) {
 		static const uint8_t swapped[8] = { 7, 6, 5, 4, 3, 1, 0, 2 }, scrambled[8] = { 6, 2, 4, 0, 1, 5, 7, 3 };
 		c->scrambled = malloc(whole);
@@ -292,6 +302,7 @@ bool cartLoad(struct Cart* c, const uint8_t* rom, size_t size, enum CartType typ
 void cartUnload(struct Cart* c) {
 	free(c->rom);
 	free(c->scrambled);
+	free(c->flash);
 	memset(c, 0, sizeof(*c));
 }
 
@@ -300,9 +311,10 @@ void cartReset(const struct Cart* c, struct CartState* s) {
 	memset(s->bank, 0, sizeof(s->bank));
 	s->flags = 0;
 	s->dac = 0x80;
+	s->flashStep = s->flashMode = 0;
 	sccChipPower(&s->scc);
 	switch (c->type) {
-	case CART_KONAMI: case CART_KONAMI_SCC: case CART_MULTI_80: case CART_WRITE_ONCE: case CART_SOUND:
+	case CART_KONAMI: case CART_KONAMI_SCC: case CART_MULTI_80: case CART_WRITE_ONCE: case CART_SOUND: case CART_FLASH_SCC:
 		memcpy(s->bank, counted, 4);
 		break;
 	case CART_KONAMI_SRAM:
@@ -323,6 +335,7 @@ void cartLoaded(const struct Cart* c, struct CartState* s) {
 	if (c->type == CART_FMPAC) {
 		s->bank[0] &= 3, s->flags &= 0x11;
 	}
+	flashLoaded(s);
 	sccChipLoaded(&s->scc);
 }
 
@@ -399,8 +412,10 @@ const uint8_t* cartBlock(const struct Cart* c, const struct CartState* s, unsign
 	case CART_ASCII16X: {
 		// Each bank shows again two pages on: A15 isn't looked at
 		unsigned const page = ~block >> 1 & 1;
-		return rom16(c, s->bank[page] | s->bank[2 + page] << 8, block);
+		return flashBlock(c, s, (uint32_t) (s->bank[page] | s->bank[2 + page] << 8) << 14 | (block & 1u) << 13);
 	}
+	case CART_FLASH_SCC:
+		return !middle || (block == 4 && (s->bank[2] & 0x3F) == 0x3F) ? NULL : flashBlock(c, s, s->bank[n] * 0x2000u);
 	case CART_KONAMI:
 		// The banks show again in the other two pages, A14 and A15 not both looked at
 		return rom8(c, s->bank[block < 2 ? block : middle ? n : block - 4]);
@@ -451,6 +466,15 @@ const uint8_t* cartBlock(const struct Cart* c, const struct CartState* s, unsign
 	}
 }
 
+// Where in the flash chip an address is by the banks
+static uint32_t flashAt(const struct Cart* c, const struct CartState* s, uint16_t address) {
+	if (c->type == CART_FLASH_SCC) {
+		return s->bank[(address >> 13) - 2] * 0x2000u + (address & 0x1FFF);
+	}
+	unsigned const page = ~address >> 14 & 1;
+	return (uint32_t) (s->bank[page] | s->bank[2 + page] << 8) << 14 | (address & 0x3FFF);
+}
+
 uint8_t cartRead(const struct Cart* c, struct CartState* s, uint16_t address) {
 	switch (c->type) {
 	case CART_KONAMI_SCC:
@@ -458,6 +482,11 @@ uint8_t cartRead(const struct Cart* c, struct CartState* s, uint16_t address) {
 			return cartSccAt(c, s, address) ? sccChipRead(&s->scc, address) : rom8(c, s->bank[2])[address & 0x1FFF];
 		}
 		return 0xFF;
+	case CART_ASCII16X:
+		return flashRead(c, s, flashAt(c, s, address));
+	case CART_FLASH_SCC:
+		return address < 0x4000 || address >= 0xC000 ? 0xFF : cartSccAt(c, s, address) ? sccChipRead(&s->scc, address) :
+			flashRead(c, s, flashAt(c, s, address));
 	case CART_SOUND:
 		if (address < 0x4000 || address >= 0xC000) {
 			return 0xFF;
@@ -524,12 +553,23 @@ bool cartWrite(const struct Cart* c, struct CartState* s, uint16_t address, uint
 		return false;
 	case CART_ASCII16X: {
 		// XX1P MMMM XXXX XXXX: the page, and the bank's upper bits
+		bool const flashed = flashWrite(c, s, flashAt(c, s, address), data);
 		if (!(address & 0x2000)) {
-			return false;
+			return flashed;
 		}
 		unsigned const page = address >> 12 & 1;
 		bool const upper = setBank(s, 2 + page, address >> 8 & 15);
-		return setBank(s, page, data) || upper;
+		return setBank(s, page, data) || upper || flashed;
+	}
+	case CART_FLASH_SCC: {
+		if (address < 0x4000 || address >= 0xC000) {
+			return false;
+		}
+		if (cartSccAt(c, s, address)) {
+			sccChipWrite(&s->scc, address, data);  // (the flash chip sees it too)
+		}
+		bool const flashed = flashWrite(c, s, flashAt(c, s, address), data);
+		return ((address & 0x1800) == 0x1000 && setBank(s, block - 2, data)) || flashed;
 	}
 	case CART_FMPAC:
 		// (The machine has its sound chip, at 7FF4 and 7FF5)

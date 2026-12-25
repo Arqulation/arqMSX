@@ -109,6 +109,39 @@ static void vdpSync(struct Msx* o) {
 
 // The joysticks' lines, which the PSG's port B chooses between and drives: a joystick's common line is the
 // port's pin 8, so it answers only with that low, and pins 6 and 7 can be held low
+// Whether a light gun held at a point of the picture sees light: something bright was drawn within five dots of it from
+// a line to 26 lines ago (as measured on a real one by NYYRIKKI, by openMSX's manual)
+bool msxLight(struct Msx* o) {
+	enum { REACH = 5, LINES = 26 };
+	if (o->gunX < 0) {
+		return false;
+	}
+	vdpSync(o);
+	int const lines = o->pal ? TMS9918_LINES_PAL : TMS9918_LINES_NTSC;
+	int now = o->msx2 ? o->m2.vdp.line - (o->m2.vdp.reg[9] & 2 ? 29 : 2) : o->m.vdp.io.vcounter + MSX_BORDER;
+	now -= !o->msx2 && now >= lines ? lines : 0;
+	for (int y = o->gunY - REACH; y <= o->gunY + REACH; y++) {
+		if (y < 0 || y >= MSX_HEIGHT || y >= now || y < now - LINES) {
+			continue;
+		}
+		for (int x = o->gunX - REACH; x <= o->gunX + REACH; x++) {
+			int const dx = x - o->gunX, dy = y - o->gunY;
+			if (x < 0 || x >= MSX_WIDTH || dx * dx + dy * dy > REACH * REACH) {
+				continue;
+			}
+			if (o->msx2) {
+				unsigned const c = o->picture2[y * MSX2_WIDTH + x * 2];
+				if ((c >> 10 & 31) * 299 + (c >> 5 & 31) * 587 + (c & 31) * 114 >= 22 * 1000) {
+					return true;
+				}
+			} else if (0xCC80 >> o->picture[y * MSX_WIDTH + x] & 1) {
+				return true;  // (cyan, the yellows, gray and white: 0.67 and more of white's luminance)
+			}
+		}
+	}
+	return false;
+}
+
 static uint8_t psgPort(int port) {
 	if (port) {
 		return 0xFF;
@@ -243,8 +276,10 @@ void msxSoundTo(struct Msx* o, int32_t clock) {
 	if (o->turbo && !(o->muted & MSX_MUTE_PCM)) {
 		steady += (o->t.heard - 0x80) * PCM_LEVEL;
 	}
-	uint8_t level[3];
+	bool const second = o->cart[0].psg || o->cart[1].psg;
+	uint8_t level[3], cartLevel[3];
 	msxPsgLevels(&m->psg, level);
+	msxPsgLevels(&m->cartPsg, cartLevel);
 	int32_t side, sum = levelSum(o, level, &side);
 	while (steps) {
 		unsigned run = MSX_SAMPLE_STEPS - (unsigned) m->sampleSteps;
@@ -257,6 +292,23 @@ void msxSoundTo(struct Msx* o, int32_t clock) {
 		int32_t const before = m->sampleSum, sideBefore = m->sideSum;
 		m->sampleSum += (sum + steady) * (int32_t) run;
 		m->sideSum += side * (int32_t) run;
+		if (second) {
+			int32_t area = 0;
+			for (unsigned left = run; left;) {
+				unsigned ran = msxPsgSkip(&m->cartPsg, left, 7);
+				if (!ran) {
+					msxPsgStep(&m->cartPsg, cartLevel);
+					ran = 1;
+				}
+				area += (levels[cartLevel[0]] + levels[cartLevel[1]] + levels[cartLevel[2]]) * (int32_t) ran;
+				left -= ran;
+			}
+			if (!(o->muted & MSX_MUTE_CART)) {
+				int32_t const v = louder(o, MSX_MIX_CART, area);
+				m->sampleSum += v;
+				m->sideSum += aside(o, MSX_MIX_CART, v);
+			}
+		}
 		if (music) {
 			int32_t const area = musicRun(&o->f, (int32_t) run * MSX_PSG_STEP);
 			if (!(o->muted & MSX_MUTE_MUSIC)) {
@@ -674,6 +726,9 @@ uint8_t msxPortRead(struct Msx* o, uint8_t port) {
 		return msxVdpDataRead(o);
 	case 0x99:
 		return msxVdpStatus(o);
+	case 0x12:
+		return !o->cart[0].psg && !o->cart[1].psg ? 0xFF : m->cartPsg.address > 13 ? m->cartPsg.regs[m->cartPsg.address] :
+			msxPsgLoad(&m->cartPsg, m->cartPsg.address);
 	case 0xA2:
 		// The joysticks are read whichever way register 7 has the port, as in the chips that most MSXs have the PSG
 		// in: with an AY-3-8910's own way a game that sets it to FF would see its triggers held for ever, and wait
@@ -775,6 +830,13 @@ void msxPortWrite(struct Msx* o, uint8_t port, uint8_t v) {
 		break;
 	case 0x99:
 		msxVdpControl(o, v);
+		break;
+	case 0x10:
+		m->cartPsg.address = v & 15;
+		break;
+	case 0x11:
+		msxSoundTo(o, m->clock);
+		msxPsgStore(&m->cartPsg, m->cartPsg.address, v);
 		break;
 	case 0xA0:
 		m->psg.address = v & 15;
@@ -1195,8 +1257,11 @@ int msxDeviceFor(uint32_t crc) {
 		0xA3AB0257, 0xAA9B895F, 0xB7E86DAF, 0xD59783FA, 0xDAC04ED9, 0xE01BADEE, 0xE3B6DDD1,
 	};
 	static const uint32_t dial[] = { 0x00D36AF6, 0xC9A22DFC };
+	// (these two kinds by MAME's software list)
+	static const uint32_t gunstick[] = { 0x0CB203BB, 0x22A9DB2C, 0x7207239A, 0x8DE38F01, 0xA8D056D6 };
 	return isIn(mouse, sizeof(mouse) / sizeof(*mouse), crc) ? MSX_MOUSE :
-		isIn(dial, sizeof(dial) / sizeof(*dial), crc) ? MSX_DIAL : MSX_JOYSTICK;
+		isIn(dial, sizeof(dial) / sizeof(*dial), crc) ? MSX_DIAL : isIn(gunstick, sizeof(gunstick) / sizeof(*gunstick), crc) ? MSX_GUNSTICK :
+		crc == 0x2526E568 ? MSX_LASER : MSX_JOYSTICK;
 }
 
 bool msxInsert(struct Msx* o, int slot, const uint8_t* rom, size_t size, enum CartType type) {
@@ -1248,6 +1313,7 @@ void msxReset(struct Msx* o) {
 	m->irq = 0;
 	m->vdpClock = m->clock;
 	msxPsgPower(&m->psg);
+	msxPsgPower(&m->cartPsg);
 	m->portA = m->portC = 0;
 	m->control = 0x9B;
 	memset(&o->f, 0, sizeof(o->f));
@@ -1345,8 +1411,12 @@ static size_t soundRamAt(const struct Msx* o) {
 	return tapeAt(o) + (o->tape ? sizeof(struct MsxTape) : 0);
 }
 
-static size_t diskStateAt(const struct Msx* o) {
+static size_t flashStateAt(const struct Msx* o) {
 	return soundRamAt(o) + (hasSoundCart(o) ? CART_SOUND_RAM : 0);
+}
+
+static size_t diskStateAt(const struct Msx* o) {
+	return flashStateAt(o) + o->cart[0].flashSize + o->cart[1].flashSize;
 }
 
 static bool hasPanasonicDisk(const struct Msx* o) {
@@ -1388,6 +1458,11 @@ void msxSaveState(const struct Msx* o, uint8_t* out) {
 	if (hasSoundCart(o)) {
 		memcpy(out + soundRamAt(o), o->soundRam, CART_SOUND_RAM);
 	}
+	for (int n = 0, at = 0; n < 2; at += (int) o->cart[n++].flashSize) {
+		if (o->cart[n].flash) {
+			memcpy(out + flashStateAt(o) + at, o->cart[n].flash, o->cart[n].flashSize);
+		}
+	}
 	if (o->disk) {
 		uint8_t* const at = out + diskStateAt(o);
 		memcpy(at, &o->d, sizeof(o->d));
@@ -1427,7 +1502,8 @@ bool msxLoadState(struct Msx* o, const uint8_t* in, size_t size) {
 		o->pal = o->m2.vdp.reg[9] & 2;
 	}
 	msxPsgLoaded(&m->psg);
-	m->psg.address &= 15;
+	msxPsgLoaded(&m->cartPsg);
+	m->psg.address &= 15, m->cartPsg.address &= 15;
 	// (An MSX2's frame is measured from the VDP's clock, so that's seen to first)
 	if (m->vdpClock < -MSX_LINE || m->vdpClock > MSX_LINE * (TMS9918_LINES_PAL + 1)) {
 		m->vdpClock = 0;
@@ -1495,6 +1571,11 @@ bool msxLoadState(struct Msx* o, const uint8_t* in, size_t size) {
 	}
 	if (hasSoundCart(o)) {
 		memcpy(o->soundRam, in + soundRamAt(o), CART_SOUND_RAM);
+	}
+	for (int n = 0, at = 0; n < 2; at += (int) o->cart[n++].flashSize) {
+		if (o->cart[n].flash) {
+			memcpy(o->cart[n].flash, in + flashStateAt(o) + at, o->cart[n].flashSize);
+		}
 	}
 	cartLoaded(&o->cart[0], &m->cart[0]);
 	cartLoaded(&o->cart[1], &m->cart[1]);

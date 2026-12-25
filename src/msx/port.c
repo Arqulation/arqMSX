@@ -98,6 +98,14 @@ uint8_t portLines(struct Msx* o, int n) {
 		uint8_t const byte = p->step & 2 ? p->y : p->x;
 		return (uint8_t) ((p->step & 1 ? byte & 15 : byte >> 4) | (~o->joystick[n] & (MSX_TRIGGER_A | MSX_TRIGGER_B)));
 	}
+	// MHT Ingenieros's Gunstick, whose light is on pin 2 and trigger on 6, both low; and ASCII's Terminator Laser, whose
+	// light is on 6, high, and trigger on 7
+	if (o->device[n] == MSX_GUNSTICK) {
+		return (uint8_t) (0x3F & ~(msxLight(o) ? MSX_DOWN : 0) & ~(o->joystick[n] & MSX_TRIGGER_A));
+	}
+	if (o->device[n] == MSX_LASER) {
+		return (uint8_t) (0x0F | (msxLight(o) ? MSX_TRIGGER_A : 0) | (o->joystick[n] & MSX_TRIGGER_A ? 0 : MSX_TRIGGER_B));
+	}
 	dialTo(o, n);
 	return (uint8_t) (0x3C | (o->joystick[n] & MSX_TRIGGER_A ? 0 : 2) | p->shift >> 8);
 }

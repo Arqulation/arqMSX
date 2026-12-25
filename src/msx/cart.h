@@ -33,7 +33,8 @@ enum CartType {
 	CART_SWAPPED,         // plain, three data lines exchanged when bit 2 of a write says so
 	CART_SCRAMBLED,       // 8 KB banks, its data lines scrambled once its program has started
 	CART_FMPAC,           // the FM-PAC: MSX-MUSIC, 16 KB banks of ROM and the 8 KB games are saved in
-	CART_ASCII16X,        // ASCII's 16 KB banks up to 4096 of them, on a flash chip (which this doesn't write to)
+	CART_ASCII16X,        // ASCII's 16 KB banks up to 4096 of them, on a flash chip that games save in (flash.c)
+	CART_FLASH_SCC,       // Konami's with the SCC on a flash chip, whose last 64 KB its game saves in
 	CART_SOUND,           // no ROM: Konami's sound cartridge, 128 KB of RAM and the SCC-I
 	CART_TYPES,
 };
@@ -45,6 +46,7 @@ struct CartState {
 	uint8_t bank[4];
 	uint8_t flags;   // what a kind keeps beside its banks (cart.c)
 	uint8_t dac;
+	uint8_t flashStep, flashMode, flashLeft;  // where the flash chip is in a command, and what it reads as
 	struct Scc scc;
 	uint8_t sram[CART_SRAM_MAX];
 };
@@ -55,6 +57,7 @@ struct Cart {
 	bool repeats;        // a plain one that shows all over its slot, its upper address lines not looked at
 	bool known;          // found in the table, not guessed
 	bool msx2;           // one for the MSX2, or (guessed) one with an MSX2's instructions in it
+	bool psg;            // a PSG of its own on it, at ports 10 to 12
 	bool usesDisk;       // it calls the disk system, at F37D
 	uint32_t crc;        // of the file as it came
 	uint8_t* ram;        // CART_SOUND's, the machine's to keep
@@ -62,7 +65,19 @@ struct Cart {
 	uint8_t* scrambled;  // CART_SWAPPED's and CART_SCRAMBLED's other reading of it
 	uint32_t size, fileSize;
 	uint32_t sramSize;
+	uint8_t* flash;      // what's been written to the flash chip, flashSize bytes
+	uint32_t flashSize;
 };
+
+// What a cartridge on a flash chip keeps: FLASH_HEADER bytes, then its parts of 64 KB
+enum { FLASH_HEADER = 16 };
+unsigned flashParts(enum CartType type);
+// An address of the chip's: the 8 KB it's in, NULL while the chip isn't simply read; a byte; and one written, true if
+// what the blocks read from may have changed
+const uint8_t* flashBlock(const struct Cart*, const struct CartState*, uint32_t offset);
+uint8_t flashRead(const struct Cart*, const struct CartState*, uint32_t offset);
+bool flashWrite(const struct Cart*, struct CartState*, uint32_t offset, uint8_t data);
+void flashLoaded(struct CartState*);
 
 // Copies the ROM and finds what kind it is, unless type says (CART_NONE: find it). False for one that's
 // empty, too large or of a size its kind can't have.
@@ -82,7 +97,7 @@ bool cartWrite(const struct Cart*, struct CartState*, uint16_t address, uint8_t 
 // A write to an I/O port, the same way
 bool cartOut(const struct Cart*, struct CartState*, uint8_t port, uint8_t data);
 static inline bool cartHasScc(const struct Cart* c) {
-	return c->type == CART_KONAMI_SCC || c->type == CART_SOUND;
+	return c->type == CART_KONAMI_SCC || c->type == CART_SOUND || c->type == CART_FLASH_SCC;
 }
 // Whether an address is the SCC's now: the machine brings the sound up to date before it's used
 static inline bool cartSccAt(const struct Cart* c, const struct CartState* s, uint16_t address) {
@@ -90,7 +105,7 @@ static inline bool cartSccAt(const struct Cart* c, const struct CartState* s, ui
 		return s->flags & 0x20 ? address >= 0xB800 && address < 0xBFFE && (s->bank[3] & 0x80) :
 			(address & 0xF800) == 0x9800 && (s->bank[2] & 0x3F) == 0x3F;
 	}
-	return c->type == CART_KONAMI_SCC && (address & 0xF800) == 0x9800 && (s->bank[2] & 0x3F) == 0x3F;
+	return (c->type == CART_KONAMI_SCC || c->type == CART_FLASH_SCC) && (address & 0xF800) == 0x9800 && (s->bank[2] & 0x3F) == 0x3F;
 }
 // The SCC run on: the sum of its output
 int32_t cartSccRun(struct CartState*, uint32_t clocks);

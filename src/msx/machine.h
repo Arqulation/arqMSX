@@ -34,6 +34,7 @@ void turboReset(struct Msx*);
 void turboLoaded(struct Msx*, int32_t frame);
 // The R800 until runUntil, or it's switched off
 void turboRun(struct Msx*);
+bool msxLight(struct Msx* o);
 void msxMidiOut(struct Msx* o, int32_t clock, uint8_t byte);
 // The MIDI's timer: its next tick as a clock of this frame, for runUntil; those there have been; and its interrupt
 int32_t turboTimerDue(const struct Msx*);

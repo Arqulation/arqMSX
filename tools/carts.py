@@ -15,7 +15,7 @@ KINDS = {
     "ascii8": "CART_ASCII8", "ascii16": "CART_ASCII16", "ascii8_sram": "CART_ASCII8_SRAM",
     "ascii16_sram": "CART_ASCII16_SRAM", "konami": "CART_KONAMI", "konami_scc": "CART_KONAMI_SCC",
     "synthesizer": "CART_KONAMI_DAC", "korean_25in1": "CART_MULTI_25", "korean_80in1": "CART_MULTI_80",
-    "msxwrite": "CART_ASCII16",
+    "msxwrite": "CART_ASCII16", "sunrise_scc": "CART_FLASH_SCC",
     "korean_90in1": "CART_MULTI_90", "korean_126in1": "CART_MULTI_126",
 }
 # The boards the lists name after the one game on them, by the CRC-32 of that name
@@ -38,6 +38,8 @@ CORRECTED = {0xD8055F5F: ("CART_ASCII16_SRAM", 1), 0xB886D7F5: ("CART_ASCII16_SR
              0x63084E71: ("CART_KONAMI_SCC", 0),
              # (one that's lost when an interrupt comes while it sets up its first song, and does on the Japanese MSX)
              0xFA8F9BBC: ("CART_ASCII8", 0x40)}
+# The flash board with a PSG of its own on it (1), by openMSX's list of cartridges
+OWN_PSG = {0x492B06B8}
 REPEATS, MSX2 = 0x80, 0x40  # cart.c's
 
 found, left = {}, {}
@@ -67,6 +69,7 @@ for name in ("msx1_cart", "msx2_cart"):
             continue
         crc = int(roms[0].get("crc"), 16)
         kind, arg = CORRECTED.get(crc, (kind, arg))
+        arg |= crc in OWN_PSG
         if name == "msx2_cart" and crc not in found:
             arg |= MSX2
         elif crc in found:

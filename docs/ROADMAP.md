@@ -37,6 +37,8 @@ the controller.
 - [ ] Every cartridge in the set starts and answers input
 - [x] The mouse, and the dial sold with two games, plugged in by themselves for the games known to need them
 - [x] An Arabic MSX2, for 36477F60, which restarts on any other. (F5427547, made for one too, runs without)
+- [x] The Gunstick and the Terminator Laser, for the six titles that need one
+- [x] Flash chips that games save in: ASCII16-X's board, and Konami's SCC banks on an AM29F040B
 - [ ] Plain paddles and the trackball: nothing in the set is known to need them
 
 ## 3. Disks and MSX2+
@@ -58,6 +60,7 @@ the controller.
 - [x] MSX-MUSIC on the YM2413 (Arqulators'), and Konami's sound cartridge with the SCC-I, for the 20 disks known to use it
 - [x] The FM-PAC, with the memory it saves games in
       5B89BC9D and 9F92F165 stop with it in; they run without it, which is how it starts
+- [x] A folder as a disk, named by an .m3u
 - [x] Track images (.dmk), for disks whose format a .dsk can't hold
 
 ## 4. turbo R and the rest
@@ -72,6 +75,10 @@ the controller.
       which 5399FD47, the same otherwise, has; CF7C9DE7 is for a Japanese machine, and stops on ours too
 - [x] The Kanji ROM, for the MSX2, MSX2+ and turbo R
 - [x] The FS-A1GT's MIDI, as if nothing were plugged in: its status, timer and interrupt
+- [x] The sprites past a line's limit, a faster CPU, other colors, volumes and stereo, as options
+- [ ] The Moonsound (YMF278), for four titles
+- [ ] The V9990, for four titles
+- [ ] Hard disks
 - [ ] Every turbo R disk to hand starts and answers input
       75 first disks were tried, and 61 start. These need DOS 2 but their boot sectors ask for DOS 1, so BASIC refuses their
       commands, as the machine would: 3DAB74D6, 65F9BAA0, 7ECA8AC2, 81F23EAE, CB11589A, 85E05982, B6CD052D.

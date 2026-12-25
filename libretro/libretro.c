@@ -133,8 +133,9 @@ static struct retro_core_option_v2_definition optionDefinitions[] = {
 	{ "arq_msx_port1", "Joystick Port 1", NULL,
 		"Auto: the mouse or the dial for games known to need it, else the joystick. Mouse: for others that can use one. "
 		"Dial: the controller sold with a few games that knock bricks out. Either is moved with a mouse, the sticks or the "
-		"D-pad; A and B are its buttons.",
-		NULL, "input", { { "auto", "Auto" }, { "joystick", "Joystick" }, { "mouse", "Mouse" }, { "dial", "Dial" }, { NULL, NULL } }, "auto" },
+		"D-pad; A and B are its buttons. Gunstick and Terminator Laser: the light guns, for Spanish games and one Japanese.",
+		NULL, "input", { { "auto", "Auto" }, { "joystick", "Joystick" }, { "mouse", "Mouse" }, { "dial", "Dial" },
+			{ "gunstick", "Gunstick" }, { "laser", "Terminator Laser" }, { NULL, NULL } }, "auto" },
 	{ "arq_msx_mouse_speed", "Mouse Speed", NULL,
 		"How far the mouse or the dial goes for a move of yours, of a stick or of the D-pad.",
 		NULL, "input", { { "50", "50%" }, { "75", "75%" }, { "100", "100%" }, { "150", "150%" }, { "200", "200%" }, { NULL, NULL } }, "100" },
@@ -157,11 +158,18 @@ static struct retro_core_option_v2_definition optionDefinitions[] = {
 	KEY_OPTION("r2", "R2", "N"),
 	KEY_OPTION("l3", "L3", "Esc"),
 	KEY_OPTION("r3", "R3", "F5"),
+	{ "arq_msx_gun_aim", "Light Gun Aim", NULL,
+		"Pointer: a mouse, a touch, the sticks or the D-pad move the aim, and a touch, the mouse's button or A shoots. Light Gun: a "
+		"real one.",
+		NULL, "input_guns", { { "pointer", "Pointer" }, { "lightgun", "Light Gun" }, { NULL, NULL } }, "pointer" },
+	{ "arq_msx_crosshair", "Light Gun Crosshair", NULL,
+		"Shows a cross where the light gun points.",
+		NULL, "input_guns", SWITCH_VALUES, "enabled" },
 	{ "arq_msx_mapper", "Cartridge Type", NULL,
 		"Auto: known cartridges by their contents, others by what their program does. The rest are for a "
 		"cartridge that Auto gets wrong. Applies when the game is next loaded.",
 		NULL, "media", { { "auto", "Auto" }, { "plain", "Plain ROM" }, { "ascii8", "ASCII 8K" }, { "ascii16", "ASCII 16K" },
-			{ "ascii8_sram", "ASCII 8K with SRAM" }, { "ascii16_sram", "ASCII 16K with SRAM" }, { "ascii16x", "ASCII16-X" }, { "konami", "Konami" },
+			{ "ascii8_sram", "ASCII 8K with SRAM" }, { "ascii16_sram", "ASCII 16K with SRAM" }, { "ascii16x", "ASCII16-X" }, { "flash_scc", "Konami SCC with Flash" }, { "konami", "Konami" },
 			{ "konami_scc", "Konami SCC" }, { NULL, NULL } }, "auto" },
 	{ "arq_msx_autostart", "Start Tapes", NULL,
 		"Types the command that loads a tape once BASIC is ready. Off: type it yourself. Applies on Restart.",
@@ -209,6 +217,7 @@ static struct retro_core_option_v2_category categories[] = {
 	{ "audio_channels", "Audio: Channels", "How loud each sound chip is, and from which side." },
 	{ "input", "Input", "What controller 1 is." },
 	{ "input_keys", "Input: Keys", "The keys controller 1's other buttons press." },
+	{ "input_guns", "Input: Light Guns and Mice", "How a light gun is aimed." },
 	{ "media", "Media and Saves", "The cartridge in the slot, tapes and the floppy drive." },
 	{ "advanced", "Advanced", "Switches to mute sound channels, for ripping music." },
 	{ NULL, NULL, NULL },
@@ -236,6 +245,11 @@ static int buttonKeys[BUTTONS];
 // What the game loaded is known to need of the pad
 static struct MsxPad gamePad = { 0, -1, false, false };
 static int gameDevice = MSX_JOYSTICK;
+static bool realGun, crosshair;
+
+static bool hasGun(void) {
+	return msx.device[0] == MSX_GUNSTICK || msx.device[0] == MSX_LASER;
+}
 static int mouseSpeed = 100;
 static bool letters;
 static bool joystickOn = true, cursorKeys = true, oskWanted = true;
@@ -287,8 +301,9 @@ static void giveDescriptors(void) {
 	for (unsigned port = 0; port < 2; port++) {
 		for (int i = 0; i < 6; i++) {
 			static const char* const mouse[] = { "Mouse Up", "Mouse Down", "Mouse Left", "Mouse Right", "Left Button", "Right Button" };
+			static const char* const gun[] = { "Aim Up", "Aim Down", "Aim Left", "Aim Right", "Light Gun Trigger", "B" };
 			static const char* const dial[] = { "Up", "Down", "Turn Left", "Turn Right", "Button", "B" };
-			const char* const name = !port && msx.device[0] ? (msx.device[0] == MSX_MOUSE ? mouse : dial)[i] :
+			const char* const name = !port && msx.device[0] ? (hasGun() ? gun : msx.device[0] == MSX_MOUSE ? mouse : dial)[i] :
 				i == 4 && !port && cursorKeys ? "Trigger A / Space" : stick[i].name;
 			d[n++] = (struct retro_input_descriptor) { port, RETRO_DEVICE_JOYPAD, 0, stick[i].id, name };
 		}
@@ -382,7 +397,10 @@ static void readOptions(void) {
 	cursorKeys = !controller || strcmp(controller, "joystick");
 	const char* const port1 = optionValue(environ_cb, "arq_msx_port1");
 	msx.device[0] = (uint8_t) (!port1 || !strcmp(port1, "auto") ? gameDevice : !strcmp(port1, "mouse") ? MSX_MOUSE :
-		!strcmp(port1, "dial") ? MSX_DIAL : MSX_JOYSTICK);
+		!strcmp(port1, "dial") ? MSX_DIAL : !strcmp(port1, "gunstick") ? MSX_GUNSTICK : !strcmp(port1, "laser") ? MSX_LASER : MSX_JOYSTICK);
+	msx.device[1] = hasGun() ? msx.device[0] : MSX_JOYSTICK;
+	realGun = optionIs(environ_cb, "arq_msx_gun_aim", "lightgun");
+	crosshair = !optionIs(environ_cb, "arq_msx_crosshair", "disabled");
 	const char* const speed = optionValue(environ_cb, "arq_msx_mouse_speed");
 	mouseSpeed = speed && atoi(speed) > 0 ? atoi(speed) : 100;
 	oskWanted = !optionIs(environ_cb, "arq_msx_osk", "disabled");
@@ -544,8 +562,7 @@ static void pressOsk(const struct OskKey* key) {
 
 // The mouse's or the dial's move this frame along an axis: a real mouse's, a stick's (finer near its middle) and the
 // D-pad's
-static int movedBy(unsigned axis, int pad) {
-	int v = input_state_cb(0, RETRO_DEVICE_MOUSE, 0, axis ? RETRO_DEVICE_ID_MOUSE_Y : RETRO_DEVICE_ID_MOUSE_X);
+static int moved(int v, unsigned axis, int pad) {
 	for (unsigned stick = 0; stick < 2 && !oskTakesPad(); stick++) {
 		int const at = input_state_cb(0, RETRO_DEVICE_ANALOG, stick, axis) / 328;  // to 100
 		int const past = at > 15 ? at - 15 : at < -15 ? at + 15 : 0;
@@ -556,7 +573,60 @@ static int movedBy(unsigned axis, int pad) {
 	return scaled ? scaled : (v > 0) - (v < 0);
 }
 
+static int stickMove(unsigned axis, int pad) {
+	return moved(0, axis, pad);
+}
+
+static int movedBy(unsigned axis, int pad) {
+	return moved(input_state_cb(0, RETRO_DEVICE_MOUSE, 0, axis ? RETRO_DEVICE_ID_MOUSE_Y : RETRO_DEVICE_ID_MOUSE_X), axis, pad);
+}
+
+// Where the light gun points: a real one, or a mouse or a touch, or moved by the sticks and the D-pad from there
+static void aimGun(const bool* pad) {
+	static int16_t lastX, lastY;
+	unsigned const device = realGun ? RETRO_DEVICE_LIGHTGUN : RETRO_DEVICE_POINTER;
+	int16_t const x = input_state_cb(0, device, 0, realGun ? RETRO_DEVICE_ID_LIGHTGUN_SCREEN_X : RETRO_DEVICE_ID_POINTER_X);
+	int16_t const y = input_state_cb(0, device, 0, realGun ? RETRO_DEVICE_ID_LIGHTGUN_SCREEN_Y : RETRO_DEVICE_ID_POINTER_Y);
+	bool const down = input_state_cb(0, device, 0, realGun ? RETRO_DEVICE_ID_LIGHTGUN_TRIGGER : RETRO_DEVICE_ID_POINTER_PRESSED);
+	int const width = MSX_WIDTH - 2 * cropX, height = MSX_HEIGHT - 2 * cropY;
+	bool const off = x == -0x8000 || y == -0x8000 || (realGun && input_state_cb(0, device, 0, RETRO_DEVICE_ID_LIGHTGUN_IS_OFFSCREEN));
+	if (realGun || (!off && (down || x != lastX || y != lastY))) {
+		msx.gunX = (int16_t) (off ? -1 : cropX + ((int32_t) x + 0x7FFF) * (width - 1) / 0xFFFE);
+		msx.gunY = (int16_t) (cropY + ((int32_t) y + 0x7FFF) * (height - 1) / 0xFFFE);
+		lastX = x, lastY = y;
+	}
+	if (!realGun) {
+		int const toX = msx.gunX + stickMove(0, pad[RETRO_DEVICE_ID_JOYPAD_RIGHT] - pad[RETRO_DEVICE_ID_JOYPAD_LEFT]);
+		int const toY = msx.gunY + stickMove(1, pad[RETRO_DEVICE_ID_JOYPAD_DOWN] - pad[RETRO_DEVICE_ID_JOYPAD_UP]);
+		msx.gunX = (int16_t) (toX < cropX ? cropX : toX >= cropX + width ? cropX + width - 1 : toX);
+		msx.gunY = (int16_t) (toY < cropY ? cropY : toY >= cropY + height ? cropY + height - 1 : toY);
+	}
+	bool const pulled = down || pad[RETRO_DEVICE_ID_JOYPAD_A] || input_state_cb(0, RETRO_DEVICE_MOUSE, 0, RETRO_DEVICE_ID_MOUSE_LEFT);
+	msx.joystick[0] = msx.joystick[1] = pulled ? MSX_TRIGGER_A : 0;
+}
+
+// A cross where it points, light over dark and dark over light
+static void drawCrosshair(unsigned width, unsigned height) {
+	int const wide = msx.msx2 ? 2 : 1, atX = msx.gunX - cropX, atY = msx.gunY - cropY;
+	for (int d = -5; d <= 5; d++) {
+		for (int way = 0; way < 2; way++) {
+			int const x = atX + (way ? 0 : d), y = atY + (way ? d : 0);
+			if ((d >= -1 && d <= 1) || msx.gunX < 0 || y < 0 || y >= (int) height || x < 0 || x * wide >= (int) width) {
+				continue;
+			}
+			for (int i = 0; i < wide; i++) {
+				uint16_t* const p = &video[(unsigned) y * width + (unsigned) (x * wide + i)];
+				*p = 2 * (*p >> 11) + (*p >> 5 & 63) + 2 * (*p & 31) > 93 ? 0x0000 : 0xFFFF;
+			}
+		}
+	}
+}
+
 static void movePort(const bool* pad) {
+	if (hasGun()) {
+		aimGun(pad);
+		return;
+	}
 	int const x = movedBy(0, pad[RETRO_DEVICE_ID_JOYPAD_RIGHT] - pad[RETRO_DEVICE_ID_JOYPAD_LEFT]);
 	int const y = movedBy(1, pad[RETRO_DEVICE_ID_JOYPAD_DOWN] - pad[RETRO_DEVICE_ID_JOYPAD_UP]);
 	if (msx.device[0] == MSX_MOUSE) {
@@ -608,7 +678,7 @@ static void readInput(void) {
 		for (int i = 0; i < 6; i++) {
 			if (pads[port][stick[i].id]) {
 				lines |= stick[i].line;
-				if (!port && cursorKeys && i < 5 && (i == 4 || msx.device[0] != MSX_MOUSE)) {
+				if (!port && cursorKeys && i < 5 && (i == 4 || (msx.device[0] != MSX_MOUSE && !hasGun()))) {
 					press(stick[i].key);
 				}
 				if (!port && letters && i < 4) {
@@ -822,6 +892,9 @@ void retro_run(void) {
 		for (unsigned x = 0; x < width; x++) {
 			out[x] = colors[in[x] & 15];
 		}
+	}
+	if (hasGun() && crosshair) {
+		drawCrosshair(width, height);
 	}
 	oskDraw(video, width, width, height);
 	video_cb(video, width, height, width * sizeof(uint16_t));
@@ -1299,7 +1372,7 @@ static bool openDisks(const struct retro_game_info* game, const char* extensions
 	size_t size = 0;
 	uint8_t* const blank = blankDisk(&size);
 	struct DisksGame const how = { .extensions = extensions, .cylinders = MSX_CYLINDERS, .heads = 2, .insert = insertDisk,
-		.blank = blank, .blankSize = size, .blankAlone = blankAlone };
+		.blank = blank, .blankSize = size, .blankAlone = blankAlone, .folders = true };
 	bool const good = blank && disksOpen(environ_cb, logger, game, &how);
 	free(blank);
 	return good;
@@ -1541,10 +1614,11 @@ bool retro_unserialize(const void* data, size_t size) {
 void* retro_get_memory_data(unsigned id) {
 	return !loaded ? NULL : id == RETRO_MEMORY_SYSTEM_RAM ? (msx.turbo ? msx.t.ram : msx.msx2 ? msx.m2.ram : msx.m.ram) : id == RETRO_MEMORY_VIDEO_RAM ? (msx.msx2 ? msx.m2.vdp.vram : msx.m.vdp.vram) :
 		id == RETRO_MEMORY_RTC && msx.msx2 ? (void*) msx.m2.rtc.block[2] :
+		id == RETRO_MEMORY_SAVE_RAM && msx.cart[0].flash ? msx.cart[0].flash :
 		id == RETRO_MEMORY_SAVE_RAM && msx.cart[savingSlot()].sramSize ? msx.m.cart[savingSlot()].sram : NULL;
 }
 
 size_t retro_get_memory_size(unsigned id) {
 	return !loaded ? 0 : id == RETRO_MEMORY_SYSTEM_RAM ? (msx.turbo ? sizeof(msx.t.ram) : msx.msx2 ? sizeof(msx.m2.ram) : sizeof(msx.m.ram)) : id == RETRO_MEMORY_VIDEO_RAM ? (msx.msx2 ? sizeof(msx.m2.vdp.vram) : sizeof(msx.m.vdp.vram)) :
-		id == RETRO_MEMORY_RTC ? (msx.msx2 ? 2 * sizeof(msx.m2.rtc.block[2]) : 0) : id == RETRO_MEMORY_SAVE_RAM ? msx.cart[savingSlot()].sramSize : 0;
+		id == RETRO_MEMORY_RTC ? (msx.msx2 ? 2 * sizeof(msx.m2.rtc.block[2]) : 0) : id == RETRO_MEMORY_SAVE_RAM ? (msx.cart[0].flash ? msx.cart[0].flashSize : msx.cart[savingSlot()].sramSize) : 0;
 }

@@ -34,6 +34,17 @@ Some games change when another cartridge is in too, and some cartridges are made
 playlist of two cartridges puts its first line's in slot 1, which starts first, and its second's in slot 2. When both
 have a battery, the first's is the one that's saved. A plain MSX then has no slot left for a floppy drive; an MSX2 has.
 
+## A folder as a disk
+
+An `.m3u` playlist's line can name a folder: it's a 720 KB disk with the folder's files on it (not the folders in it), their
+names cut to 8 letters and 3. What the MSX writes is kept with the saves, and the folder's own files stay as they are. When
+they change, what was written on the disk before no longer goes with it.
+
+## Light guns
+
+The Gunstick and ASCII's Terminator Laser are plugged in by themselves for the games known to need them, or by the Joystick
+Port 1 option. A mouse, a touch, the sticks or the D-pad aim them, or a real light gun with the Light Gun Aim option.
+
 ## Cheats
 
 A code is `AAAA:VV`, in hexadecimal: before every frame, `VV` is written to the RAM at address `AAAA`. Join several with

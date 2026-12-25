@@ -42,7 +42,7 @@ enum { MSX_SOUND_MAX = MSX_LINE * TMS9918_LINES_PAL / (MSX_PSG_STEP * MSX_SAMPLE
 
 // A joystick's lines, as they're given to the machine; held is 1
 enum { MSX_UP = 0x01, MSX_DOWN = 0x02, MSX_LEFT = 0x04, MSX_RIGHT = 0x08, MSX_TRIGGER_A = 0x10, MSX_TRIGGER_B = 0x20 };
-enum MsxDevice { MSX_JOYSTICK, MSX_MOUSE, MSX_DIAL };
+enum MsxDevice { MSX_JOYSTICK, MSX_MOUSE, MSX_DIAL, MSX_GUNSTICK, MSX_LASER };
 enum { MSX_DIAL_LEAST = 110, MSX_DIAL_MOST = 380 };  // how far the dial turns
 
 // The keyboard's matrix: a key is its row times 8 and its bit (the international layout's legends)
@@ -83,7 +83,7 @@ struct MsxMachine {
 	struct Z80 cpu;
 	struct Tms9918 vdp;
 	struct Tms9918Access vdpAccess;  // (an MSX2 has no use for it)
-	struct Ay8910 psg;
+	struct Ay8910 psg, cartPsg;  // the machine's, and the one on a cartridge
 	// The Z80's, the VDP's and the PSG's times in this frame, and the frames since power
 	int32_t clock, vdpClock, soundClock;
 	uint32_t frame;
@@ -250,6 +250,9 @@ struct Msx {
 	// What's in each joystick port. The mouse's and the dial's buttons are joystick's triggers; msxMouse and msxDial
 	// move them
 	uint8_t device[2];
+	// Where the two light guns point, in the picture's dots and lines (an MSX's), gunX -1 off it. The trigger is
+	// joystick's A. One is in both ports, as games differ in which they look at
+	int16_t gunX, gunY;
 	uint8_t joystick[2];
 	uint8_t keys[MSX_KEY_ROWS];  // held is 1
 	bool arabic;                 // cart[1] is an Arabic MSX's ROM, and is in slot 1 with the game in slot 2
