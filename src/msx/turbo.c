@@ -397,8 +397,8 @@ bool turboOut(struct Msx* o, uint8_t port, uint8_t v) {
 // --- The MIDI
 
 // The GT's MIDI is Intel's 8251 (ports E8 and E9) and 8254 (EC to EF) at 4 MHz: counter 0 is the 8251's clock,
-// counter 2 the timer, whose ticks interrupt, and counter 1 counts those. EA clears the interrupt. Nothing is
-// plugged in: what's sent goes nowhere, and nothing comes.
+// counter 2 the timer, whose ticks interrupt, and counter 1 counts those. EA clears the interrupt. What's sent is the
+// frontend's to play, and nothing comes.
 enum { MIDI_BYTE = 3436 };  // ten bits at 31,250 a second
 
 // The 8254's own ticks so many clocks long, 352 to every 945; and the first clock by which so many are over
@@ -492,6 +492,7 @@ static void midiOut(struct Msx* o, uint8_t port, uint8_t v) {
 	case 0xE8:
 		if (t->serial & 1) {
 			uint64_t const from = now(o) > t->sent ? now(o) : t->sent;
+			msxMidiOut(o, (int32_t) (from - t->base), v);
 			t->sent = from + MIDI_BYTE > now(o) + 2 * MIDI_BYTE ? now(o) + 2 * MIDI_BYTE : from + MIDI_BYTE;
 		}
 		break;

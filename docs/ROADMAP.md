@@ -78,7 +78,8 @@ the controller.
       113447CB, C71E6887, 1BF3A50C and 82309E65 are started by hand, and 3ADAC3AD and 450767D5 hold only data. The file
       7CAFCC2C boots isn't a program, and 65F9BAA0 has lost the names of the files it opens
 - [x] The pause key: the keyboard's, or a pad button given it
-- [ ] MIDI that's heard, and the FS-A1GT's own software. (The PCM's recording needs a microphone: three disks in the set
+- [x] MIDI out, the FS-A1GT's and Philips's Music Module's, given to a frontend that has a MIDI output (RetroArch)
+- [ ] MIDI in the app, and the FS-A1GT's own software. (The PCM's recording needs a microphone: three disks in the set
       could use one)
 
 ## How the hardware is decided

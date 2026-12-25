@@ -943,10 +943,12 @@ static void turbo(void) {
 	// The MIDI: nothing comes, what's sent takes its time, and the timer's ticks interrupt when DTR lets them
 	CHECK(msxPortRead(&o, 0xE9) == 0x05);
 	msxPortWrite(&o, 0xE9, 0x4E), msxPortWrite(&o, 0xE9, 0x01);
+	o.midiCount = 0;
 	msxPortWrite(&o, 0xE8, 0x90);
 	CHECK(msxPortRead(&o, 0xE9) == 0x01);
 	msxPortWrite(&o, 0xE8, 0x40);
 	CHECK(msxPortRead(&o, 0xE9) == 0x00);
+	CHECK(o.midiCount == 2 && o.midi[0].byte == 0x90 && o.midi[1].byte == 0x40 && o.midi[1].clock - o.midi[0].clock == 3436);
 	o.m.clock += 2 * 3436;
 	CHECK(msxPortRead(&o, 0xE9) == 0x05);
 	msxPortWrite(&o, 0xEF, 0xB4);

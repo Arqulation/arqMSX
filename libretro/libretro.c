@@ -644,6 +644,47 @@ void retro_cheat_set(unsigned index, bool enabled, const char* code) {
 	cheatsChanged = true;
 }
 
+// --- MIDI
+
+static struct retro_midi_interface midi;
+static uint64_t midiFrame, midiLast;  // the clock this frame began at, and that of the last byte sent
+static uint16_t midiUsed;             // the channels something has been sent on
+
+// The frame's bytes, for the frontend to play as it's set up to. Not those of frames run ahead, which come again
+static void midiSend(void) {
+	int av = RETRO_AV_ENABLE_AUDIO;
+	bool const heard = !environ_cb(RETRO_ENVIRONMENT_GET_AUDIO_VIDEO_ENABLE, &av) || av & RETRO_AV_ENABLE_AUDIO;
+	if (!heard) {
+		return;
+	}
+	if (msx.midiCount && midi.write && midi.output_enabled && midi.output_enabled()) {
+		for (unsigned i = 0; i < msx.midiCount; i++) {
+			uint64_t const at = midiFrame + (uint64_t) (msx.midi[i].clock > 0 ? msx.midi[i].clock : 0);
+			uint64_t const since = at > midiLast ? at - midiLast : 0;
+			midi.write(msx.midi[i].byte, since > MSX_CRYSTAL ? 1000000 : (uint32_t) ((double) since * 1000000 / MSX_CRYSTAL));
+			midiLast = at > midiLast ? at : midiLast;
+			if (msx.midi[i].byte >= 0x80 && msx.midi[i].byte < 0xF0) {
+				midiUsed |= (uint16_t) (1u << (msx.midi[i].byte & 15));
+			}
+		}
+		midi.flush();
+	}
+	midiFrame += (uint64_t) msx.frameClocks;
+}
+
+// The notes still on, off: the machine that would end them is gone
+static void midiSilence(void) {
+	if (midiUsed && midi.write && midi.output_enabled && midi.output_enabled()) {
+		for (unsigned n = 0; n < 16; n++) {
+			if (midiUsed >> n & 1) {
+				midi.write((uint8_t) (0xB0 | n), 0), midi.write(123, 0), midi.write(0, 0);
+			}
+		}
+		midi.flush();
+	}
+	midiUsed = 0;
+}
+
 void retro_run(void) {
 	input_poll_cb();
 	bool updated = false;
@@ -667,6 +708,7 @@ void retro_run(void) {
 	}
 	disksFrame(msx.turbo ? msx.t.motors & 0x10 : msx.disk && msx.d.control & 0x80);
 	audio_batch_cb(msx.samples, (size_t) msx.soundFrames);
+	midiSend();
 	unsigned const width = shownWidth(), height = (unsigned) (MSX_HEIGHT - 2 * cropY);
 	int av = RETRO_AV_ENABLE_VIDEO;
 	bool dupe = false;
@@ -1241,6 +1283,9 @@ bool retro_load_game(const struct retro_game_info* game) {
 	if (!environ_cb(RETRO_ENVIRONMENT_SET_PIXEL_FORMAT, &format)) {
 		return false;
 	}
+	if (!environ_cb(RETRO_ENVIRONMENT_GET_MIDI_INTERFACE, &midi)) {
+		memset(&midi, 0, sizeof(midi));
+	}
 	for (int i = 0; i < 16; i++) {
 		uint32_t const c = msxColors[i];
 		colors[i] = (uint16_t) ((c >> 19 & 31) << 11 | (c >> 10 & 63) << 5 | (c >> 3 & 31));
@@ -1351,6 +1396,7 @@ bool retro_load_game_special(unsigned type, const struct retro_game_info* info, 
 }
 
 void retro_unload_game(void) {
+	midiSilence();
 	disksClose();
 	tapesClose();
 	gameOnTape = false;
@@ -1363,6 +1409,7 @@ void retro_unload_game(void) {
 }
 
 void retro_reset(void) {
+	midiSilence();
 	bool const pal = msx.pal;
 	setMachine(gamePath);
 	msxPower(&msx);

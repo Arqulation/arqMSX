@@ -25,6 +25,9 @@ in its place from the system folder:
 | `FMPAC.ROM` | The FM-PAC's, for the MSX-MUSIC option's FM-PAC |
 | `PHILIPSDISK.ROM` or `DISK.ROM` | A floppy drive's, for games on disk (with an MSX2's two). `NATIONALDISK.ROM`, `MICROSOLDISK.ROM` and `PANASONICDISK.ROM` are used without either, and the last for the two disks known to need it |
 
+MIDI that's sent, by a turbo R's own port or Philips's Music Module (with MSX-AUDIO on), goes to RetroArch's MIDI output, if
+one is chosen in its audio settings. The standalone app has none yet.
+
 ## Two cartridges
 
 Some games change when another cartridge is in too, and some cartridges are made to be used with a game. An `.m3u`

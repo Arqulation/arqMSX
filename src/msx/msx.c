@@ -663,6 +663,13 @@ uint8_t msxPortRead(struct Msx* o, uint8_t port) {
 	}
 }
 
+void msxMidiOut(struct Msx* o, int32_t clock, uint8_t byte) {
+	if (o->midiCount < MSX_MIDI) {
+		o->midi[o->midiCount].clock = clock;
+		o->midi[o->midiCount++].byte = byte;
+	}
+}
+
 void msxPortWrite(struct Msx* o, uint8_t port, uint8_t v) {
 	struct MsxMachine* const m = &o->m;
 	if (diskPort(o, port)) {
@@ -714,6 +721,11 @@ void msxPortWrite(struct Msx* o, uint8_t port, uint8_t v) {
 		}
 	}
 	switch (port) {
+	case 0x01:
+		if (o->audio) {
+			msxMidiOut(o, m->clock, v);
+		}
+		break;
 	case 0xC0: case 0xC1:
 		if (o->audio) {
 			audioOut(o, port, v);
@@ -787,6 +799,8 @@ void msxRunFrame(struct Msx* o) {
 	int32_t const frame = frameClocks(o);
 	msx = o;
 	o->soundFrames = 0;
+	o->midiCount = 0;
+	o->frameClocks = frame;
 	if (o->turbo) {
 		turboPauseKey(o);
 	}

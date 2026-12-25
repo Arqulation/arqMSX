@@ -115,6 +115,8 @@ struct Msx2Machine {
 // And the MSX turbo R's own, Panasonic's FS-A1GT's: the R800 beside the Z80, of which one runs at a time; ASCII's
 // S1990 that switches them; its timer; the PCM; 512 KB of RAM in place of the MSX2's; and a TC8566AF for the drive.
 enum { TURBO_RAM = 0x80000, TURBO_SRAM = 0x8000 };
+enum { MSX_MIDI = 256 };  // (31,250 bits a second is 63 bytes in 1/50 s; more than this many are lost)
+
 struct MsxTurbo {
 	struct Z80 cpu;
 	struct R800 r800;
@@ -246,6 +248,10 @@ struct Msx {
 	uint8_t joystick[2];
 	uint8_t keys[MSX_KEY_ROWS];  // held is 1
 	bool arabic;                 // cart[1] is an Arabic MSX's ROM, and is in slot 1 with the game in slot 2
+	// What the last frame sent out by MIDI, and when in it, in its clocks, and how many of those it was; not part of a state
+	struct { int32_t clock; uint8_t byte; } midi[MSX_MIDI];
+	unsigned midiCount;
+	int32_t frameClocks;
 	bool pauseKey;               // the turbo R's, which isn't among them: each press stops it or lets it go on
 	uint8_t muted;
 	// What each 8 KB of the Z80's memory reads from and writes to, NULL where it isn't simply memory;
