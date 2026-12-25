@@ -834,8 +834,8 @@ static bool loadDiskRom(void) {
 	static const char* const names[] = { "PHILIPSDISK.ROM", "PHILIPSDISK.rom", "philipsdisk.rom", "DISK.ROM", "DISK.rom", "disk.rom",
 		"NATIONALDISK.ROM", "NATIONALDISK.rom", "nationaldisk.rom", "MICROSOLDISK.ROM", "MICROSOLDISK.rom", "microsoldisk.rom",
 		"PANASONICDISK.ROM", "PANASONICDISK.rom", "panasonicdisk.rom" };
-	// Panasonic's is last, or first for the disks that need it
-	size_t const count = sizeof(names) / sizeof(*names), first = msxWantsPanasonic(firstDisk) ? count - 3 : 0;
+	// Panasonic's is last, and Microsol's before it, or either first for the disks that need it
+	size_t const count = sizeof(names) / sizeof(*names), first = msxWantsPanasonic(firstDisk) ? count - 3 : msxWantsMicrosol(firstDisk) ? count - 6 : 0;
 	for (size_t i = 0; i < count; i++) {
 		size_t size = 0;
 		uint8_t* const rom = arqSystemFile(environ_cb, names[(first + i) % count], &size);
@@ -863,8 +863,11 @@ static void loadMusicRom(void) {
 	msxSetMusicRom(&msx, NULL, 0);
 }
 
-// Whether an MSX is to have its RAM in slot 2, for a game on tape
+// Whether an MSX is to have its RAM in slot 2, for a game on tape or one on disk that's known to need it
 static bool wantsSlot2(void) {
+	if (gameOnDisk) {
+		return msxWantsSlot2(firstDisk);
+	}
 	const char* const ram = optionValue(environ_cb, "arq_msx_ram_slot");
 	return gameOnTape && (ram && !strcmp(ram, "slot2") ? true : ram && !strcmp(ram, "slot3") ? false : msxWantsSlot2(tapesCrc()));
 }

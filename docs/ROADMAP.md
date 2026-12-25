@@ -45,7 +45,10 @@ the controller.
 - [x] .dsk images, with what's written kept beside the saves; disk swapping and playlists
 - [ ] Every disk game to hand starts and answers input
       1,506 first disks were tried. These still stop or show nothing: 02B05C62 (one maker's system disk),
-      33575926, 65B627C1 (copy-protected, and this image has lost the protection), 673AF38F, B0470865, EBE9CA53.
+      65B627C1 (copy-protected, and this image has lost the protection), and two whose images are damaged: 673AF38F,
+      in its loader, and EBE9CA53, in the table that sets its screen mode.
+      33575926 waits for a sector that can't be read, which its image marks. B0470865 wants a Brazilian machine's RAM in
+      slot 2 and Microsol's interface, and A77C0AAD and 4A821B70 the second drive's memory: they're given them
       02644601 wants BASIC at 80 columns first, and 684FCFBF waits for F2 with nothing on the screen. Ten disks are
       given an MSX, which they need
 - [x] The MSX2's RAM in slot 3-2, as Philips's have it: about 60 of 424 MSX disks stopped with it in 3-0, and 14 of
@@ -72,7 +75,7 @@ the controller.
       75 first disks were tried, and 61 start. These need DOS 2 but their boot sectors ask for DOS 1, so BASIC refuses their
       commands, as the machine would: 3DAB74D6, 65F9BAA0, 7ECA8AC2, 81F23EAE, CB11589A, 85E05982, B6CD052D.
       113447CB, C71E6887, 1BF3A50C and 82309E65 are started by hand, and 3ADAC3AD and 450767D5 hold only data. The file
-      7CAFCC2C boots isn't a program
+      7CAFCC2C boots isn't a program, and 65F9BAA0 has lost the names of the files it opens
 - [ ] The pause key, the PCM's recording, MIDI that's heard, and the FS-A1GT's own software
 
 ## How the hardware is decided

@@ -228,7 +228,7 @@ struct Msx {
 	uint8_t holdCtrl;
 	uint8_t bios[0xC000], subBios[0x4000];
 	bool cbios;       // its BIOS is C-BIOS
-	bool ramInSlot2;  // an MSX's RAM is there, as some makers had it, and not in slot 3 (with no cartridge or drive in 2)
+	bool ramInSlot2;  // an MSX's RAM is there, as some makers had it, and not in slot 3 (with no cartridge in 2; a drive is in 3 then)
 	uint8_t ramPart;  // which part of slot 3 an MSX2's RAM is in: 0, or 2 as in Philips's, or 3 as in a few
 	bool msx2, plus;  // an MSX2 or later, and the MSX2+ among them, with a V9958
 	bool turbo;       // and the turbo R among those
@@ -297,13 +297,15 @@ bool msxWantsTurbo(uint32_t crc);
 bool msxWantsPlus(uint32_t crc);
 // Or Panasonic's floppy interface
 bool msxWantsPanasonic(uint32_t crc);
+// Or Microsol's
+bool msxWantsMicrosol(uint32_t crc);
 // Or an international BIOS, though its name says Japan
 bool msxWantsInternational(uint32_t crc);
 // Or Konami's sound cartridge
 bool msxWantsSoundCart(uint32_t crc);
 // Or MSX-AUDIO: its first disk's, or its cartridge's
 bool msxWantsAudio(uint32_t crc);
-// Whether a tape's program looks for the RAM in slot 2 (ramInSlot2), by the image's CRC-32
+// Whether a tape's program, or a disk's, looks for the RAM in slot 2 (ramInSlot2), by the image's CRC-32
 bool msxWantsSlot2(uint32_t crc);
 // Whether one wants more than 64 KB, which an MSX2 has
 bool msxTapeWantsMsx2(uint32_t crc);

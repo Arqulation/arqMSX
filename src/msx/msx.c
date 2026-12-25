@@ -381,9 +381,9 @@ static inline enum Part partAt(const struct Msx* o, unsigned page) {
 	return (enum Part) parts[o->turbo ? 0 : o->ramPart & 3][o->m2.subslots >> (page * 2) & 3];
 }
 
-// Whether slot 2 has the RAM, on an MSX of the makers' who put it there
+// Whether slot 2 has the RAM, on an MSX of the makers' who put it there. A drive's interface is in slot 3 then
 static inline bool ramInSlot2(const struct Msx* o) {
-	return o->ramInSlot2 && !o->msx2 && !o->disk && o->cart[1].type == CART_NONE;
+	return o->ramInSlot2 && !o->msx2 && o->cart[1].type == CART_NONE;
 }
 
 // The mapper's RAM, in 16 KB
@@ -398,7 +398,8 @@ static inline unsigned slotAt(const struct Msx* o, unsigned block) {
 // Whether the floppy drive's interface is what's there
 static inline bool diskSlot(const struct Msx* o, unsigned block) {
 	unsigned const slot = slotAt(o, block);
-	return o->disk && !o->turbo && (o->msx2 ? slot == SLOT_RAM && partAt(o, block >> 1) == PART_DISK : slot == SLOT_CART2);
+	return o->disk && !o->turbo && (o->msx2 ? slot == SLOT_RAM && partAt(o, block >> 1) == PART_DISK :
+		slot == (ramInSlot2(o) ? SLOT_RAM : SLOT_CART2));
 }
 
 void msxMapMemory(struct Msx* o) {
@@ -970,6 +971,8 @@ bool msxSetDiskRom(struct Msx* o, const uint8_t* rom, size_t size) {
 	o->drives.heads[0] = 2, o->drives.heads[1] = 0;
 	o->drives.cylinders = MSX_CYLINDERS;
 	o->drives.kind = WD179X_2793;
+	// (B0470865 reads right after it starts the motor, and goes over its own program if it's told the drive isn't ready)
+	o->drives.alwaysReady = o->diskKind == MSX_DISK_MICROSOL;
 	o->disk = true;
 	return true;
 }
@@ -1020,8 +1023,15 @@ bool msxWantsPlus(uint32_t crc) {
 
 // 96811CC3 stops with an interface whose ROM, to read into 4000-7FFF, takes the memory at 8000 away with interrupts
 // on, as Philips's does: its own interrupt's program is there. 2990B188 waits for ever with those that have a WD2793.
+// 4A821B70 has its stack where Philips's keeps its own while the drive still turns.
 bool msxWantsPanasonic(uint32_t crc) {
-	return crc == 0x96811CC3 || crc == 0x2990B188;
+	return crc == 0x96811CC3 || crc == 0x2990B188 || crc == 0x4A821B70;
+}
+
+// A Brazilian disk that reads itself by Microsol's ports, and calls what's left of its first sector where that
+// interface's ROM has read it
+bool msxWantsMicrosol(uint32_t crc) {
+	return crc == 0xB0470865;
 }
 
 // (a conversion made in Spain of a Japanese game, that names the machines it's for: a Japanese one's BASIC stops it)
@@ -1045,6 +1055,7 @@ bool msxWantsSlot2(uint32_t crc) {
 	static const uint32_t tapes[] = {
 		0x0F2F5296, 0x11B75F83, 0x2CED249D, 0x5ACE93ED, 0x5EAD1F9D, 0x7EC002EA, 0x81F85C69, 0x89517540, 0x8B2FF75A,
 		0x994EB452, 0xBF2678D3,
+		0xB0470865,  // (a disk)
 	};
 	return isIn(tapes, sizeof(tapes) / sizeof(*tapes), crc);
 }
@@ -1083,8 +1094,8 @@ int msxRamPartFor(uint32_t crc) {
 // Disks that play on an MSX and stop on an MSX2, whichever part its RAM is in
 bool msxDiskWantsMsx(uint32_t crc) {
 	static const uint32_t disks[] = {
-		0x019D09B0, 0x04B36C79, 0x37C55BB3, 0x4982E03F, 0x4AE7652E, 0x4E08BD31, 0x51264160, 0x58DE2F4D, 0x60FED079,
-		0x7262C09F, 0x8CCE9F21, 0x94C2822F, 0xA9C05807, 0xCF0C83BC, 0xEE86DC5C, 0xF1C0D444,
+		0x019D09B0, 0x04B36C79, 0x37C55BB3, 0x4982E03F, 0x4A821B70, 0x4AE7652E, 0x4E08BD31, 0x51264160, 0x58DE2F4D, 0x60FED079,
+		0x7262C09F, 0x8CCE9F21, 0x94C2822F, 0xA9C05807, 0xB0470865, 0xCF0C83BC, 0xEE86DC5C, 0xF1C0D444,
 	};
 	return isIn(disks, sizeof(disks) / sizeof(*disks), crc);
 }
