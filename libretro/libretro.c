@@ -1027,7 +1027,8 @@ static void setBiosFor(const char* path) {
 	loadMusicRom();
 	msx.music = !optionIs(environ_cb, "arq_msx_music", "disabled");
 	const char* const bios = optionValue(environ_cb, "arq_msx_bios");
-	bool const fromJapan = bios && !strcmp(bios, "japanese") ? true : bios && !strcmp(bios, "international") ? false : japanese(path);
+	bool const fromJapan = bios && !strcmp(bios, "japanese") ? true : bios && !strcmp(bios, "international") ? false :
+		japanese(path) && !(gameOnDisk && msxWantsInternational(firstDisk));
 	int const first = fromJapan ? BIOS_JAPANESE : BIOS_INTERNATIONAL;
 	bool (*const load)(int) = msx2 ? loadBios2 : loadBios;
 	if (msx2) {

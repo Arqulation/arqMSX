@@ -1024,6 +1024,11 @@ bool msxWantsPanasonic(uint32_t crc) {
 	return crc == 0x96811CC3 || crc == 0x2990B188;
 }
 
+// (a conversion made in Spain of a Japanese game, that names the machines it's for: a Japanese one's BASIC stops it)
+bool msxWantsInternational(uint32_t crc) {
+	return crc == 0x1B2834E3;
+}
+
 // Disks that came with Konami's sound cartridge or ask for one with an SCC, by MAME's software lists, and those found to
 // play on it or fill its memory. Others take it for something else, and stop or go wrong with it in
 bool msxWantsSoundCart(uint32_t crc) {

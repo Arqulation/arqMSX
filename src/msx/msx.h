@@ -297,6 +297,8 @@ bool msxWantsTurbo(uint32_t crc);
 bool msxWantsPlus(uint32_t crc);
 // Or Panasonic's floppy interface
 bool msxWantsPanasonic(uint32_t crc);
+// Or an international BIOS, though its name says Japan
+bool msxWantsInternational(uint32_t crc);
 // Or Konami's sound cartridge
 bool msxWantsSoundCart(uint32_t crc);
 // Or MSX-AUDIO: its first disk's, or its cartridge's
