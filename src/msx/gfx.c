@@ -89,7 +89,7 @@ void gfxOut(struct Msx* o, uint8_t port, uint8_t v) {
 
 bool msxWantsGfx(uint32_t crc) {
 	// Programs that show their picture on it, by their cartridge or first disk
-	static const uint32_t known[] = { 0x7605E4F3, 0x891A4929, 0xA318CFCD, 0xEFB52D03, 0x97669E0A, 0xA2B184CA, 0xB4F02616, 0xD4179B09, 0xB26BCC6C };
+	static const uint32_t known[] = { 0x7605E4F3, 0x891A4929, 0xA318CFCD, 0xEFB52D03, 0x97669E0A, 0xA2B184CA, 0xB4F02616, 0xBA443CE9, 0xD4179B09, 0xB26BCC6C };
 	for (size_t i = 0; i < sizeof(known) / sizeof(*known); i++) {
 		if (known[i] == crc) {
 			return true;

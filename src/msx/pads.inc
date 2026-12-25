@@ -77,6 +77,7 @@
 	{ 0xB5E528C5, -1, true, false },
 	{ 0xB66C14FD, MSX_KEY_E, true, false },
 	{ 0xB7F89E06, -1, true, false },
+	{ 0xBA443CE9, MSX_KEY_RETURN, false, false },
 	{ 0xBAB26592, MSX_KEY_S, false, false },
 	{ 0xBAF4852B, -1, false, true },
 	{ 0xBB623BCE, -1, false, true },
