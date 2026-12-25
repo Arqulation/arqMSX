@@ -782,6 +782,9 @@ void msxRunFrame(struct Msx* o) {
 	int32_t const frame = frameClocks(o);
 	msx = o;
 	o->soundFrames = 0;
+	if (o->turbo) {
+		turboPauseKey(o);
+	}
 	while (m->clock < frame) {
 		// The VDP is left behind until its ports are used or its interrupt is due
 		int32_t const due = m->vdpClock + vdpQuiet(o);
@@ -799,6 +802,10 @@ void msxRunFrame(struct Msx* o) {
 			if (o->turbo && o->t.fast) {
 				turboRun(o);
 				continue;
+			}
+			if (o->turbo && turboWaits(o)) {
+				m->clock = o->runUntil + 1;
+				break;
 			}
 			if (o->tape && (m->cpu.pc == o->tapeIn || m->cpu.pc == o->tapeOn)) {
 				tapeRoutine(o);

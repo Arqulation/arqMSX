@@ -42,6 +42,8 @@ static int cropX, cropY;
 // --- The options
 
 // The machine's keys as the options name them
+enum { KEY_PAUSE = MSX_KEYS };
+
 static const struct KeysName keyNames[] = {
 	{ "Space", MSX_KEY_SPACE }, { "Return", MSX_KEY_RETURN }, { "Esc", MSX_KEY_ESC }, { "F1", MSX_KEY_F1 },
 	{ "F2", MSX_KEY_F2 }, { "F3", MSX_KEY_F3 }, { "F4", MSX_KEY_F4 }, { "F5", MSX_KEY_F5 }, { "Stop", MSX_KEY_STOP },
@@ -53,7 +55,8 @@ static const struct KeysName keyNames[] = {
 	{ "D", MSX_KEY_D }, { "E", MSX_KEY_E }, { "F", MSX_KEY_F }, { "G", MSX_KEY_G }, { "H", MSX_KEY_H }, { "I", MSX_KEY_I },
 	{ "J", MSX_KEY_J }, { "K", MSX_KEY_K }, { "L", MSX_KEY_L }, { "M", MSX_KEY_M }, { "N", MSX_KEY_N }, { "O", MSX_KEY_O },
 	{ "P", MSX_KEY_P }, { "Q", MSX_KEY_Q }, { "R", MSX_KEY_R }, { "S", MSX_KEY_S }, { "T", MSX_KEY_T }, { "U", MSX_KEY_U },
-	{ "V", MSX_KEY_V }, { "W", MSX_KEY_W }, { "X", MSX_KEY_X }, { "Y", MSX_KEY_Y }, { "Z", MSX_KEY_Z }, { NULL, -1 },
+	{ "V", MSX_KEY_V }, { "W", MSX_KEY_W }, { "X", MSX_KEY_X }, { "Y", MSX_KEY_Y }, { "Z", MSX_KEY_Z },
+	{ "Pause (turbo R)", KEY_PAUSE }, { NULL, -1 },
 };
 #define KEY_OPTION(key, button, first) { "arq_msx_key_" key, button " Button's Key", button " Button", \
 	"The key this button of controller 1 presses.", NULL, "input_keys", { { NULL, NULL } }, first }
@@ -406,6 +409,10 @@ unsigned retro_get_region(void) {
 // --- Input
 
 static void press(int key) {
+	if (key == KEY_PAUSE) {
+		msx.pauseKey = true;
+		return;
+	}
 	msx.keys[key >> 3] |= (uint8_t) (1u << (key & 7));
 }
 
@@ -432,6 +439,7 @@ static const struct KeysHeld heldKeys[] = {
 	{ RETROK_LALT, MSX_KEY_GRAPH, -1 }, { RETROK_CAPSLOCK, MSX_KEY_CAPS, -1 }, { RETROK_RALT, MSX_KEY_CODE, -1 },
 	{ RETROK_F1, MSX_KEY_F1, -1 }, { RETROK_F2, MSX_KEY_F2, -1 }, { RETROK_F3, MSX_KEY_F3, -1 }, { RETROK_F4, MSX_KEY_F4, -1 },
 	{ RETROK_F5, MSX_KEY_F5, -1 }, { RETROK_ESCAPE, MSX_KEY_ESC, -1 }, { RETROK_TAB, MSX_KEY_TAB, -1 },
+	{ RETROK_PAUSE, KEY_PAUSE, -1 }, { RETROK_BREAK, KEY_PAUSE, -1 },
 	{ RETROK_F8, MSX_KEY_STOP, -1 }, { RETROK_END, MSX_KEY_STOP, -1 }, { RETROK_BACKSPACE, MSX_KEY_BACKSPACE, -1 },
 	{ RETROK_F7, MSX_KEY_SELECT, -1 }, { RETROK_PAGEDOWN, MSX_KEY_SELECT, -1 }, { RETROK_RETURN, MSX_KEY_RETURN, -1 },
 	{ RETROK_KP_ENTER, MSX_KEY_RETURN, -1 }, { RETROK_SPACE, MSX_KEY_SPACE, -1 }, { RETROK_HOME, MSX_KEY_HOME, -1 },
@@ -483,6 +491,7 @@ static void readInput(void) {
 		{ RETRO_DEVICE_ID_JOYPAD_A, MSX_TRIGGER_A, MSX_KEY_SPACE, 0 }, { RETRO_DEVICE_ID_JOYPAD_B, MSX_TRIGGER_B, 0, 0 },
 	};
 	memset(msx.keys, 0, sizeof(msx.keys));
+	msx.pauseKey = false;
 	keysRead(input_state_cb, heldKeys, press);
 	bool pads[2][16];
 	for (unsigned port = 0; port < 2; port++) {

@@ -33,6 +33,9 @@ static uint64_t now(const struct Msx* o) {
 }
 
 // The PCM's counter, at 15.75 kHz: every 7500/11 clocks
+// The pause key: whether it's on (what port A7 has in bit 0) and still down, kept with what's written to the port
+enum { PAUSE_Z80_WAITS = 2, PAUSE_WRITTEN = 0x83, PAUSE_ON = 0x10, PAUSE_DOWN = 0x20 };
+
 static uint64_t pcmTick(uint64_t time) {
 	return time * 11 / 7500;
 }
@@ -324,7 +327,7 @@ bool turboIn(struct Msx* o, uint8_t port, uint8_t* v) {
 		*v = (uint8_t) ((t->pcm & 0x1F) | (t->level < 0x80 ? 0x80 : 0));
 		return true;
 	case 0xA7:
-		*v = 0;  // (the pause key isn't down)
+		*v = t->pause & PAUSE_ON ? 1 : 0;
 		return true;
 	case 0xE4:
 		*v = t->index;
@@ -367,7 +370,7 @@ bool turboOut(struct Msx* o, uint8_t port, uint8_t v) {
 		}
 		return true;
 	case 0xA7:
-		t->pause = v;
+		t->pause = (uint8_t) ((t->pause & ~PAUSE_WRITTEN) | (v & PAUSE_WRITTEN));
 		return true;
 	case 0xE4:
 		t->index = v;
@@ -629,6 +632,19 @@ void turboRun(struct Msx* o) {
 		}
 		z80Instruction();
 	}
+}
+
+void turboPauseKey(struct Msx* o) {
+	uint8_t* const p = &o->t.pause;
+	if (o->pauseKey && !(*p & PAUSE_DOWN)) {
+		*p ^= PAUSE_ON;
+	}
+	*p = (uint8_t) ((*p & ~PAUSE_DOWN) | (o->pauseKey ? PAUSE_DOWN : 0));
+}
+
+// The key holds the Z80's WAIT pin, when it's let. The R800 goes on, for its BIOS to see to it
+bool turboWaits(const struct Msx* o) {
+	return !o->t.fast && (o->t.pause & PAUSE_ON) && (o->t.pause & PAUSE_Z80_WAITS);
 }
 
 void turboFrame(struct Msx* o, int32_t frame) {

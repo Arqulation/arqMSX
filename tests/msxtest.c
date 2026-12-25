@@ -895,6 +895,27 @@ static void turbo(void) {
 	msxSaveState(&o, a);
 	CHECK(!memcmp(a, b, size));
 	free(a), free(b);
+	// The pause key: each press turns it over, and it holds the Z80 alone, if it's let
+	msxPortWrite(&o, 0xA7, 0x83);
+	CHECK(msxPortRead(&o, 0xA7) == 0);
+	o.pauseKey = true;
+	msxRunFrame(&o), msxRunFrame(&o);
+	CHECK(msxPortRead(&o, 0xA7) == 1);
+	uint32_t const ran = o.t.cycles;
+	msxRunFrame(&o);
+	CHECK(o.t.cycles != ran);
+	o.t.fast = 0;
+	uint8_t const r = o.m.cpu.ir.byte.lo;
+	msxRunFrame(&o);
+	CHECK(o.m.cpu.ir.byte.lo == r);
+	o.pauseKey = false;
+	msxPortWrite(&o, 0xA7, 0);
+	msxRunFrame(&o);
+	CHECK(o.m.cpu.ir.byte.lo != r && msxPortRead(&o, 0xA7) == 1);
+	o.pauseKey = true;
+	msxRunFrame(&o);
+	CHECK(msxPortRead(&o, 0xA7) == 0);
+	o.pauseKey = false, o.t.fast = 1;
 	// The slots, and the ROMs' places taken by the end of the RAM, which can't be written then
 	msxPortWrite(&o, 0xA8, 0xF0);
 	msxBusWrite(&o, 0xFFFF, 0);

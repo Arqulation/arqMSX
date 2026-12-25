@@ -123,7 +123,7 @@ struct MsxTurbo {
 	uint32_t cycles;         // those it's had, and when the slots' bus and the VDP are ready again
 	uint32_t busFree, vdpFree;
 	uint8_t index, reg[16];  // the S1990's registers
-	uint8_t pause;           // port A7
+	uint8_t pause;           // port A7: the lights and whether the Z80 waits as written, and the key's
 	uint8_t subslots;        // slot 0's register at FFFF
 	uint64_t base, timer;    // the clocks before this frame, and when the timer was cleared
 	// The PCM: its control, the level written, the one heard, when that changes to it (0: it has) and the
@@ -245,6 +245,7 @@ struct Msx {
 	uint8_t device[2];
 	uint8_t joystick[2];
 	uint8_t keys[MSX_KEY_ROWS];  // held is 1
+	bool pauseKey;               // the turbo R's, which isn't among them: each press stops it or lets it go on
 	uint8_t muted;
 	// What each 8 KB of the Z80's memory reads from and writes to, NULL where it isn't simply memory;
 	// made again from the slots and the cartridges' banks whenever they change

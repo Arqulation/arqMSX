@@ -42,6 +42,9 @@ static inline bool turboIrq(const struct Msx* o) {
 }
 // The frame is over, so long
 void turboFrame(struct Msx*, int32_t frame);
+// At each frame's start; and whether the pause key is holding the Z80.
+void turboPauseKey(struct Msx*);
+bool turboWaits(const struct Msx*);
 // A block of the memory in slot 0 or 3, and what isn't simply memory there: false for slots 1 and 2
 void turboMap(struct Msx*, unsigned block);
 bool turboRead(struct Msx*, uint16_t address, uint8_t* v);
