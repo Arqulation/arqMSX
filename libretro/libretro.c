@@ -148,6 +148,10 @@ static struct retro_core_option_v2_definition optionDefinitions[] = {
 		"D-pad; A and B are its buttons. Gunstick and Terminator Laser: the light guns, for Spanish games and one Japanese.",
 		NULL, "input", { { "auto", "Auto" }, { "joystick", "Joystick" }, { "mouse", "Mouse" }, { "dial", "Dial" },
 			{ "gunstick", "Gunstick" }, { "laser", "Terminator Laser" }, { NULL, NULL } }, "auto" },
+	{ "arq_msx_printer", "Printer Port", NULL,
+		"Printer: what a program prints goes on the end of a .prn file with the game's name, in the save folder. Text is text; "
+		"pictures are the printer's own codes. Simpl: a sound converter that a few programs play recorded sound on.",
+		NULL, "input", { { "nothing", "Nothing" }, { "file", "Printer" }, { "simpl", "Simpl" }, { NULL, NULL } }, "nothing" },
 	{ "arq_msx_mouse_speed", "Mouse Speed", NULL,
 		"How far the mouse or the dial goes for a move of yours, of a stick or of the D-pad.",
 		NULL, "input", { { "50", "50%" }, { "75", "75%" }, { "100", "100%" }, { "150", "150%" }, { "200", "200%" }, { NULL, NULL } }, "100" },
@@ -413,6 +417,7 @@ static void readOptions(void) {
 	const char* const controller = optionValue(environ_cb, "arq_msx_controller");
 	joystickOn = !controller || strcmp(controller, "keys");
 	cursorKeys = !controller || strcmp(controller, "joystick");
+	msx.printer = optionIs(environ_cb, "arq_msx_printer", "file") ? MSX_PRINTER : optionIs(environ_cb, "arq_msx_printer", "simpl") ? MSX_SIMPL : MSX_NO_PRINTER;
 	const char* const port1 = optionValue(environ_cb, "arq_msx_port1");
 	msx.device[0] = (uint8_t) (!port1 || !strcmp(port1, "auto") ? gameDevice : !strcmp(port1, "mouse") ? MSX_MOUSE :
 		!strcmp(port1, "dial") ? MSX_DIAL : !strcmp(port1, "gunstick") ? MSX_GUNSTICK : !strcmp(port1, "laser") ? MSX_LASER : MSX_JOYSTICK);
@@ -837,6 +842,33 @@ void retro_cheat_set(unsigned index, bool enabled, const char* code) {
 	cheatsChanged = true;
 }
 
+// --- The printer
+
+static char gamePath[4096];
+
+// What's printed goes on the end of a file beside the game's saves, as it was sent: text is text, and pictures are the
+// printer's own codes. Not from frames run ahead, which come again
+static void print(void) {
+	int av = RETRO_AV_ENABLE_VIDEO;
+	const char* folder = NULL;
+	if (!msx.paperCount || !*gamePath || (environ_cb(RETRO_ENVIRONMENT_GET_AUDIO_VIDEO_ENABLE, &av) && !(av & RETRO_AV_ENABLE_VIDEO)) ||
+		!environ_cb(RETRO_ENVIRONMENT_GET_SAVE_DIRECTORY, &folder) || !folder || !*folder) {
+		return;
+	}
+	const char* name = gamePath;
+	for (const char* p = gamePath; *p; p++) {
+		name = *p == '/' || *p == '\\' || *p == '#' ? p + 1 : name;
+	}
+	const char* const dot = strrchr(name, '.');
+	char path[4096];
+	int const length = snprintf(path, sizeof(path), "%s/%.*s.prn", folder, (int) (dot ? dot - name : (ptrdiff_t) strlen(name)), name);
+	FILE* const f = length > 0 && length < (int) sizeof(path) ? fopen(path, "ab") : NULL;
+	if (f) {
+		fwrite(msx.paper, 1, msx.paperCount, f);
+		fclose(f);
+	}
+}
+
 // --- MIDI
 
 static struct retro_midi_interface midi;
@@ -902,6 +934,7 @@ void retro_run(void) {
 	disksFrame(msx.turbo ? msx.t.motors & 0x10 : msx.disk && msx.d.control & 0x80);
 	audio_batch_cb(msx.samples, (size_t) msx.soundFrames);
 	midiSend();
+	print();
 	bool const gfx = showsGfx();
 	unsigned const width = shownWidth(), height = shownHeight();
 	static unsigned lastWidth, lastHeight;
@@ -1222,7 +1255,6 @@ static bool european(const char* path) {
 	return !japanese(path) && nameHas(path, words);
 }
 
-static char gamePath[4096];
 
 // The name of the folder a file is in and its own, in small letters
 static void splitLower(const char* path, char* folder, size_t folderSize, char* name, size_t nameSize) {

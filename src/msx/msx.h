@@ -102,6 +102,7 @@ struct MsxMachine {
 	struct CartState cart[2];
 	struct MsxPort port[2];
 	uint16_t dial;  // where it's turned to
+	uint8_t printed, strobe;  // the printer port's byte and its strobe (0 for low), as last written
 };
 
 // And the MSX2's own, saved after it
@@ -217,6 +218,10 @@ struct MsxTape {
 // own, and that of Panasonic's later MSX2s and MSX2+s, at 7FF8, whose states have the controller after the rest
 enum MsxDiskKind { MSX_DISK_PHILIPS, MSX_DISK_NATIONAL, MSX_DISK_MICROSOL, MSX_DISK_TURBO, MSX_DISK_PANASONIC };
 
+// What can be in the printer port: a printer, which takes each byte at once, or the Simpl, 8 bits as a sound's level
+enum { MSX_NO_PRINTER, MSX_PRINTER, MSX_SIMPL };
+enum { MSX_PAPER = 8192 };  // (more than either processor can send in a frame)
+
 // The parts of the sound that can be louder or to a side
 enum { MSX_MIX_A, MSX_MIX_B, MSX_MIX_C, MSX_MIX_MUSIC, MSX_MIX_AUDIO, MSX_MIX_CART, MSX_MIX_MOON, MSX_MIX };
 
@@ -285,6 +290,10 @@ struct Msx {
 	struct { int32_t clock; uint8_t byte; } midi[MSX_MIDI];
 	unsigned midiCount;
 	int32_t frameClocks;
+	// What's in the printer port, and what the last frame printed; that isn't part of a state either
+	uint8_t printer;
+	uint8_t paper[MSX_PAPER];
+	unsigned paperCount;
 	bool pauseKey;               // the turbo R's, which isn't among them: each press stops it or lets it go on
 	uint16_t muted;
 	// How loud each part of the sound is, in 256ths more or less than it is on the computer, and where: -256 the left, 0 the

@@ -539,6 +539,29 @@ static void moon(void) {
 	o.moon = false, o.moonRom = NULL, o.muted = 0;
 }
 
+// The printer port: nothing there, a printer that's sent two letters, and the Simpl's level heard
+static void printer(void) {
+	for (uint8_t kind = 0; kind < 3; kind++) {
+		fresh();
+		o.printer = kind;
+		msxPower(&o);
+		o.paperCount = 0;
+		CHECK((msxPortRead(&o, 0x90) & 2) == (kind == MSX_PRINTER ? 0 : 2));
+		for (int i = 0; i < 2; i++) {
+			msxPortWrite(&o, 0x91, (uint8_t) ('A' + i)), msxPortWrite(&o, 0x90, 1), msxPortWrite(&o, 0x90, 0), msxPortWrite(&o, 0x90, 0), msxPortWrite(&o, 0x90, 1);
+		}
+		CHECK(kind == MSX_PRINTER ? o.paperCount == 2 && o.paper[0] == 'A' && o.paper[1] == 'B' : !o.paperCount);
+		int32_t const before = o.m.sampleSum;
+		msxPortWrite(&o, 0x91, 0xFF);
+		o.m.clock += MSX_PSG_STEP;
+		msxSoundTo(&o, o.m.clock);
+		CHECK((o.m.sampleSum - before > 1000) == (kind == MSX_SIMPL));
+		msxRunFrame(&o);
+		CHECK(!o.paperCount);
+	}
+	o.printer = MSX_NO_PRINTER;
+}
+
 // The Graphics9000: there or not, a picture of its own, its interrupt taken by the Z80, and states
 static void gfx(void) {
 	for (int kind = 0; kind < 2; kind++) {
@@ -1544,6 +1567,7 @@ int main(void) {
 	fmPac();
 	moon();
 	gfx();
+	printer();
 	audio();
 	tape();
 	soundCart();

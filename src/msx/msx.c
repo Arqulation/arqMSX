@@ -270,6 +270,9 @@ void msxSoundTo(struct Msx* o, int32_t clock) {
 			steady += (m->cart[n].dac - 0x80) * DAC_LEVEL;
 		}
 	}
+	if (o->printer == MSX_SIMPL && !(o->muted & MSX_MUTE_CART)) {
+		steady += (m->printed - 0x80) * DAC_LEVEL;
+	}
 	bool const music = hasMusic(o) && o->f.used;
 	bool const audio = o->audio && o->a.used, moon = o->moon && o->o.used;
 	bool const silent = o->turbo && !(o->t.pcm & 0x02);  // (the turbo R's switch for all its sound)
@@ -698,6 +701,9 @@ static inline void vdpHold(struct Msx* o, uint8_t port) {
 
 uint8_t msxPortRead(struct Msx* o, uint8_t port) {
 	struct MsxMachine* const m = &o->m;
+	if (port == 0x90 && o->printer == MSX_PRINTER) {
+		return 0xFD;  // (never busy)
+	}
 	if (diskPort(o, port)) {
 		return diskRegister(o, port & 7);
 	}
@@ -776,6 +782,19 @@ void msxMidiOut(struct Msx* o, int32_t clock, uint8_t byte) {
 
 void msxPortWrite(struct Msx* o, uint8_t port, uint8_t v) {
 	struct MsxMachine* const m = &o->m;
+	if ((port & 0xFE) == 0x90 && o->printer) {
+		if (port & 1) {
+			msxSoundTo(o, m->clock);
+			m->printed = v;
+		} else {
+			// Its strobe going low has the printer take the byte
+			if (o->printer == MSX_PRINTER && m->strobe && !(v & 1) && o->paperCount < MSX_PAPER) {
+				o->paper[o->paperCount++] = m->printed;
+			}
+			m->strobe = v & 1;
+		}
+		return;
+	}
 	if (moonPort(o, port)) {
 		moonOut(o, port, v);
 		return;
@@ -920,6 +939,7 @@ void msxRunFrame(struct Msx* o) {
 	msx = o;
 	o->soundFrames = 0;
 	o->midiCount = 0;
+	o->paperCount = 0;
 	o->frameClocks = frame;
 	o->fasterNow = o->tape && !(m->portC & 0x10) ? 0 : o->faster;  // (bit 4 clear has the tape turn)
 	if (o->turbo) {
@@ -1354,6 +1374,7 @@ void msxReset(struct Msx* o) {
 	msxPsgPower(&m->cartPsg);
 	m->portA = m->portC = 0;
 	m->control = 0x9B;
+	m->printed = 0x80, m->strobe = 1;
 	memset(&o->f, 0, sizeof(o->f));
 	msxOpllPower(&o->f.chip);
 	o->f.left = MUSIC_CLOCKS;
