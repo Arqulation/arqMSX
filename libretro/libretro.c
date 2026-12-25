@@ -145,7 +145,7 @@ static struct retro_core_option_v2_definition optionDefinitions[] = {
 	{ "arq_msx_disk_loading", "Disk Loading", NULL,
 		"Fast: the drive's motor, its head and the wait for each sector take a sixteenth of their time, and the sectors "
 		"come as they always did. Real Time: as long as on the computer.",
-		NULL, "media", { { "fast", "Fast" }, { "real", "Real Time" }, { NULL, NULL } }, "real" },
+		NULL, "media", { { "fast", "Fast" }, { "real", "Real Time" }, { NULL, NULL } }, "fast" },
 	{ "arq_msx_drive", "Floppy Drive", NULL,
 		"Auto: for a game on disk, and for a cartridge that uses one (often to save on), which starts with a "
 		"blank disk in. On: always. Off: only for a game on disk. It needs a disk ROM in the system folder. "
@@ -319,7 +319,7 @@ static void readOptions(void) {
 	};
 	msx.tooFast = optionIs(environ_cb, "arq_msx_fast_writes", "real");
 	msx.fastTape = !optionIs(environ_cb, "arq_msx_tape_loading", "real");
-	msx.drives.quick = msx.turboDrives.quick = optionIs(environ_cb, "arq_msx_disk_loading", "fast");
+	msx.drives.quick = msx.turboDrives.quick = !optionIs(environ_cb, "arq_msx_disk_loading", "real");
 	msx.muted = 0;
 	for (size_t i = 0; i < sizeof(channels) / sizeof(*channels); i++) {
 		msx.muted |= optionIs(environ_cb, channels[i].key, "disabled") ? channels[i].bit : 0;
