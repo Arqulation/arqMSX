@@ -1253,11 +1253,42 @@ static void allSprites(void) {
 	CHECK(chip == more && (chip & 0x7F) == 0x44);
 }
 
+// Each part of the sound, to its side and louder; and the CPU faster
+static void mix(void) {
+	fresh();
+	static const uint8_t setup[] = { 7, 0x3E, 0, 100, 1, 0, 8, 15 };  // channel A, a tone
+	for (int part = 0; part < 4; part++) {
+		msxPower(&o);
+		o.mix[MSX_MIX_A].side = (int16_t) (part == 1 ? -256 : part == 2 ? 256 : 0);
+		o.mix[MSX_MIX_A].gain = part == 3 ? -256 : 0;
+		for (size_t i = 0; i < sizeof(setup); i += 2) {
+			msxPortWrite(&o, 0xA0, setup[i]), msxPortWrite(&o, 0xA1, setup[i + 1]);
+		}
+		msxRunFrame(&o), msxRunFrame(&o);
+		int left = 0, right = 0;
+		for (int i = 0; i < o.soundFrames; i++) {
+			left += abs(o.samples[i * 2]) > 1000, right += abs(o.samples[i * 2 + 1]) > 1000;
+		}
+		CHECK((left > 0) == (part < 2) && (right > 0) == (part == 0 || part == 2));
+	}
+	static const uint8_t count[] = { 0x23, 0x18, 0xFD };  // INC HL, JR back: 20 clocks
+	int counts[3];
+	for (int faster = 0; faster < 3; faster++) {
+		fresh();
+		memcpy(o.m.ram + MSX_RAM_AT(0xC000), count, sizeof(count));
+		o.m.cpu.pc = 0xC000, o.m.cpu.hl.word = 0, o.m.cpu.iff1 = 0, o.faster = (uint8_t) faster;
+		msxRunFrame(&o);
+		counts[faster] = o.m.cpu.hl.word;
+	}
+	CHECK(abs(counts[1] * 2 - counts[0] * 3) < 6 && abs(counts[2] - counts[0] * 3) < 6);
+}
+
 int main(void) {
 	devices();
 	cbios();
 	tooFast();
 	allSprites();
+	mix();
 	msx2();
 	timing();
 	ports();

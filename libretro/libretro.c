@@ -62,6 +62,9 @@ static const struct KeysName keyNames[] = {
 	"The key this button of controller 1 presses.", NULL, "input_keys", { { NULL, NULL } }, first }
 #define SWITCH_VALUES { { "enabled", "On" }, { "disabled", "Off" }, { NULL, NULL } }
 
+#define VOLUME_VALUES { { "0", "0%" }, { "25", "25%" }, { "50", "50%" }, { "75", "75%" }, { "100", "100%" }, { "125", "125%" }, { "150", "150%" }, { "200", "200%" }, { NULL, NULL } }, "100"
+#define POSITION_VALUES { { "-100", "Left" }, { "-50", "Half Left" }, { "0", "Middle" }, { "50", "Half Right" }, { "100", "Right" }, { NULL, NULL } }, "0"
+
 static struct retro_core_option_v2_definition optionDefinitions[] = {
 	{ "arq_msx_model", "Computer", NULL,
 		"Auto: an MSX2 for the games made for one, an MSX2+ or a turbo R for those known to need it, else an MSX. MSX2 runs nearly every "
@@ -71,6 +74,10 @@ static struct retro_core_option_v2_definition optionDefinitions[] = {
 		"Auto: a Japanese or international MSX BIOS from the system folder, to match the game's name, or an Arabic MSX's "
 		"for the cartridges that need it, else C-BIOS. C-BIOS: the free one built in, which runs most cartridges but not BASIC. Applies on Restart.",
 		NULL, "system", { { "auto", "Auto" }, { "international", "International" }, { "japanese", "Japanese" }, { "arabic", "Arabic" }, { "cbios", "C-BIOS" }, { NULL, NULL } }, "auto" },
+	{ "arq_msx_cpu_speed", "CPU Speed", NULL,
+		"How fast the Z80 runs. Faster, games that slow down when much is going on don't. Those that keep time by their "
+		"own loops run fast, and some go wrong. A turbo R's R800 and a turning tape keep their speed.",
+		NULL, "system", { { "normal", "3.58 MHz (Normal)" }, { "5", "5.37 MHz" }, { "10", "10.74 MHz" }, { NULL, NULL } }, "normal" },
 	{ "arq_msx_ram_slot", "MSX Memory Slot", NULL,
 		"Where an MSX has its memory, which differed by maker. Auto: slot 3, or slot 2 for the games on tape known to need "
 		"it there. Slot 2: for another tape that stops as it starts. Applies on Restart.",
@@ -86,6 +93,13 @@ static struct retro_core_option_v2_definition optionDefinitions[] = {
 	{ "arq_msx_borders", "Borders", NULL,
 		"How much of the border round the picture shows. It changes colour in some games.",
 		NULL, "video", { { "full", "Full" }, { "small", "Small" }, { "none", "None" }, { NULL, NULL } }, "small" },
+	{ "arq_msx_palette", "MSX Colors", NULL,
+		"The fixed colors of the first MSXs. Original: as Texas Instruments gives them for its video chip. MSX2: those an "
+		"MSX2 shows the same games in. MSX2 games choose their own.",
+		NULL, "video", { { "original", "Original" }, { "msx2", "MSX2" }, { NULL, NULL } }, "original" },
+	{ "arq_msx_screen", "Screen", NULL,
+		"The screen the computer is plugged into: a color one, or a monitor with one color.",
+		NULL, "video", { { "color", "Color" }, { "white", "Black and White" }, { "green", "Green" }, { "amber", "Amber" }, { NULL, NULL } }, "color" },
 	{ "arq_msx_music", "MSX-MUSIC", NULL,
 		"The FM sound chip many MSX2 games play their music on. A few need its ROM (MSX2PMUS.ROM) in the system "
 		"folder. FM-PAC: on Panasonic's cartridge in slot 2, which some games also save in, kept with this game. It "
@@ -100,6 +114,17 @@ static struct retro_core_option_v2_definition optionDefinitions[] = {
 		"Auto: for the disks known to use it. On: for others that can, though some games stop with it in. "
 		"An FM-PAC with a cartridge game leaves no slot for it. Applies on Restart.",
 		NULL, "audio", { { "auto", "Auto" }, { "enabled", "On" }, { "disabled", "Off" }, { NULL, NULL } }, "auto" },
+	{ "arq_msx_stereo", "PSG Stereo", NULL,
+		"The computer gives one sound for both sides. Narrow and Wide move its own sound chip's first channel to the left "
+		"and its third to the right.",
+		NULL, "audio_channels", { { "disabled", "Off" }, { "narrow", "Narrow" }, { "wide", "Wide" }, { NULL, NULL } }, "disabled" },
+	{ "arq_msx_volume_psg", "PSG Volume", NULL, "How loud the computer's own sound chip is.", NULL, "audio_channels", VOLUME_VALUES },
+	{ "arq_msx_volume_music", "MSX-MUSIC Volume", NULL, "How loud MSX-MUSIC and the FM-PAC are.", NULL, "audio_channels", VOLUME_VALUES },
+	{ "arq_msx_volume_audio", "MSX-AUDIO Volume", NULL, "How loud MSX-AUDIO is.", NULL, "audio_channels", VOLUME_VALUES },
+	{ "arq_msx_volume_cart", "Cartridge Volume", NULL, "How loud a cartridge's sound chip is.", NULL, "audio_channels", VOLUME_VALUES },
+	{ "arq_msx_position_music", "MSX-MUSIC Position", NULL, "Which side MSX-MUSIC and the FM-PAC are heard from.", NULL, "audio_channels", POSITION_VALUES },
+	{ "arq_msx_position_audio", "MSX-AUDIO Position", NULL, "Which side MSX-AUDIO is heard from.", NULL, "audio_channels", POSITION_VALUES },
+	{ "arq_msx_position_cart", "Cartridge Position", NULL, "Which side a cartridge's sound chip is heard from.", NULL, "audio_channels", POSITION_VALUES },
 	{ "arq_msx_controller", "Controller 1", NULL,
 		"Joystick and Keys: the pad is joystick 1, and presses the cursor keys, Space (A) and the keys below "
 		"too, for games that read only the keyboard. Joystick: joystick 1 and the keys below. Keys: the "
@@ -179,8 +204,9 @@ static struct retro_core_option_v2_definition optionDefinitions[] = {
 
 static struct retro_core_option_v2_category categories[] = {
 	{ "system", "System", "The computer's BIOS and region." },
-	{ "video", "Video", "The picture's borders." },
+	{ "video", "Video", "The picture's borders and colors." },
 	{ "audio", "Audio", "The FM sound chip and the sound cartridge." },
+	{ "audio_channels", "Audio: Channels", "How loud each sound chip is, and from which side." },
 	{ "input", "Input", "What controller 1 is." },
 	{ "input_keys", "Input: Keys", "The keys controller 1's other buttons press." },
 	{ "media", "Media and Saves", "The cartridge in the slot, tapes and the floppy drive." },
@@ -289,6 +315,59 @@ static void giveDescriptors(void) {
 
 static void setGeometry(void);
 
+// A percentage option, in 256ths
+static int16_t percent(const char* key, int otherwise) {
+	const char* const v = optionValue(environ_cb, key);
+	return (int16_t) ((v ? atoi(v) : otherwise) * 256 / 100);
+}
+
+static void readMix(void) {
+	int16_t const psg = percent("arq_msx_volume_psg", 100);
+	int16_t const wide = optionIs(environ_cb, "arq_msx_stereo", "wide") ? 256 : optionIs(environ_cb, "arq_msx_stereo", "narrow") ? 102 : 0;
+	for (int i = MSX_MIX_A; i <= MSX_MIX_C; i++) {
+		msx.mix[i].gain = (int16_t) (psg - 256);
+		msx.mix[i].side = (int16_t) ((i - MSX_MIX_B) * wide);
+	}
+	msx.mix[MSX_MIX_MUSIC].gain = (int16_t) (percent("arq_msx_volume_music", 100) - 256);
+	msx.mix[MSX_MIX_AUDIO].gain = (int16_t) (percent("arq_msx_volume_audio", 100) - 256);
+	msx.mix[MSX_MIX_CART].gain = (int16_t) (percent("arq_msx_volume_cart", 100) - 256);
+	msx.mix[MSX_MIX_MUSIC].side = percent("arq_msx_position_music", 0);
+	msx.mix[MSX_MIX_AUDIO].side = percent("arq_msx_position_audio", 0);
+	msx.mix[MSX_MIX_CART].side = percent("arq_msx_position_cart", 0);
+}
+
+// The colors shown for an MSX's 16, and with a one-color screen for each of the MSX2's 32768
+static bool oneColor;
+static uint16_t shades[0x8000];
+
+static uint16_t onScreen(unsigned red, unsigned green, unsigned blue, uint32_t tint) {
+	if (tint) {
+		// (NTSC's luminance)
+		unsigned const y = (red * 299 + green * 587 + blue * 114 + 500) / 1000;
+		red = y * (tint >> 16) / 255, green = y * (tint >> 8 & 0xFF) / 255, blue = y * (tint & 0xFF) / 255;
+	}
+	return (uint16_t) ((red >> 3) << 11 | (green >> 2) << 5 | blue >> 3);
+}
+
+static void setColors(void) {
+	// The V9938's palette at power on, three bits each of red, green and blue (its Data Book)
+	static const uint16_t msx2[16] = { 0x000, 0x000, 0x161, 0x373, 0x117, 0x237, 0x511, 0x267, 0x711, 0x733, 0x661, 0x664, 0x141, 0x625, 0x555, 0x777 };
+	static uint32_t made = 1;
+	uint32_t const tint = optionIs(environ_cb, "arq_msx_screen", "white") ? 0xFFFFFF : optionIs(environ_cb, "arq_msx_screen", "green") ? 0x33FF66 :
+		optionIs(environ_cb, "arq_msx_screen", "amber") ? 0xFFB000 : 0;
+	bool const later = optionIs(environ_cb, "arq_msx_palette", "msx2");
+	for (int i = 0; i < 16; i++) {
+		unsigned const c = msx2[i];
+		colors[i] = later ? onScreen((c >> 8) * 255 / 7, (c >> 4 & 7) * 255 / 7, (c & 7) * 255 / 7, tint) :
+			onScreen(msxColors[i] >> 16, msxColors[i] >> 8 & 0xFF, msxColors[i] & 0xFF, tint);
+	}
+	oneColor = tint;
+	for (unsigned c = 0; tint && tint != made && c < 0x8000; c++) {
+		shades[c] = onScreen((c >> 10) * 255 / 31, (c >> 5 & 31) * 255 / 31, (c & 31) * 255 / 31, tint);
+	}
+	made = tint ? tint : made;
+}
+
 static void readOptions(void) {
 	optionsRefresh(environ_cb);
 	int const oldX = cropX, oldY = cropY;
@@ -324,6 +403,10 @@ static void readOptions(void) {
 		{ "arq_msx_channel_click", MSX_MUTE_CLICK }, { "arq_msx_channel_cart", MSX_MUTE_CART },
 		{ "arq_msx_channel_music", MSX_MUTE_MUSIC }, { "arq_msx_channel_pcm", MSX_MUTE_PCM }, { "arq_msx_channel_audio", MSX_MUTE_AUDIO },
 	};
+	const char* const cpu = optionValue(environ_cb, "arq_msx_cpu_speed");
+	msx.faster = cpu && !strcmp(cpu, "5") ? 1 : cpu && !strcmp(cpu, "10") ? 2 : 0;
+	readMix();
+	setColors();
 	msx.tooFast = optionIs(environ_cb, "arq_msx_fast_writes", "real");
 	msx.allSprites = optionIs(environ_cb, "arq_msx_sprite_limit", "none");
 	msx.fastTape = !optionIs(environ_cb, "arq_msx_tape_loading", "real");
@@ -726,7 +809,10 @@ void retro_run(void) {
 		uint16_t* const out = video + y * width;
 		if (msx.msx2) {
 			const uint16_t* const in = msx.picture2 + (y + (unsigned) cropY) * MSX2_WIDTH + 2 * cropX;
-			for (unsigned x = 0; x < width; x++) {
+			for (unsigned x = 0; oneColor && x < width; x++) {
+				out[x] = shades[in[x] & 0x7FFF];
+			}
+			for (unsigned x = 0; !oneColor && x < width; x++) {
 				unsigned const c = in[x], green = c >> 5 & 31;
 				out[x] = (uint16_t) ((c >> 10) << 11 | (green << 1 | green >> 4) << 5 | (c & 31));
 			}
@@ -1060,9 +1146,9 @@ static bool folderIsPlus(const char* path) {
 
 // Every machine setting that applies on Restart
 // An Arabic MSX's two ROMs, Sakhr's
-static bool loadArabic(void) {
+static bool loadArabic(bool msx2) {
 	static const char* const pairs[][2] = { { "MSXAR.ROM", "ARAB1.ROM" }, { "msxar.rom", "arab1.rom" },
-		{ "ax150bios.rom", "ax150arab.rom" }, { "ax170bios.rom", "ax170arab.rom" } };
+		{ "ax150bios.rom", "ax150arab.rom" }, { "ax170bios.rom", "ax170arab.rom" }, { "MSX2AR.ROM", "ARABIC.rom" } };
 	if (msx.cart[1].type != CART_NONE && msx.cart[1].type != CART_SOUND) {
 		return false;  // its slot is taken
 	}
@@ -1070,7 +1156,7 @@ static bool loadArabic(void) {
 		size_t size = 0, ownSize = 0;
 		uint8_t* const bios = arqSystemFile(environ_cb, pairs[i][0], &size);
 		uint8_t* const own = bios ? arqSystemFile(environ_cb, pairs[i][1], &ownSize) : NULL;
-		msx.arabic = own && ownSize == 0x8000 && setBios(bios, size, NULL, 0) && msxInsert(&msx, 1, own, ownSize, CART_PLAIN);
+		msx.arabic = own && ownSize == 0x8000 && (msx2 || setBios(bios, size, NULL, 0)) && msxInsert(&msx, 1, own, ownSize, CART_PLAIN);
 		free(bios), free(own);
 		if (msx.arabic) {
 			return true;
@@ -1121,7 +1207,7 @@ static void setBiosFor(const char* path) {
 	const char* const bios = optionValue(environ_cb, "arq_msx_bios");
 	bool const arabic = bios && !strcmp(bios, "arabic");
 	if (!msx2 && !gameOnDisk && (arabic || ((!bios || !strcmp(bios, "auto")) && !gameOnTape && msxWantsArabic(msx.cart[0].crc)))) {
-		if (loadArabic()) {
+		if (loadArabic(false)) {
 			return;
 		}
 		if (logger) {
@@ -1135,6 +1221,10 @@ static void setBiosFor(const char* path) {
 	bool (*const load)(int) = msx2 ? loadBios2 : loadBios;
 	if (msx2) {
 		loadKanji();
+	}
+	// An Arabic MSX2 has the same ROM beside an MSX2's
+	if (msx2 && !gameOnDisk && !gameOnTape && msxWantsArabic(msx.cart[0].crc) && !loadArabic(true) && logger) {
+		logger(RETRO_LOG_WARN, "arqMSX: this game is for an Arabic MSX2, whose ROM isn't in the system folder (ARAB1.ROM or ARABIC.rom)\n");
 	}
 	if (plus && !cbios && loadBios2(BIOS_PLUS)) {
 		msx.plus = true;
@@ -1290,10 +1380,6 @@ bool retro_load_game(const struct retro_game_info* game) {
 	}
 	if (!environ_cb(RETRO_ENVIRONMENT_GET_MIDI_INTERFACE, &midi)) {
 		memset(&midi, 0, sizeof(midi));
-	}
-	for (int i = 0; i < 16; i++) {
-		uint32_t const c = msxColors[i];
-		colors[i] = (uint16_t) ((c >> 19 & 31) << 11 | (c >> 10 & 63) << 5 | (c >> 3 & 31));
 	}
 	readOptions();
 	static char files[2][4096];

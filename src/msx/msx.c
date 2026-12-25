@@ -174,9 +174,25 @@ static int32_t musicRun(struct MsxMusic* f, int32_t clocks) {
 	return (int32_t) (area / MSX_PSG_STEP);
 }
 
-static int32_t levelSum(const struct Msx* o, const uint8_t level[3]) {
-	return (o->muted & MSX_MUTE_A ? 0 : levels[level[0]]) + (o->muted & MSX_MUTE_B ? 0 : levels[level[1]]) +
-		(o->muted & MSX_MUTE_C ? 0 : levels[level[2]]);
+// A part of the sound as loud as it's wanted, and what of it goes to its side
+static inline int32_t louder(const struct Msx* o, int part, int32_t v) {
+	return v + (int32_t) ((int64_t) v * o->mix[part].gain >> 8);
+}
+
+static inline int32_t aside(const struct Msx* o, int part, int32_t v) {
+	return (int32_t) ((int64_t) v * o->mix[part].side >> 8);
+}
+
+static int32_t levelSum(const struct Msx* o, const uint8_t level[3], int32_t* side) {
+	int32_t const a = o->muted & MSX_MUTE_A ? 0 : louder(o, MSX_MIX_A, levels[level[0]]);
+	int32_t const b = o->muted & MSX_MUTE_B ? 0 : louder(o, MSX_MIX_B, levels[level[1]]);
+	int32_t const c = o->muted & MSX_MUTE_C ? 0 : louder(o, MSX_MIX_C, levels[level[2]]);
+	*side = aside(o, MSX_MIX_A, a) + aside(o, MSX_MIX_B, b) + aside(o, MSX_MIX_C, c);
+	return a + b + c;
+}
+
+static inline int16_t clipped(int32_t v) {
+	return (int16_t) (v > INT16_MAX ? INT16_MAX : v < INT16_MIN ? INT16_MIN : v);
 }
 
 static void sampleOut(struct Msx* o) {
@@ -184,11 +200,13 @@ static void sampleOut(struct Msx* o) {
 	int32_t const in = m->sampleSum / MSX_SAMPLE_STEPS;
 	m->filterOut = (int32_t) (((int64_t) FILTER_POLE * (m->filterOut + in - m->filterIn)) >> 16);
 	m->filterIn = in;
-	m->sampleSum = m->sampleSteps = 0;
+	int32_t const side = m->sideSum / MSX_SAMPLE_STEPS;
+	m->sideOut = (int32_t) (((int64_t) FILTER_POLE * (m->sideOut + side - m->sideIn)) / 65536);
+	m->sideIn = side;
+	m->sampleSum = m->sideSum = m->sampleSteps = 0;
 	if (o->soundFrames < MSX_SOUND_MAX) {
-		int32_t const v = m->filterOut;
-		o->samples[o->soundFrames * 2] = o->samples[o->soundFrames * 2 + 1] =
-			(int16_t) (v > INT16_MAX ? INT16_MAX : v < INT16_MIN ? INT16_MIN : v);
+		o->samples[o->soundFrames * 2] = clipped(m->filterOut - m->sideOut);
+		o->samples[o->soundFrames * 2 + 1] = clipped(m->filterOut + m->sideOut);
 		o->soundFrames++;
 	}
 }
@@ -227,36 +245,48 @@ void msxSoundTo(struct Msx* o, int32_t clock) {
 	}
 	uint8_t level[3];
 	msxPsgLevels(&m->psg, level);
-	int32_t sum = levelSum(o, level);
+	int32_t side, sum = levelSum(o, level, &side);
 	while (steps) {
 		unsigned run = MSX_SAMPLE_STEPS - (unsigned) m->sampleSteps;
 		run = msxPsgSkip(&m->psg, run < steps ? run : steps, 7);
 		if (!run) {
 			msxPsgStep(&m->psg, level);
-			sum = levelSum(o, level);
+			sum = levelSum(o, level, &side);
 			run = 1;
 		}
-		int32_t const before = m->sampleSum;
+		int32_t const before = m->sampleSum, sideBefore = m->sideSum;
 		m->sampleSum += (sum + steady) * (int32_t) run;
+		m->sideSum += side * (int32_t) run;
 		if (music) {
 			int32_t const area = musicRun(&o->f, (int32_t) run * MSX_PSG_STEP);
-			m->sampleSum += o->muted & MSX_MUTE_MUSIC ? 0 : area * MUSIC_LEVEL >> MUSIC_SHIFT;
+			if (!(o->muted & MSX_MUTE_MUSIC)) {
+				int32_t const v = louder(o, MSX_MIX_MUSIC, area * MUSIC_LEVEL >> MUSIC_SHIFT);
+				m->sampleSum += v;
+				m->sideSum += aside(o, MSX_MIX_MUSIC, v);
+			}
 		}
 		if (audio) {
 			// (A voice of it as loud as one of MSX-MUSIC's)
 			int32_t const area = audioRun(&o->a, (int32_t) run * MSX_PSG_STEP);
-			m->sampleSum += o->muted & MSX_MUTE_AUDIO ? 0 : (int32_t) ((int64_t) area * MUSIC_LEVEL >> AUDIO_SHIFT);
+			if (!(o->muted & MSX_MUTE_AUDIO)) {
+				int32_t const v = louder(o, MSX_MIX_AUDIO, (int32_t) ((int64_t) area * MUSIC_LEVEL >> AUDIO_SHIFT));
+				m->sampleSum += v;
+				m->sideSum += aside(o, MSX_MIX_AUDIO, v);
+			}
 		}
 		for (int n = 0; n < 2; n++) {
 			if (scc[n]) {
 				// (The SCC's clock is the Z80's: 16 to a step)
 				int32_t const area = cartSccRun(&m->cart[n], run * (MSX_PSG_STEP / MSX_CPU));
 				if (!(o->muted & MSX_MUTE_CART)) {
-					m->sampleSum += area * SCC_LEVEL / (MSX_PSG_STEP / MSX_CPU);
+					int32_t const v = louder(o, MSX_MIX_CART, area * SCC_LEVEL / (MSX_PSG_STEP / MSX_CPU));
+					m->sampleSum += v;
+					m->sideSum += aside(o, MSX_MIX_CART, v);
 				}
 			}
 		}
 		m->sampleSum = silent ? before : m->sampleSum;
+		m->sideSum = silent ? sideBefore : m->sideSum;
 		m->sampleSteps += (int32_t) run;
 		steps -= run;
 		if (m->sampleSteps == MSX_SAMPLE_STEPS) {
@@ -787,10 +817,11 @@ void msxPortWrite(struct Msx* o, uint8_t port, uint8_t v) {
 // --- The Z80
 
 #define z80 (msx->m.cpu)
-#define Z80_STEP(n) (msx->m.clock += (int32_t) (n) * MSX_CPU)
+#define Z80_CLOCKS (MSX_CPU - msx->fasterNow)
+#define Z80_STEP(n) (msx->m.clock += (int32_t) (n) * Z80_CLOCKS)
 #define Z80_READ(address) msxBusRead(msx, (uint16_t) (address))
 // Every opcode fetch waits a clock (the MSX standard's one wait in the M1 cycle)
-#define Z80_FETCH(address) (msx->m.clock += MSX_CPU, msxBusRead(msx, (uint16_t) (address)))
+#define Z80_FETCH(address) (msx->m.clock += Z80_CLOCKS, msxBusRead(msx, (uint16_t) (address)))
 #define Z80_WRITE(address, data) msxBusWrite(msx, (uint16_t) (address), (uint8_t) (data))
 #define Z80_IN(address) msxPortRead(msx, (uint8_t) (address))
 #define Z80_OUT(address, data) msxPortWrite(msx, (uint8_t) (address), (uint8_t) (data))
@@ -803,6 +834,7 @@ void msxRunFrame(struct Msx* o) {
 	o->soundFrames = 0;
 	o->midiCount = 0;
 	o->frameClocks = frame;
+	o->fasterNow = o->tape && !(m->portC & 0x10) ? 0 : o->faster;  // (bit 4 clear has the tape turn)
 	if (o->turbo) {
 		turboPauseKey(o);
 	}
@@ -833,11 +865,11 @@ void msxRunFrame(struct Msx* o) {
 			}
 			bool const irq = m->irq || otherIrq(o);
 			if (irq && z80Irq(0xFF)) {
-				m->clock += MSX_CPU;  // the acknowledge is an opcode fetch too
+				m->clock += Z80_CLOCKS;  // the acknowledge is an opcode fetch too
 			}
 			if (m->cpu.halt) {
 				// Halted, it fetches (and waits) until an interrupt: all the way there at once
-				int32_t const each = 5 * MSX_CPU, left = o->runUntil + 1 - m->clock;
+				int32_t const each = 5 * Z80_CLOCKS, left = o->runUntil + 1 - m->clock;
 				if (!irq || !m->cpu.iff1) {
 					int32_t const n = left > 0 ? (left + each - 1) / each : 1;
 					m->clock += n * each;
@@ -845,7 +877,7 @@ void msxRunFrame(struct Msx* o) {
 					m->cpu.ei = 0;
 					continue;
 				}
-				m->clock += MSX_CPU;
+				m->clock += Z80_CLOCKS;
 			}
 			z80Instruction();
 		}
@@ -1037,6 +1069,7 @@ bool msxWantsCtrl(uint32_t crc) {
 
 bool msxWantsArabic(uint32_t crc) {
 	static const uint32_t carts[] = {
+		0x36477F60,  // (for an MSX2)
 #include "arabic.inc"
 	};
 	return isIn(carts, sizeof(carts) / sizeof(*carts), crc);
@@ -1410,8 +1443,8 @@ bool msxLoadState(struct Msx* o, const uint8_t* in, size_t size) {
 		m->sampleSteps = 0;
 	}
 	int32_t const most = 1 << 20;
-	int32_t* const sums[] = { &m->sampleSum, &m->filterIn, &m->filterOut };
-	for (int i = 0; i < 3; i++) {
+	int32_t* const sums[] = { &m->sampleSum, &m->filterIn, &m->filterOut, &m->sideSum, &m->sideIn, &m->sideOut };
+	for (int i = 0; i < 6; i++) {
 		if (*sums[i] < -most || *sums[i] > most) {
 			*sums[i] = 0;
 		}

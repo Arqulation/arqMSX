@@ -94,6 +94,7 @@ struct MsxMachine {
 	// The sample being added up: its sum and the steps in it; and the high-pass filter's last input and output
 	int32_t sampleSum, sampleSteps;
 	int32_t filterIn, filterOut;
+	int32_t sideSum, sideIn, sideOut;  // the same for what the right has more of than the middle, and the left less
 	uint8_t ram[0x10000];         // an address is at MSX_RAM_AT
 	struct CartState cart[2];
 	struct MsxPort port[2];
@@ -196,6 +197,9 @@ struct MsxTape {
 // own, and that of Panasonic's later MSX2s and MSX2+s, at 7FF8, whose states have the controller after the rest
 enum MsxDiskKind { MSX_DISK_PHILIPS, MSX_DISK_NATIONAL, MSX_DISK_MICROSOL, MSX_DISK_TURBO, MSX_DISK_PANASONIC };
 
+// The parts of the sound that can be louder or to a side
+enum { MSX_MIX_A, MSX_MIX_B, MSX_MIX_C, MSX_MIX_MUSIC, MSX_MIX_AUDIO, MSX_MIX_CART, MSX_MIX };
+
 struct Msx {
 	struct MsxMachine m;
 	struct Msx2Machine m2;
@@ -255,6 +259,12 @@ struct Msx {
 	int32_t frameClocks;
 	bool pauseKey;               // the turbo R's, which isn't among them: each press stops it or lets it go on
 	uint8_t muted;
+	// How loud each part of the sound is, in 256ths more or less than it is on the computer, and where: -256 the left, 0 the
+	// middle, 256 the right. The computers themselves give one sound for both sides
+	struct { int16_t gain, side; } mix[MSX_MIX];
+	// The Z80's cycles are this many clocks shorter than its MSX_CPU, and are so now (not while a tape turns, whose
+	// loaders count them): 1 has it at 5.37 MHz, as some MSX2+s could, and 2 at 10.74
+	uint8_t faster, fasterNow;
 	// What each 8 KB of the Z80's memory reads from and writes to, NULL where it isn't simply memory;
 	// made again from the slots and the cartridges' banks whenever they change
 	const uint8_t* readFrom[8];
