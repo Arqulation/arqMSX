@@ -16,7 +16,7 @@ set(APP_MIME application/zip)
 # The console's screen: the window is a multiple of it before a game says its own.
 set(APP_WINDOW 284 240)
 # The game list's files (archives too), and what's looked for inside an archive.
-set(APP_EXTENSIONS rom mx1 mx2 dsk di1 di2 dmk cas tsx m3u zip 7z)
+set(APP_EXTENSIONS rom mx1 mx2 dsk di1 di2 dmk cas tsx m3u hdd zip 7z)
 set(APP_ARCHIVED rom mx1 mx2 dsk di1 di2 dmk cas tsx)
 # The systems: each one's key (its folder setting is <key>_folder), name, and the folder names it's
 # found by in the Games folder (its key and these, any case).

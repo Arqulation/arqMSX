@@ -78,7 +78,7 @@ the controller.
 - [x] The sprites past a line's limit, a faster CPU, other colors, volumes and stereo, as options
 - [ ] The Moonsound (YMF278), for four titles
 - [ ] The V9990, for four titles
-- [ ] Hard disks
+- [x] Hard disks, on Sunrise's ATA-IDE cartridge. What's written is kept in the save, up to 2 MB
 - [ ] Every turbo R disk to hand starts and answers input
       75 first disks were tried, and 61 start. These need DOS 2 but their boot sectors ask for DOS 1, so BASIC refuses their
       commands, as the machine would: 3DAB74D6, 65F9BAA0, 7ECA8AC2, 81F23EAE, CB11589A, 85E05982, B6CD052D.

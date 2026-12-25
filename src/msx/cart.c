@@ -25,7 +25,7 @@ static const struct Known known[] = {
 static const char* const typeNames[CART_TYPES] = {
 	"none", "plain", "ascii8", "ascii16", "ascii8_sram", "ascii16_sram", "konami", "konami_scc", "konami_sram", "konami_dac",
 	"fixed15", "bank4045", "halves", "bank8000", "bank8000_2", "bank0000", "multi_25", "multi_80", "multi_90", "multi_126", "write_once",
-	"swapped", "scrambled", "fmpac", "ascii16x", "flash_scc", "sound",
+	"swapped", "scrambled", "fmpac", "ascii16x", "flash_scc", "ide", "sound",
 };
 
 const char* cartTypeName(enum CartType type) {
@@ -179,6 +179,7 @@ static bool sizeFits(enum CartType type, uint32_t size) {
 	case CART_WRITE_ONCE: case CART_MULTI_25: case CART_MULTI_80: return size >= 0x8000 && size <= 256 * 0x2000;
 	case CART_ASCII16X: return size >= 0x8000 && size <= CART_ROM_MAX;
 	case CART_FLASH_SCC: return size == 0x80000;
+	case CART_IDE: return size == 0x10000 || size == 0x20000;
 	default: return size >= 0x8000 && size <= 256 * 0x4000;
 	}
 }
@@ -277,8 +278,11 @@ bool cartLoad(struct Cart* c, const uint8_t* rom, size_t size, enum CartType typ
 		cartUnload(c);
 		return false;
 	}
-	if (flashParts(c->type)) {
-		c->flashSize = FLASH_HEADER + flashParts(c->type) * 0x10000;
+	if (c->type == CART_IDE) {
+		c->msx2 = true, c->usesDisk = false;
+	}
+	if (flashParts(c->type) || c->type == CART_IDE) {
+		c->flashSize = c->type == CART_IDE ? (uint32_t) ideSize() : FLASH_HEADER + flashParts(c->type) * 0x10000;
 		c->flash = calloc(1, c->flashSize);
 		if (!c->flash) {
 			cartUnload(c);
@@ -312,6 +316,9 @@ void cartReset(const struct Cart* c, struct CartState* s) {
 	s->flags = 0;
 	s->dac = 0x80;
 	s->flashStep = s->flashMode = 0;
+	if (c->type == CART_IDE) {
+		ideReset(c);
+	}
 	sccChipPower(&s->scc);
 	switch (c->type) {
 	case CART_KONAMI: case CART_KONAMI_SCC: case CART_MULTI_80: case CART_WRITE_ONCE: case CART_SOUND: case CART_FLASH_SCC:
@@ -336,6 +343,9 @@ void cartLoaded(const struct Cart* c, struct CartState* s) {
 		s->bank[0] &= 3, s->flags &= 0x11;
 	}
 	flashLoaded(s);
+	if (c->type == CART_IDE) {
+		ideLoaded(c);
+	}
 	sccChipLoaded(&s->scc);
 }
 
@@ -363,6 +373,10 @@ static bool pacRam(const struct CartState* s) {
 
 static const uint8_t* rom8(const struct Cart* c, unsigned bank) {
 	return c->rom + ((bank * 0x2000u) & (c->size - 1));
+}
+
+static unsigned ideBank(const struct CartState* s) {
+	return (s->bank[0] >> 7 & 1) | (s->bank[0] >> 5 & 2) | (s->bank[0] >> 3 & 4);
 }
 
 static const uint8_t* rom16(const struct Cart* c, unsigned bank, unsigned block) {
@@ -414,6 +428,8 @@ const uint8_t* cartBlock(const struct Cart* c, const struct CartState* s, unsign
 		unsigned const page = ~block >> 1 & 1;
 		return flashBlock(c, s, (uint32_t) (s->bank[page] | s->bank[2 + page] << 8) << 14 | (block & 1u) << 13);
 	}
+	case CART_IDE:
+		return block != 2 && (block != 3 || (s->bank[0] & 1)) ? NULL : rom16(c, ideBank(s), block);
 	case CART_FLASH_SCC:
 		return !middle || (block == 4 && (s->bank[2] & 0x3F) == 0x3F) ? NULL : flashBlock(c, s, s->bank[n] * 0x2000u);
 	case CART_KONAMI:
@@ -482,6 +498,9 @@ uint8_t cartRead(const struct Cart* c, struct CartState* s, uint16_t address) {
 			return cartSccAt(c, s, address) ? sccChipRead(&s->scc, address) : rom8(c, s->bank[2])[address & 0x1FFF];
 		}
 		return 0xFF;
+	case CART_IDE:
+		return address < 0x4000 || address >= 0x8000 ? 0xFF : address >= 0x7C00 && address < 0x7F00 && (s->bank[0] & 1) ? ideRead(c, address) :
+			rom16(c, ideBank(s), address >> 13)[address & 0x1FFF];
 	case CART_ASCII16X:
 		return flashRead(c, s, flashAt(c, s, address));
 	case CART_FLASH_SCC:
@@ -561,6 +580,14 @@ bool cartWrite(const struct Cart* c, struct CartState* s, uint16_t address, uint
 		bool const upper = setBank(s, 2 + page, address >> 8 & 15);
 		return setBank(s, page, data) || upper || flashed;
 	}
+	case CART_IDE:
+		if (address == 0x4104) {
+			return setBank(s, 0, data);
+		}
+		if (address >= 0x7C00 && address < 0x7F00 && (s->bank[0] & 1)) {
+			ideWrite(c, address, data);
+		}
+		return false;
 	case CART_FLASH_SCC: {
 		if (address < 0x4000 || address >= 0xC000) {
 			return false;

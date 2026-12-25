@@ -398,7 +398,8 @@ static void readOptions(void) {
 	const char* const port1 = optionValue(environ_cb, "arq_msx_port1");
 	msx.device[0] = (uint8_t) (!port1 || !strcmp(port1, "auto") ? gameDevice : !strcmp(port1, "mouse") ? MSX_MOUSE :
 		!strcmp(port1, "dial") ? MSX_DIAL : !strcmp(port1, "gunstick") ? MSX_GUNSTICK : !strcmp(port1, "laser") ? MSX_LASER : MSX_JOYSTICK);
-	msx.device[1] = hasGun() ? msx.device[0] : MSX_JOYSTICK;
+	// (One game looks for the Gunstick in the other port. Two Terminator Lasers are two players, who'd fire at once)
+	msx.device[1] = msx.device[0] == MSX_GUNSTICK ? MSX_GUNSTICK : MSX_JOYSTICK;
 	realGun = optionIs(environ_cb, "arq_msx_gun_aim", "lightgun");
 	crosshair = !optionIs(environ_cb, "arq_msx_crosshair", "disabled");
 	const char* const speed = optionValue(environ_cb, "arq_msx_mouse_speed");
@@ -442,7 +443,7 @@ static void readOptions(void) {
 
 #define CARTRIDGES "rom|mx1|mx2"
 #define DISKS "dsk|di1|di2|dmk"
-#define GAME_FILES CARTRIDGES "|" DISKS "|cas|tsx|m3u"
+#define GAME_FILES CARTRIDGES "|" DISKS "|cas|tsx|m3u|hdd"
 
 void retro_set_environment(retro_environment_t cb) {
 	environ_cb = cb;
@@ -602,7 +603,8 @@ static void aimGun(const bool* pad) {
 		msx.gunY = (int16_t) (toY < cropY ? cropY : toY >= cropY + height ? cropY + height - 1 : toY);
 	}
 	bool const pulled = down || pad[RETRO_DEVICE_ID_JOYPAD_A] || input_state_cb(0, RETRO_DEVICE_MOUSE, 0, RETRO_DEVICE_ID_MOUSE_LEFT);
-	msx.joystick[0] = msx.joystick[1] = pulled ? MSX_TRIGGER_A : 0;
+	msx.joystick[0] = pulled ? MSX_TRIGGER_A : 0;
+	msx.joystick[1] = msx.device[1] ? msx.joystick[0] : msx.joystick[1];
 }
 
 // A cross where it points, light over dark and dark over light
@@ -1443,6 +1445,64 @@ static void insertSecond(const char* path) {
 	free(rom);
 }
 
+// --- A hard disk's image: an .hdd, or a .dsk larger than any floppy. It's read as it's needed.
+
+static FILE* hardFile;
+static uint8_t* hardData;  // (one from an archive)
+static uint32_t hardSectors;
+
+static bool hardRead(uint32_t sector, uint8_t* to) {
+	if (hardData) {
+		memcpy(to, hardData + (size_t) sector * 512, 512);
+		return true;
+	}
+	return hardFile && !fseeko(hardFile, (off_t) sector * 512, SEEK_SET) && fread(to, 1, 512, hardFile) == 512;
+}
+
+static void hardClose(void) {
+	if (hardFile) {
+		fclose(hardFile);
+	}
+	free(hardData);
+	hardFile = NULL, hardData = NULL, hardSectors = 0;
+}
+
+static bool hardOpen(const struct retro_game_info* game) {
+	enum { FLOPPY_MOST = 3 << 20 };
+	hardClose();
+	if (!game->path || (!arqHasExtension(game->path, "hdd") && !arqHasExtension(game->path, "dsk"))) {
+		return false;
+	}
+	off_t size = 0;
+	hardFile = strchr(game->path, '#') ? NULL : fopen(game->path, "rb");
+	hardFile = hardFile || strchr(game->path, '#') ? hardFile : arqVfsOpen(game->path);
+	if (hardFile) {
+		size = fseeko(hardFile, 0, SEEK_END) ? 0 : ftello(hardFile);
+	} else if (game->data && (hardData = malloc(game->size))) {
+		memcpy(hardData, game->data, game->size);
+		size = (off_t) game->size;
+	}
+	hardSectors = size / 512 > 0x0FFFFFFF ? 0x0FFFFFFF : (uint32_t) (size / 512);
+	if (!hardSectors || (size <= FLOPPY_MOST && !arqHasExtension(game->path, "hdd"))) {
+		hardClose();
+		return false;
+	}
+	return true;
+}
+
+// The cartridge's ROM
+static uint8_t* hardRom(size_t* size) {
+	static const char* const names[] = { "SUNRISEIDE.ROM", "SUNRISEIDE.rom", "sunriseide.rom" };
+	for (size_t i = 0; i < sizeof(names) / sizeof(*names); i++) {
+		uint8_t* const rom = arqSystemFile(environ_cb, names[i], size);
+		if (rom && rom[0] == 'A' && rom[1] == 'B') {
+			return rom;
+		}
+		free(rom);
+	}
+	return NULL;
+}
+
 bool retro_load_game(const struct retro_game_info* game) {
 	if (!game) {
 		return false;
@@ -1465,10 +1525,16 @@ bool retro_load_game(const struct retro_game_info* game) {
 	msxSetDiskRom(&msx, NULL, 0);
 	gameOnDisk = false;
 	gameOnTape = tapesOpen(environ_cb, game, insertTape);
-	uint8_t* rom = gameOnTape || disksIs(gamePath, DISKS) ? NULL : readGame(game, &size);
+	bool const hard = !gameOnTape && hardOpen(game);
+	uint8_t* rom = hard ? hardRom(&size) : gameOnTape || disksIs(gamePath, DISKS) ? NULL : readGame(game, &size);
+	if (hard && !rom) {
+		hardClose();
+		arqLoadError(environ_cb, logger, "arqMSX", "a hard disk needs Sunrise's IDE ROM in the system folder: SUNRISEIDE.ROM");
+		return false;
+	}
 	if (gameOnTape) {
 		firstDisk = 0;
-	} else if (!rom || diskInside(rom, size)) {
+	} else if (!hard && (!rom || diskInside(rom, size))) {
 		gameOnDisk = openDisks(game, rom ? DISKS "|" CARTRIDGES : DISKS, false);
 		firstDisk = gameOnDisk && msx.drives.disk[0] ? arqDiskCrc(msx.drives.disk[0]) : 0;
 	}
@@ -1479,7 +1545,7 @@ bool retro_load_game(const struct retro_game_info* game) {
 		arqLoadError(environ_cb, logger, "arqMSX", "the game couldn't be read");
 		return false;
 	}
-	if (rom && !gameOnDisk && gamePath[0]) {
+	if (rom && !gameOnDisk && !hard && gamePath[0]) {
 		void* data = rom;
 		char patch[256] = "";
 		int const patched = patchGame(gamePath, &data, &size, patch, sizeof(patch));
@@ -1495,6 +1561,7 @@ bool retro_load_game(const struct retro_game_info* game) {
 			type = (enum CartType) i;
 		}
 	}
+	type = hard ? CART_IDE : type;
 	msxUnload(&msx);
 	msx.arabic = false;
 	memset(&msx.m, 0, sizeof(msx.m));
@@ -1504,6 +1571,10 @@ bool retro_load_game(const struct retro_game_info* game) {
 	if (!fits) {
 		arqLoadError(environ_cb, logger, "arqMSX", "this isn't a cartridge it knows how to run (%u bytes)", (unsigned) size);
 		return false;
+	}
+	if (hard) {
+		msx.cart[0].diskSectors = hardSectors;
+		msx.cart[0].diskRead = hardRead;
 	}
 	const char* const drive = optionValue(environ_cb, "arq_msx_drive");
 	bool const wanting = drive && !strcmp(drive, "enabled") ? true : drive && !strcmp(drive, "disabled") ? false : msx.cart[0].usesDisk;
@@ -1537,6 +1608,11 @@ bool retro_load_game(const struct retro_game_info* game) {
 		arqLoadError(environ_cb, logger, "arqMSX", "a game on disk needs an MSX2 BIOS in the system folder: MSX2.ROM and MSX2EXT.ROM");
 		return false;
 	}
+	if (hard && msx.cbios) {
+		retro_unload_game();
+		arqLoadError(environ_cb, logger, "arqMSX", "a hard disk needs an MSX2 BIOS in the system folder: MSX2.ROM and MSX2EXT.ROM");
+		return false;
+	}
 	if (gameOnTape && logger) {
 		logger(RETRO_LOG_INFO, "arqMSX: %s, %u tape%s, %s\n", msx.plus ? "MSX2+" : msx.msx2 ? "MSX2" : "MSX", tapesCount(), tapesCount() == 1 ? "" : "s", msx.pal ? "50 Hz" : "60 Hz");
 	} else if (gameOnDisk && logger) {
@@ -1567,6 +1643,7 @@ void retro_unload_game(void) {
 	msxSetDiskRom(&msx, NULL, 0);
 	gameOnDisk = false;
 	msxUnload(&msx);
+	hardClose();
 	retro_cheat_reset();
 	loaded = false;
 	oskUse(NULL, 0);

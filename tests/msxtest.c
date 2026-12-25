@@ -213,7 +213,7 @@ static void mappers(void) {
 // loaded and run on: built with the sanitizers, a read outside anything stops it
 static void states(void) {
 	// (the FM-PAC's has its music too, and a flash chip's what's written to it)
-	uint8_t* const state = malloc(msxStateSize(&o) + sizeof(struct MsxMusic) + FLASH_HEADER + flashParts(CART_ASCII16X) * 0x10000);
+	uint8_t* const state = malloc(msxStateSize(&o) + sizeof(struct MsxMusic) + FLASH_HEADER + flashParts(CART_ASCII16X) * 0x10000 + ideSize());
 	uint32_t seed = 1;
 	for (int type = CART_PLAIN; type < CART_SOUND; type++) {
 		for (size_t size = 0x2000; size <= sizeof(rom); size *= 2) {
@@ -1329,6 +1329,60 @@ static void flash(void) {
 	}
 }
 
+// The hard disk: what it says it is, sectors read, written and read back, one past its end, and a state
+static bool hardSector(uint32_t sector, uint8_t* to) {
+	memset(to, (int) (sector * 3 + 1), 512);
+	return true;
+}
+
+static void hard(void) {
+	static struct CartState s;
+	static uint8_t state[0x400000];
+	fresh();
+	memset(rom, 0, 0x10000), rom[0] = 'A', rom[1] = 'B', rom[0xC000] = 7;
+	CHECK(msxInsert(&o, 0, rom, 0x10000, CART_IDE));
+	struct Cart* const c = &o.cart[0];
+	c->diskSectors = 1000, c->diskRead = hardSector;
+	cartReset(c, &s);
+	#define TASK(n, lba, v) (cartWrite(c, &s, 0x7E02, n), cartWrite(c, &s, 0x7E03, (uint8_t) (lba)), \
+		cartWrite(c, &s, 0x7E04, (uint8_t) ((lba) >> 8)), cartWrite(c, &s, 0x7E05, 0), cartWrite(c, &s, 0x7E06, 0xE0), cartWrite(c, &s, 0x7E07, v))
+	#define STATUS cartRead(c, &s, 0x7E07)
+	CHECK(cartBlock(c, &s, 2)[0] == 'A' && cartBlock(c, &s, 3) && !cartBlock(c, &s, 4));
+	cartWrite(c, &s, 0x4104, 0xC1);
+	CHECK(cartBlock(c, &s, 2)[0] == 7 && !cartBlock(c, &s, 3) && STATUS == 0x50);
+	uint8_t got[1024];
+	TASK(1, 0, 0xEC);
+	for (int i = 0; i < 512; i++) {
+		got[i] = cartRead(c, &s, (uint16_t) (0x7C00 + i));
+	}
+	CHECK(got[120] == (1000 & 255) && got[121] == 1000 >> 8 && got[54] == 'R' && got[55] == 'A' && STATUS == 0x50);
+	TASK(2, 300, 0x20);
+	CHECK(STATUS == 0x58);
+	for (int i = 0; i < 1024; i++) {
+		got[i] = cartRead(c, &s, (uint16_t) (0x7C00 + (i & 511)));
+	}
+	CHECK(got[0] == (uint8_t) 901 && got[511] == (uint8_t) 901 && got[512] == (uint8_t) 904 && STATUS == 0x50);
+	TASK(1, 301, 0x30);
+	for (int i = 0; i < 512; i++) {
+		cartWrite(c, &s, (uint16_t) (0x7C00 + i), (uint8_t) (i * 5));
+	}
+	CHECK(STATUS == 0x50);
+	size_t const size = msxStateSize(&o);
+	CHECK(size <= sizeof(state));
+	msxSaveState(&o, state);
+	memset(c->flash, 0, c->flashSize);
+	CHECK(msxLoadState(&o, state, size));
+	TASK(1, 301, 0x20);
+	for (int i = 0; i < 512; i++) {
+		got[i] = cartRead(c, &s, (uint16_t) (0x7C00 + i));
+	}
+	CHECK(got[1] == 5 && got[511] == (uint8_t) (511 * 5) && STATUS == 0x50);
+	TASK(1, 1000, 0x20);
+	CHECK(STATUS == 0x51 && cartRead(c, &s, 0x7E01) == 0x10);
+	cartWrite(c, &s, 0x7E06, 0xF0);
+	CHECK(!STATUS);
+}
+
 // A light gun over a white square on black: it sees it once the beam has passed, and for 26 lines
 static void gun(void) {
 	fresh();
@@ -1358,6 +1412,7 @@ int main(void) {
 	allSprites();
 	mix();
 	flash();
+	hard();
 	gun();
 	msx2();
 	timing();

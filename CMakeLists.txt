@@ -29,7 +29,7 @@ if(NOT EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/arqulators/CMakeLists.txt)
 endif()
 add_subdirectory(arqulators)
 
-add_library(arq_msx STATIC src/msx/msx.c src/msx/turbo.c src/msx/audio.c src/msx/port.c src/msx/tape.c src/msx/cart.c src/msx/flash.c)
+add_library(arq_msx STATIC src/msx/msx.c src/msx/turbo.c src/msx/audio.c src/msx/port.c src/msx/tape.c src/msx/cart.c src/msx/flash.c src/msx/ide.c)
 target_include_directories(arq_msx PUBLIC src)
 target_link_libraries(arq_msx PUBLIC arqulators-z80 arqulators-tms9918 arqulators-v9938 arqulators-ay8910 arqulators-opl arqulators-opll arqulators-scc arqulators-floppy arqulators-tape arqulators-common m)
 target_compile_options(arq_msx PRIVATE -O3 -falign-functions=64)
@@ -47,7 +47,7 @@ target_link_libraries(cartguess arq_msx)
 
 # The machine's own parts on programs made in the test
 enable_testing()
-add_executable(msxtest tests/msxtest.c src/msx/turbo.c src/msx/audio.c src/msx/port.c src/msx/tape.c src/msx/cart.c src/msx/flash.c)
+add_executable(msxtest tests/msxtest.c src/msx/turbo.c src/msx/audio.c src/msx/port.c src/msx/tape.c src/msx/cart.c src/msx/flash.c src/msx/ide.c)
 target_include_directories(msxtest PRIVATE src)
 target_link_libraries(msxtest arqulators-z80 arqulators-tms9918 arqulators-v9938 arqulators-ay8910 arqulators-opl arqulators-opll arqulators-scc arqulators-floppy arqulators-tape arqulators-common m)
 add_test(NAME msx COMMAND msxtest)

@@ -251,7 +251,7 @@ struct Msx {
 	// move them
 	uint8_t device[2];
 	// Where the two light guns point, in the picture's dots and lines (an MSX's), gunX -1 off it. The trigger is
-	// joystick's A. One is in both ports, as games differ in which they look at
+	// joystick's A. The Gunstick is in both ports, as games differ in which they look at
 	int16_t gunX, gunY;
 	uint8_t joystick[2];
 	uint8_t keys[MSX_KEY_ROWS];  // held is 1

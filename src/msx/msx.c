@@ -118,7 +118,7 @@ bool msxLight(struct Msx* o) {
 	}
 	vdpSync(o);
 	int const lines = o->pal ? TMS9918_LINES_PAL : TMS9918_LINES_NTSC;
-	int now = o->msx2 ? o->m2.vdp.line - (o->m2.vdp.reg[9] & 2 ? 29 : 2) : o->m.vdp.io.vcounter + MSX_BORDER;
+	int now = o->msx2 ? (int) o->m2.vdp.line - V9938_TOP - (o->m2.vdp.reg[9] & 2 ? 29 : 2) : o->m.vdp.io.vcounter + MSX_BORDER;
 	now -= !o->msx2 && now >= lines ? lines : 0;
 	for (int y = o->gunY - REACH; y <= o->gunY + REACH; y++) {
 		if (y < 0 || y >= MSX_HEIGHT || y >= now || y < now - LINES) {

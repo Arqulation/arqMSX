@@ -35,6 +35,7 @@ enum CartType {
 	CART_FMPAC,           // the FM-PAC: MSX-MUSIC, 16 KB banks of ROM and the 8 KB games are saved in
 	CART_ASCII16X,        // ASCII's 16 KB banks up to 4096 of them, on a flash chip that games save in (flash.c)
 	CART_FLASH_SCC,       // Konami's with the SCC on a flash chip, whose last 64 KB its game saves in
+	CART_IDE,             // Sunrise's ATA-IDE cartridge, with a hard disk on it (ide.c)
 	CART_SOUND,           // no ROM: Konami's sound cartridge, 128 KB of RAM and the SCC-I
 	CART_TYPES,
 };
@@ -65,8 +66,10 @@ struct Cart {
 	uint8_t* scrambled;  // CART_SWAPPED's and CART_SCRAMBLED's other reading of it
 	uint32_t size, fileSize;
 	uint32_t sramSize;
-	uint8_t* flash;      // what's been written to the flash chip, flashSize bytes
+	uint8_t* flash;      // what's been written to the flash chip, or the hard disk and its state: flashSize bytes
 	uint32_t flashSize;
+	uint32_t diskSectors;  // the hard disk's image: its size, and what reads one of its sectors (NULL with none)
+	bool (*diskRead)(uint32_t sector, uint8_t* to);
 };
 
 // What a cartridge on a flash chip keeps: FLASH_HEADER bytes, then its parts of 64 KB
@@ -78,6 +81,12 @@ const uint8_t* flashBlock(const struct Cart*, const struct CartState*, uint32_t 
 uint8_t flashRead(const struct Cart*, const struct CartState*, uint32_t offset);
 bool flashWrite(const struct Cart*, struct CartState*, uint32_t offset, uint8_t data);
 void flashLoaded(struct CartState*);
+// The hard disk
+size_t ideSize(void);
+void ideReset(const struct Cart*);
+void ideLoaded(const struct Cart*);
+uint8_t ideRead(const struct Cart*, uint16_t address);
+void ideWrite(const struct Cart*, uint16_t address, uint8_t v);
 
 // Copies the ROM and finds what kind it is, unless type says (CART_NONE: find it). False for one that's
 // empty, too large or of a size its kind can't have.

@@ -1,6 +1,6 @@
 display_name = "Microsoft - MSX (arqMSX)"
 authors = "Magnominus"
-supported_extensions = "rom|mx1|mx2|dsk|di1|di2|dmk|cas|tsx|m3u"
+supported_extensions = "rom|mx1|mx2|dsk|di1|di2|dmk|cas|tsx|m3u|hdd"
 corename = "arqMSX"
 manufacturer = "Microsoft"
 categories = "Emulator"

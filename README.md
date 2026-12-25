@@ -24,6 +24,7 @@ in its place from the system folder:
 | `MSX2PMUS.ROM` | MSX-MUSIC's, which a few games need for their FM music |
 | `FMPAC.ROM` | The FM-PAC's, for the MSX-MUSIC option's FM-PAC |
 | `PHILIPSDISK.ROM` or `DISK.ROM` | A floppy drive's, for games on disk (with an MSX2's two). `NATIONALDISK.ROM`, `MICROSOLDISK.ROM` and `PANASONICDISK.ROM` are used without either, and the last for the two disks known to need it |
+| `SUNRISEIDE.ROM` | Sunrise's ATA-IDE cartridge's, for hard disks |
 
 MIDI that's sent, by a turbo R's own port or Philips's Music Module (with MSX-AUDIO on), goes to RetroArch's MIDI output, if
 one is chosen in its audio settings. The standalone app has none yet.
@@ -39,6 +40,11 @@ have a battery, the first's is the one that's saved. A plain MSX then has no slo
 An `.m3u` playlist's line can name a folder: it's a 720 KB disk with the folder's files on it (not the folders in it), their
 names cut to 8 letters and 3. What the MSX writes is kept with the saves, and the folder's own files stay as they are. When
 they change, what was written on the disk before no longer goes with it.
+
+## Hard disks
+
+An `.hdd` image, or a `.dsk` larger than any floppy, is a hard disk on Sunrise's ATA-IDE cartridge, in an MSX2: it needs that
+cartridge's ROM. The image is never written to: up to 2 MB of changes are kept in the game's save, and in save states.
 
 ## Light guns
 
