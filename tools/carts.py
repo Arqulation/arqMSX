@@ -38,6 +38,8 @@ CORRECTED = {0xD8055F5F: ("CART_ASCII16_SRAM", 1), 0xB886D7F5: ("CART_ASCII16_SR
              0x63084E71: ("CART_KONAMI_SCC", 0),
              # (one that's lost when an interrupt comes while it sets up its first song, and does on the Japanese MSX)
              0xFA8F9BBC: ("CART_ASCII8", 0x40),
+             # (one whose board isn't listed: its first writes are banks 0 and 1 to 6000 and 7000)
+             0x891A4929: ("CART_ASCII16", 0),
              # (a plain one whose screen stays black on an MSX)
              0x8686EDD7: ("CART_PLAIN", 0x41)}
 # The flash board with a PSG of its own on it (1), by openMSX's list of cartridges
