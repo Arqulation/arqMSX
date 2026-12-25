@@ -1227,7 +1227,9 @@ static bool loadArabic(bool msx2) {
 	if (msx.cart[1].type != CART_NONE && msx.cart[1].type != CART_SOUND) {
 		return false;  // its slot is taken
 	}
-	for (size_t i = 0; i < sizeof(pairs) / sizeof(*pairs); i++) {
+	size_t const count = sizeof(pairs) / sizeof(*pairs);
+	for (size_t n = 0; n < count; n++) {
+		size_t const i = msx2 ? count - 1 - n : n;  // (the last is an MSX2's, whose ROM isn't the same)
 		size_t size = 0, ownSize = 0;
 		uint8_t* const bios = arqSystemFile(environ_cb, pairs[i][0], &size);
 		uint8_t* const own = bios ? arqSystemFile(environ_cb, pairs[i][1], &ownSize) : NULL;

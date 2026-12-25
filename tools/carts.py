@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """carts.py HASHDIR > src/msx/carts.inc
 
-The table of known cartridges, from MAME's software lists msx1_cart.xml and msx2_cart.xml (CC0-1.0):
+The table of known cartridges, from MAME's software lists msx1_cart.xml, msx2_cart.xml, msx2p_cart.xml and msxr_cart.xml (CC0-1.0):
 a CRC-32, the kind of cartridge (cart.h), and the page a plain one starts at or its RAM's size in 2 KB,
 with 80 if its ROM repeats.
 No titles. Cartridges with hardware of their own that arqMSX doesn't have yet are left out."""
@@ -37,13 +37,15 @@ CORRECTED = {0xD8055F5F: ("CART_ASCII16_SRAM", 1), 0xB886D7F5: ("CART_ASCII16_SR
              # (and this one, listed as plain, sets all four of the SCC board's banks)
              0x63084E71: ("CART_KONAMI_SCC", 0),
              # (one that's lost when an interrupt comes while it sets up its first song, and does on the Japanese MSX)
-             0xFA8F9BBC: ("CART_ASCII8", 0x40)}
+             0xFA8F9BBC: ("CART_ASCII8", 0x40),
+             # (a plain one whose screen stays black on an MSX)
+             0x8686EDD7: ("CART_PLAIN", 0x41)}
 # The flash board with a PSG of its own on it (1), by openMSX's list of cartridges
 OWN_PSG = {0x492B06B8}
 REPEATS, MSX2 = 0x80, 0x40  # cart.c's
 
 found, left = {}, {}
-for name in ("msx1_cart", "msx2_cart"):
+for name in ("msx1_cart", "msx2_cart", "msx2p_cart", "msxr_cart"):
     for part in ET.parse(f"{sys.argv[1]}/{name}.xml").getroot().iter("part"):
         features = {f.get("name"): f.get("value") for f in part.findall("feature")}
         areas = {a.get("name"): a for a in part.findall("dataarea")}
@@ -70,7 +72,7 @@ for name in ("msx1_cart", "msx2_cart"):
         crc = int(roms[0].get("crc"), 16)
         kind, arg = CORRECTED.get(crc, (kind, arg))
         arg |= crc in OWN_PSG
-        if name == "msx2_cart" and crc not in found:
+        if name != "msx1_cart" and crc not in found:
             arg |= MSX2
         elif crc in found:
             arg |= found[crc][1] & MSX2
