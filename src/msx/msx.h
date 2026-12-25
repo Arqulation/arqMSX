@@ -309,7 +309,7 @@ bool msxWantsInternational(uint32_t crc);
 bool msxWantsSoundCart(uint32_t crc);
 // Or MSX-AUDIO: its first disk's, or its cartridge's
 bool msxWantsAudio(uint32_t crc);
-// Whether a tape's program, or a disk's, looks for the RAM in slot 2 (ramInSlot2), by the image's CRC-32
+// Whether a tape's program, a disk's or a cartridge looks for the RAM in slot 2 (ramInSlot2), by the image's CRC-32
 bool msxWantsSlot2(uint32_t crc);
 // Whether one wants more than 64 KB, which an MSX2 has
 bool msxTapeWantsMsx2(uint32_t crc);

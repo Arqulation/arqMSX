@@ -36,6 +36,7 @@ the controller.
 - [x] Cheats: RAM held at a value
 - [ ] Every cartridge in the set starts and answers input
 - [x] The mouse, and the dial sold with two games, plugged in by themselves for the games known to need them
+- [ ] An Arabic MSX2: 36477F60 restarts on any other. (F5427547, made for one too, runs without)
 - [ ] Plain paddles and the trackball: nothing in the set is known to need them
 
 ## 3. Disks and MSX2+

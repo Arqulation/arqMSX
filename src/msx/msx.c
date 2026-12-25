@@ -1080,12 +1080,14 @@ bool msxWantsSlot2(uint32_t crc) {
 		0x0F2F5296, 0x11B75F83, 0x2CED249D, 0x5ACE93ED, 0x5EAD1F9D, 0x7EC002EA, 0x81F85C69, 0x89517540, 0x8B2FF75A,
 		0x994EB452, 0xBF2678D3,
 		0xB0470865,  // (a disk)
+		0x52E694AB,  // (a cartridge that clears the bits of the slot register that would be 3)
 	};
 	return isIn(tapes, sizeof(tapes) / sizeof(*tapes), crc);
 }
 
+// Tapes for an MSX2, or for its 128 KB, by MAME's software lists
 bool msxTapeWantsMsx2(uint32_t crc) {
-	return crc == 0x5399FD47;
+	return crc == 0x5399FD47 || crc == 0x58523F94 || crc == 0xFCED9743 || crc == 0xE3BD39B3 || crc == 0x5383BA81;
 }
 
 // Every condition in this one's set asks for 15 at FFEF, where an MSX2's BIOS keeps the V9938's palette register

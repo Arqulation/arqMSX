@@ -877,13 +877,16 @@ static void loadMusicRom(void) {
 	msxSetMusicRom(&msx, NULL, 0);
 }
 
-// Whether an MSX is to have its RAM in slot 2, for a game on tape or one on disk that's known to need it
+// Whether an MSX is to have its RAM in slot 2, for a game on tape, or one on disk or a cartridge that's known to need it
 static bool wantsSlot2(void) {
 	if (gameOnDisk) {
 		return msxWantsSlot2(firstDisk);
 	}
+	if (!gameOnTape) {
+		return msxWantsSlot2(msx.cart[0].crc);
+	}
 	const char* const ram = optionValue(environ_cb, "arq_msx_ram_slot");
-	return gameOnTape && (ram && !strcmp(ram, "slot2") ? true : ram && !strcmp(ram, "slot3") ? false : msxWantsSlot2(tapesCrc()));
+	return ram && !strcmp(ram, "slot2") ? true : ram && !strcmp(ram, "slot3") ? false : msxWantsSlot2(tapesCrc());
 }
 
 // The FM-PAC in slot 2, if it's asked for and its ROM is there
