@@ -92,7 +92,7 @@ void moonOut(struct Msx* o, uint8_t port, uint8_t v) {
 
 bool msxWantsMoon(uint32_t crc) {
 	// Games that need it or have music for it, by their first disk
-	static const uint32_t known[] = { 0xBD967A12, 0xBB0DFD7A, 0x2A7EF565, 0xA318CFCD };
+	static const uint32_t known[] = { 0xBD967A12, 0xBB0DFD7A, 0xA318CFCD, 0x604EFDB7, 0xA3DBFBD4, 0x5DB656CD };
 	for (size_t i = 0; i < sizeof(known) / sizeof(*known); i++) {
 		if (known[i] == crc) {
 			return true;

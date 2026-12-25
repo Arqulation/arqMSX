@@ -1493,8 +1493,21 @@ static bool hasPanasonicDisk(const struct Msx* o) {
 	return o->disk && o->diskKind == MSX_DISK_PANASONIC;
 }
 
-size_t msxStateSize(const struct Msx* o) {
+static size_t rowStateAt(const struct Msx* o) {
 	return diskStateAt(o) + (o->disk ? sizeof(struct MsxDisk) : 0) + (hasPanasonicDisk(o) ? sizeof(struct Upd765) + 2 : 0);
+}
+
+// The picture's line that's being drawn: the instruction that a frame ends in can have drawn the first dots of the next
+// one's. NULL for none
+static uint8_t* rowDrawn(struct Msx* o, size_t* size) {
+	*size = o->msx2 ? MSX2_WIDTH * sizeof(uint16_t) : MSX_WIDTH;
+	int32_t const at = o->msx2 ? o->m2.vdp.row : o->m.vdp.dac.output;
+	int32_t const most = o->msx2 ? MSX2_WIDTH * (MSX_HEIGHT - 1) : MSX_WIDTH * MSX_HEIGHT;
+	return at < 0 || at > most ? NULL : o->msx2 ? (uint8_t*) (o->picture2 + at) : o->picture + at;
+}
+
+size_t msxStateSize(const struct Msx* o) {
+	return rowStateAt(o) + (o->msx2 ? MSX2_WIDTH * sizeof(uint16_t) : MSX_WIDTH);
 }
 
 // What's in it beside the machine: a drive, MSX-MUSIC, both, those with MSX-AUDIO, and all of them with a tape
@@ -1548,6 +1561,12 @@ void msxSaveState(const struct Msx* o, uint8_t* out) {
 			at[sizeof(o->d) + sizeof(o->t.fdc)] = o->t.motors;
 			at[sizeof(o->d) + sizeof(o->t.fdc) + 1] = o->t.control;
 		}
+	}
+	size_t size;
+	const uint8_t* const row = rowDrawn((struct Msx*) o, &size);
+	memset(out + rowStateAt(o), 0, size);
+	if (row) {
+		memcpy(out + rowStateAt(o), row, size);
 	}
 }
 
@@ -1666,5 +1685,10 @@ bool msxLoadState(struct Msx* o, const uint8_t* in, size_t size) {
 	cartLoaded(&o->cart[0], &m->cart[0]);
 	cartLoaded(&o->cart[1], &m->cart[1]);
 	msxMapMemory(o);
+	size_t length;
+	uint8_t* const row = rowDrawn(o, &length);
+	if (row) {
+		memcpy(row, in + rowStateAt(o), length);
+	}
 	return true;
 }

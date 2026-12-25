@@ -539,6 +539,47 @@ static void moon(void) {
 	o.moon = false, o.moonRom = NULL, o.muted = 0;
 }
 
+// A state taken as a frame ends, with an instruction at the video chip then: the next picture is whole
+static void rowInState(void) {
+	static uint16_t was[MSX2_WIDTH * MSX_HEIGHT];
+	int late = 0;
+	for (int two = 0; two < 2; two++) {
+		fresh();
+		if (two) {
+			msx2SetCbios(&o);
+			msxPower(&o);
+		}
+		static const uint8_t set[][2] = { { 0, 0x00 }, { 1, 0x40 }, { 7, 0xF4 } };
+		for (int i = 0; i < 3; i++) {
+			msxPortWrite(&o, 0x99, set[i][1]), msxPortWrite(&o, 0x99, 0x80 | set[i][0]);
+		}
+		// OUT (99),A twice, some NOPs, and again
+		static const uint8_t code[] = { 0xF3, 0xD3, 0x99, 0xD3, 0x99, 0x00, 0x18, 0xF9 };
+		msxPortWrite(&o, 0xA8, 0xFF);
+		for (size_t i = 0; i < sizeof(code); i++) {
+			msxBusWrite(&o, (uint16_t) (0xC000 + i), code[i]);
+		}
+		o.m.cpu.pc = 0xC000, o.m.cpu.halt = 0, o.m.cpu.af.byte.hi = 0;
+		uint8_t* const state = malloc(msxStateSize(&o));
+		for (int i = 0; i < 120; i++) {
+			o.m.clock += i % 7;
+			msxRunFrame(&o);
+			late += o.m.vdpClock > 0;
+			msxSaveState(&o, state);
+			msxRunFrame(&o);
+			void* const picture = two ? (void*) o.picture2 : (void*) o.picture;
+			size_t const size = two ? sizeof(was) : MSX_WIDTH * MSX_HEIGHT;
+			memcpy(was, picture, size);
+			memset(picture, 9, size);
+			CHECK(msxLoadState(&o, state, msxStateSize(&o)));
+			msxRunFrame(&o);
+			CHECK(!memcmp(was, picture, size));
+		}
+		free(state);
+	}
+	CHECK(late > 10);
+}
+
 // The printer port: nothing there, a printer that's sent two letters, and the Simpl's level heard
 static void printer(void) {
 	for (uint8_t kind = 0; kind < 3; kind++) {
@@ -903,7 +944,7 @@ static void drive(void) {
 		CHECK(got == 512 && msxBusRead(&o, 0xBFF8) == 0 && msxBusRead(&o, 0x7FFF) == 0xFF);
 		size_t const size = msxStateSize(&o);
 		uint8_t* const state = malloc(size);
-		CHECK(size == sizeof(o.m) + sizeof(o.d) + 16 + (kind ? sizeof(o.m2) : 0));
+		CHECK(size == sizeof(o.m) + sizeof(o.d) + 16 + (kind ? sizeof(o.m2) + MSX2_WIDTH * 2 : MSX_WIDTH));
 		for (int i = 0; state && i < 300; i++) {
 			msxSaveState(&o, state);
 			for (size_t k = 16; k < size; k++) {
@@ -983,7 +1024,7 @@ static void drive(void) {
 	CHECK(had == 512);
 	size_t const length = msxStateSize(&o);
 	uint8_t* const made = malloc(length);
-	CHECK(made && length == sizeof(o.m) + sizeof(o.d) + 16 + sizeof(o.t.fdc) + 2);
+	CHECK(made && length == sizeof(o.m) + sizeof(o.d) + 16 + sizeof(o.t.fdc) + 2 + (o.msx2 ? MSX2_WIDTH * 2 : MSX_WIDTH));
 	msxSaveState(&o, made);
 	struct Upd765 const before = o.t.fdc;
 	memset(&o.t.fdc, 0x55, sizeof(o.t.fdc));
@@ -1568,6 +1609,7 @@ int main(void) {
 	moon();
 	gfx();
 	printer();
+	rowInState();
 	audio();
 	tape();
 	soundCart();
