@@ -35,7 +35,7 @@ static bool loaded;
 static bool gameOnDisk, gameOnTape;
 static uint32_t firstDisk;  // the CRC-32 of the disk the game started with
 static uint16_t colors[16];
-static uint16_t video[MSX2_WIDTH * MSX_HEIGHT];
+static uint16_t video[V9990_WIDTH * V9990_HEIGHT];
 // The border's lines and dots left out at each edge
 static int cropX, cropY;
 
@@ -100,6 +100,13 @@ static struct retro_core_option_v2_definition optionDefinitions[] = {
 	{ "arq_msx_screen", "Screen", NULL,
 		"The screen the computer is plugged into: a color one, or a monitor with one color.",
 		NULL, "video", { { "color", "Color" }, { "white", "Black and White" }, { "green", "Green" }, { "amber", "Amber" }, { NULL, NULL } }, "color" },
+	{ "arq_msx_graphics9000", "Graphics9000", NULL,
+		"The cartridge with Yamaha's V9990, a video chip with a picture of its own. Auto: for the programs known to use it. "
+		"On: for others that can. Applies on Restart.",
+		NULL, "video", { { "auto", "Auto" }, { "enabled", "On" }, { "disabled", "Off" }, { NULL, NULL } }, "auto" },
+	{ "arq_msx_graphics9000_picture", "Graphics9000 Picture", NULL,
+		"Which picture to show with the Graphics9000 in. Auto: its own while a program has it on, and otherwise the computer's.",
+		NULL, "video", { { "auto", "Auto" }, { "computer", "Computer" }, { "graphics9000", "Graphics9000" }, { NULL, NULL } }, "auto" },
 	{ "arq_msx_music", "MSX-MUSIC", NULL,
 		"The FM sound chip many MSX2 games play their music on. A few need its ROM (MSX2PMUS.ROM) in the system "
 		"folder. FM-PAC: on Panasonic's cartridge in slot 2, which some games also save in, kept with this game. It "
@@ -337,12 +344,16 @@ static void giveDescriptors(void) {
 static void setGeometry(void);
 
 // A percentage option, in 256ths
+static enum { GFX_AUTO, GFX_COMPUTER, GFX_OWN } gfxPicture;
+
 static int16_t percent(const char* key, int otherwise) {
 	const char* const v = optionValue(environ_cb, key);
 	return (int16_t) ((v ? atoi(v) : otherwise) * 256 / 100);
 }
 
 static void readMix(void) {
+	gfxPicture = optionIs(environ_cb, "arq_msx_graphics9000_picture", "computer") ? GFX_COMPUTER :
+		optionIs(environ_cb, "arq_msx_graphics9000_picture", "graphics9000") ? GFX_OWN : GFX_AUTO;
 	int16_t const psg = percent("arq_msx_volume_psg", 100);
 	int16_t const wide = optionIs(environ_cb, "arq_msx_stereo", "wide") ? 256 : optionIs(environ_cb, "arq_msx_stereo", "narrow") ? 102 : 0;
 	for (int i = MSX_MIX_A; i <= MSX_MIX_C; i++) {
@@ -488,20 +499,34 @@ void retro_get_system_info(struct retro_system_info* info) {
 	info->block_extract = false;
 }
 
+// Whether the picture is the Graphics9000's
+static bool showsGfx(void) {
+	return msx.gfx && msx.g.used && msx.g.chip.shownWidth && gfxPicture != GFX_COMPUTER && (msx.g.chip.shown || gfxPicture == GFX_OWN);
+}
+
+static unsigned shownHeight(void) {
+	return showsGfx() ? msx.g.chip.shownHeight : (unsigned) (MSX_HEIGHT - 2 * cropY);
+}
+
 // The TMS9918's dots are 5.37 MHz: 8 to 7 of a square one's on a 60 Hz television, and 1.39 to 1 on a 50 Hz
 // one (6.14 and 7.375 MHz being square there)
 static unsigned shownWidth(void) {
-	return msx.msx2 ? (unsigned) (MSX2_WIDTH - 4 * cropX) : (unsigned) (MSX_WIDTH - 2 * cropX);
+	return showsGfx() ? msx.g.chip.shownWidth : msx.msx2 ? (unsigned) (MSX2_WIDTH - 4 * cropX) : (unsigned) (MSX_WIDTH - 2 * cropX);
 }
 
 static void getGeometry(struct retro_game_geometry* g) {
 	memset(g, 0, sizeof(*g));
 	g->base_width = shownWidth();
-	g->base_height = (unsigned) (MSX_HEIGHT - 2 * cropY);
-	g->max_width = MSX2_WIDTH;
-	g->max_height = MSX_HEIGHT;
+	g->base_height = shownHeight();
+	g->max_width = V9990_WIDTH;
+	g->max_height = V9990_HEIGHT;
 	double const dot = (msx.pal ? 7375000.0 / (MSX_CRYSTAL / 2) : 8.0 / 7.0) / (msx.msx2 ? 2 : 1);
 	g->aspect_ratio = (float) (g->base_width * dot / g->base_height);
+	if (showsGfx()) {
+		// Its lines last 256 of the MSX's dots, or 288 with the borders used too; those of its finer scans fill the screen
+		unsigned const lines = g->base_height > 290 ? g->base_height / 2 : g->base_height;
+		g->aspect_ratio = g->base_width == 640 ? 4.0f / 3 : (float) ((g->base_width % 192 ? 256 : 288) * dot * (msx.msx2 ? 2 : 1) / lines);
+	}
 }
 
 static void setGeometry(void) {
@@ -877,7 +902,13 @@ void retro_run(void) {
 	disksFrame(msx.turbo ? msx.t.motors & 0x10 : msx.disk && msx.d.control & 0x80);
 	audio_batch_cb(msx.samples, (size_t) msx.soundFrames);
 	midiSend();
-	unsigned const width = shownWidth(), height = (unsigned) (MSX_HEIGHT - 2 * cropY);
+	bool const gfx = showsGfx();
+	unsigned const width = shownWidth(), height = shownHeight();
+	static unsigned lastWidth, lastHeight;
+	if (width != lastWidth || height != lastHeight) {
+		setGeometry();
+		lastWidth = width, lastHeight = height;
+	}
 	int av = RETRO_AV_ENABLE_VIDEO;
 	bool dupe = false;
 	if (environ_cb(RETRO_ENVIRONMENT_GET_AUDIO_VIDEO_ENABLE, &av) && !(av & RETRO_AV_ENABLE_VIDEO) &&
@@ -887,8 +918,8 @@ void retro_run(void) {
 	}
 	for (unsigned y = 0; y < height; y++) {
 		uint16_t* const out = video + y * width;
-		if (msx.msx2) {
-			const uint16_t* const in = msx.picture2 + (y + (unsigned) cropY) * MSX2_WIDTH + 2 * cropX;
+		if (gfx || msx.msx2) {
+			const uint16_t* const in = gfx ? msx.picture9 + y * V9990_WIDTH : msx.picture2 + (y + (unsigned) cropY) * MSX2_WIDTH + 2 * cropX;
 			for (unsigned x = 0; oneColor && x < width; x++) {
 				out[x] = shades[in[x] & 0x7FFF];
 			}
@@ -903,7 +934,7 @@ void retro_run(void) {
 			out[x] = colors[in[x] & 15];
 		}
 	}
-	if (hasGun() && crosshair) {
+	if (hasGun() && crosshair && !gfx) {
 		drawCrosshair(width, height);
 	}
 	oskDraw(video, width, width, height);
@@ -1364,6 +1395,8 @@ static void setMachine(const char* path) {
 	const char* const moon = optionValue(environ_cb, "arq_msx_moonsound");
 	msx.moon = moon && !strcmp(moon, "enabled") ? true : moon && !strcmp(moon, "disabled") ? false : gameOnDisk && msxWantsMoon(firstDisk);
 	loadMoonRom();
+	const char* const gfx = optionValue(environ_cb, "arq_msx_graphics9000");
+	msx.gfx = gfx && !strcmp(gfx, "enabled") ? true : gfx && !strcmp(gfx, "disabled") ? false : msxWantsGfx(gameOnDisk ? firstDisk : msx.cart[0].crc);
 	const char* const sound = optionValue(environ_cb, "arq_msx_sound_cartridge");
 	bool const in = sound && !strcmp(sound, "enabled") ? true : sound && !strcmp(sound, "disabled") ? false : gameOnDisk && msxWantsSoundCart(firstDisk);
 	msxSoundCart(&msx, !in || (!gameOnDisk && msx.cart[1].type != CART_NONE && msx.cart[1].type != CART_SOUND) ? -1 : gameOnDisk || gameOnTape ? 0 : 1);

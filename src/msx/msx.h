@@ -15,6 +15,7 @@
 #include "tms9918.h"
 #include "upd765.h"
 #include "v9938.h"
+#include "v9990.h"
 #include "wd179x.h"
 #include "z80.h"
 #include <stdbool.h>
@@ -195,6 +196,13 @@ struct MsxMoon {
 	uint8_t ram[MSX_MOON_RAM];
 };
 
+// The Graphics9000, saved after that: its V9990, the clock it has got to, and whether a program has used it (gfx.c)
+struct MsxGfx {
+	struct V9990 chip;
+	int32_t clock;
+	uint8_t used;
+};
+
 // The cassette, saved after that: where it is, the clock it has got to and those until its next pulse; what it gives;
 // the times it was listened to in this frame and the last; and the frames BASIC has waited for a command
 struct MsxTape {
@@ -219,6 +227,7 @@ struct Msx {
 	struct MsxMusic f;
 	struct MsxAudio a;
 	struct MsxMoon o;
+	struct MsxGfx g;
 	struct MsxTape c;
 	struct MsxDisk d;
 	// MSX-MUSIC's ROM, in slot 3: an MSX2 has it, with music set
@@ -230,6 +239,7 @@ struct Msx {
 	bool audio;  // MSX-AUDIO is there
 	bool moon;   // and Moonsound, with its ROM, its owner's, NULL without it
 	const uint8_t* moonRom;
+	bool gfx;    // and the Graphics9000
 	// The tape in the recorder, its owner's (msxSetTape). Its bytes are to come at once, and it's to be started at BASIC
 	struct ArqTape* tape;
 	bool tooFast;  // a byte written to or read from an MSX's video chip too soon after another goes wrong, as it does in one
@@ -292,6 +302,8 @@ struct Msx {
 	// The lines drawn (colours 0-15), the last of them for those not shown; and the frame's sound
 	uint8_t picture[MSX_WIDTH * (MSX_HEIGHT + 1)];
 	uint16_t picture2[MSX2_WIDTH * MSX_HEIGHT];  // the MSX2's, 5 bits each of red, green and blue
+	// The Graphics9000's last whole picture, of g.chip's shownWidth by shownHeight, the same way; and the one being drawn
+	uint16_t picture9[V9990_WIDTH * V9990_HEIGHT], drawn9[V9990_WIDTH * V9990_HEIGHT];
 	int16_t samples[MSX_SOUND_MAX * 2];
 	int soundFrames;
 };
@@ -345,6 +357,7 @@ bool msxWantsSoundCart(uint32_t crc);
 // Or MSX-AUDIO: its first disk's, or its cartridge's
 bool msxWantsAudio(uint32_t crc);
 bool msxWantsMoon(uint32_t crc);  // Moonsound
+bool msxWantsGfx(uint32_t crc);  // the Graphics9000
 // Whether a tape's program, a disk's or a cartridge looks for the RAM in slot 2 (ramInSlot2), by the image's CRC-32
 bool msxWantsSlot2(uint32_t crc);
 // Whether one wants more than 64 KB, which an MSX2 has

@@ -92,6 +92,23 @@ static inline bool moonPort(const struct Msx* o, uint8_t port) {
 	return o->moon && ((port & 0xFC) == 0xC4 || (port & 0xFE) == 0x7E);
 }
 
+// The Graphics9000 (gfx.c), the same way: up to a clock of this frame, and when it's to be looked at next
+void gfxPower(struct Msx*);
+void gfxLoaded(struct Msx*, int32_t frame);
+enum { GFX_PICTURES = 2 * V9990_WIDTH * V9990_HEIGHT * (int) sizeof(uint16_t) };
+void gfxSavePictures(const struct Msx*, uint8_t* out);
+void gfxLoadPictures(struct Msx*, const uint8_t* in);
+void gfxRunTo(struct Msx*, int32_t clock);
+int32_t gfxDue(const struct Msx*);
+uint8_t gfxIn(struct Msx*, uint8_t port);
+void gfxOut(struct Msx*, uint8_t port, uint8_t v);
+static inline bool gfxIrq(const struct Msx* o) {
+	return o->gfx && v9990Irq(&o->g.chip);
+}
+static inline bool gfxPort(const struct Msx* o, uint8_t port) {
+	return o->gfx && (port & 0xF0) == 0x60;
+}
+
 // The cassette (tape.c), all only with one in: up to a clock of this frame; what it gives the port now; the processor at
 // one of the BIOS's two routines; the frame over; and at the start, stopped
 void tapeTo(struct Msx*, int32_t clock);
@@ -120,7 +137,7 @@ uint8_t portLines(struct Msx*, int n);
 
 // The interrupts beside the VDP's
 static inline bool otherIrq(const struct Msx* o) {
-	return (o->turbo && turboIrq(o)) || audioIrq(o) || moonIrq(o);
+	return (o->turbo && turboIrq(o)) || audioIrq(o) || moonIrq(o) || gfxIrq(o);
 }
 
 #endif

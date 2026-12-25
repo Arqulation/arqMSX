@@ -77,8 +77,7 @@ the controller.
 - [x] The Kanji ROM, for the MSX2, MSX2+ and turbo R
 - [x] The FS-A1GT's MIDI, as if nothing were plugged in: its status, timer and interrupt
 - [x] The sprites past a line's limit, a faster CPU, other colors, volumes and stereo, as options
-- [ ] The Moonsound (YMF278), for four titles
-- [ ] The V9990, for four titles
+- [x] The Graphics9000 (V9990), whose picture is shown in place of the computer's while a program has it on
 - [x] Hard disks, on Sunrise's ATA-IDE cartridge. What's written is kept in the save, up to 2 MB
 - [ ] Every turbo R disk to hand starts and answers input
       75 first disks were tried, and 61 start. These need DOS 2 but their boot sectors ask for DOS 1, so BASIC refuses their

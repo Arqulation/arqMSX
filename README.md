@@ -47,6 +47,12 @@ they change, what was written on the disk before no longer goes with it.
 An `.hdd` image, or a `.dsk` larger than any floppy, is a hard disk on Sunrise's ATA-IDE cartridge, in an MSX2: it needs that
 cartridge's ROM. The image is never written to: up to 2 MB of changes are kept in the game's save, and in save states.
 
+## Graphics9000 and Moonsound
+
+Both cartridges are in for the programs known to use them, or by their options. The Graphics9000 has Yamaha's V9990, with
+512 KB and a picture of its own: it's shown in place of the computer's while a program has it on, and the Graphics9000
+Picture option keeps to either. Moonsound has Yamaha's OPL4 with 1 MB of RAM, and needs `MOONSOUND.rom` for its instruments.
+
 ## Light guns
 
 The Gunstick and ASCII's Terminator Laser are plugged in by themselves for the games known to need them, or by the Joystick

@@ -539,6 +539,67 @@ static void moon(void) {
 	o.moon = false, o.moonRom = NULL, o.muted = 0;
 }
 
+// The Graphics9000: there or not, a picture of its own, its interrupt taken by the Z80, and states
+static void gfx(void) {
+	for (int kind = 0; kind < 2; kind++) {
+		fresh();
+		o.gfx = kind;
+		msxPower(&o);
+		static const uint8_t set[][2] = { { 6, 0x82 }, { 8, 0x82 }, { 9, 1 }, { 15, 5 }, { 14, 20 } };
+		for (int i = 0; i < 5; i++) {
+			msxPortWrite(&o, 0x64, set[i][0]), msxPortWrite(&o, 0x63, set[i][1]);
+		}
+		msxPortWrite(&o, 0x64, 8);
+		CHECK(msxPortRead(&o, 0x63) == (kind ? 0x82 : 0xFF));
+		for (int i = 0; i < 3; i++) {
+			msxPortWrite(&o, 0x61, (uint8_t) (10 + i));  // color 5
+		}
+		msxPortWrite(&o, 0x64, 0);
+		for (int i = 0; i < 3; i++) {
+			msxPortWrite(&o, 0x63, 0);
+		}
+		msxPortWrite(&o, 0x60, 5);
+		// EI, and a wait; at 38 its flag is read, cleared and counted
+		static const uint8_t code[] = { 0xED, 0x56, 0x31, 0x00, 0xF0, 0xFB, 0x18, 0xFE };
+		static const uint8_t took[] = { 0xDB, 0x66, 0xD3, 0x66, 0x21, 0x00, 0xE0, 0x34, 0xDB, 0x99, 0xFB, 0xC9 };
+		msxPortWrite(&o, 0xA8, 0xFF);
+		for (size_t i = 0; i < sizeof(code); i++) {
+			msxBusWrite(&o, (uint16_t) (0xC000 + i), code[i]);
+		}
+		for (size_t i = 0; i < sizeof(took); i++) {
+			msxBusWrite(&o, (uint16_t) (0x38 + i), took[i]);
+		}
+		msxBusWrite(&o, 0xE000, 0);
+		o.m.cpu.pc = 0xC000, o.m.cpu.halt = 0;
+		msxRunFrame(&o);
+		uint8_t const first = msxPeek(&o, 0xE000);
+		msxPortWrite(&o, 0x64, 7), msxPortWrite(&o, 0x63, 0x40);  // one more line for each picture, so out of step
+		for (int i = 0; i < 10; i++) {
+			msxRunFrame(&o);
+		}
+		CHECK((uint8_t) (msxPeek(&o, 0xE000) - first) == (kind ? 10 : 0));
+		CHECK(!kind || (o.g.chip.shown && o.g.chip.shownWidth == 256 && o.g.chip.shownHeight == 212 && o.picture9[0] == (10 << 10 | 11 << 5 | 12)));
+		uint8_t* const state = malloc(msxStateSize(&o));
+		msxSaveState(&o, state);
+		static uint16_t shown[V9990_WIDTH * 212];
+		msxRunFrame(&o), memcpy(shown, o.picture9, sizeof(shown)), msxRunFrame(&o);
+		struct MsxGfx* const was = malloc(sizeof(*was));
+		memcpy(was, &o.g, sizeof(*was));
+		memset(o.drawn9, 0x55, sizeof(o.drawn9)), memset(o.picture9, 0x55, sizeof(o.picture9));
+		CHECK(msxLoadState(&o, state, msxStateSize(&o)));
+		msxRunFrame(&o);
+		for (int y = 0; kind && y < 212; y++) {
+			CHECK(!memcmp(shown + y * V9990_WIDTH, o.picture9 + y * V9990_WIDTH, 512));
+		}
+		msxRunFrame(&o);
+		CHECK(!memcmp(was, &o.g, sizeof(*was)));
+		state[7] ^= 8;
+		CHECK(!msxLoadState(&o, state, msxStateSize(&o)));
+		free(state), free(was);
+	}
+	o.gfx = false;
+}
+
 // MSX-AUDIO: a voice heard, muted and without the chip; its timer; and its states
 static void audio(void) {
 	static int32_t loudest[3];
@@ -1482,6 +1543,7 @@ int main(void) {
 	music();
 	fmPac();
 	moon();
+	gfx();
 	audio();
 	tape();
 	soundCart();
