@@ -226,13 +226,21 @@ enum { MSX_PAPER = 8192 };  // (more than either processor can send in a frame)
 enum { MSX_MIX_A, MSX_MIX_B, MSX_MIX_C, MSX_MIX_MUSIC, MSX_MIX_AUDIO, MSX_MIX_CART, MSX_MIX_MOON, MSX_MIX };
 
 struct Msx {
+	// First what every access of the processor uses, where ARM reaches it in one instruction
+	// What each 8 KB of the Z80's memory reads from and writes to, NULL where it isn't simply memory;
+	// made again from the slots and the cartridges' banks whenever they change
+	const uint8_t* readFrom[8];
+	uint8_t* writeTo[8];
+	int32_t runUntil;  // the clock the processor runs to before anything else is looked at
+	// The clocks in a cycle of the Z80's: MSX_CPU, less faster while no tape turns, whose loaders count them. With faster
+	// 1 it's at 5.37 MHz, as some MSX2+s could be, and with 2 at 10.74
+	int32_t z80Clocks;
+	uint8_t faster;
 	struct MsxMachine m;
 	struct Msx2Machine m2;
 	struct MsxTurbo t;
 	struct MsxMusic f;
 	struct MsxAudio a;
-	struct MsxMoon o;
-	struct MsxGfx g;
 	struct MsxTape c;
 	struct MsxDisk d;
 	// MSX-MUSIC's ROM, in slot 3: an MSX2 has it, with music set
@@ -299,22 +307,17 @@ struct Msx {
 	// How loud each part of the sound is, in 256ths more or less than it is on the computer, and where: -256 the left, 0 the
 	// middle, 256 the right. The computers themselves give one sound for both sides
 	struct { int16_t gain, side; } mix[MSX_MIX];
-	// The Z80's cycles are this many clocks shorter than its MSX_CPU, and are so now (not while a tape turns, whose
-	// loaders count them): 1 has it at 5.37 MHz, as some MSX2+s could, and 2 at 10.74
-	uint8_t faster, fasterNow;
-	// What each 8 KB of the Z80's memory reads from and writes to, NULL where it isn't simply memory;
-	// made again from the slots and the cartridges' banks whenever they change
-	const uint8_t* readFrom[8];
-	uint8_t* writeTo[8];
-	int32_t runUntil;  // the clock the processor runs to before anything else is looked at
 	uint8_t bus[8];  // and what the R800 waits for there (turbo.c)
 	// The lines drawn (colours 0-15), the last of them for those not shown; and the frame's sound
 	uint8_t picture[MSX_WIDTH * (MSX_HEIGHT + 1)];
 	uint16_t picture2[MSX2_WIDTH * MSX_HEIGHT];  // the MSX2's, 5 bits each of red, green and blue
-	// The Graphics9000's last whole picture, of g.chip's shownWidth by shownHeight, the same way; and the one being drawn
-	uint16_t picture9[V9990_WIDTH * V9990_HEIGHT], drawn9[V9990_WIDTH * V9990_HEIGHT];
 	int16_t samples[MSX_SOUND_MAX * 2];
 	int soundFrames;
+	// Last the big memories that few programs use
+	struct MsxMoon o;
+	struct MsxGfx g;
+	// The Graphics9000's last whole picture, of g.chip's shownWidth by shownHeight, the same way; and the one being drawn
+	uint16_t picture9[V9990_WIDTH * V9990_HEIGHT], drawn9[V9990_WIDTH * V9990_HEIGHT];
 };
 
 double msxFps(bool pal);

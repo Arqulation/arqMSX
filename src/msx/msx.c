@@ -216,7 +216,11 @@ static inline int32_t aside(const struct Msx* o, int part, int32_t v) {
 	return (int32_t) ((int64_t) v * o->mix[part].side >> 8);
 }
 
-static int32_t levelSum(const struct Msx* o, const uint8_t level[3], int32_t* side) {
+static int32_t levelSum(const struct Msx* o, bool plain, const uint8_t level[3], int32_t* side) {
+	if (plain) {
+		*side = 0;
+		return levels[level[0]] + levels[level[1]] + levels[level[2]];
+	}
 	int32_t const a = o->muted & MSX_MUTE_A ? 0 : louder(o, MSX_MIX_A, levels[level[0]]);
 	int32_t const b = o->muted & MSX_MUTE_B ? 0 : louder(o, MSX_MIX_B, levels[level[1]]);
 	int32_t const c = o->muted & MSX_MUTE_C ? 0 : louder(o, MSX_MIX_C, levels[level[2]]);
@@ -280,16 +284,20 @@ void msxSoundTo(struct Msx* o, int32_t clock) {
 		steady += (o->t.heard - 0x80) * PCM_LEVEL;
 	}
 	bool const second = o->cart[0].psg || o->cart[1].psg;
+	bool plain = !(o->muted & (MSX_MUTE_A | MSX_MUTE_B | MSX_MUTE_C));  // (the PSG's channels as the computer has them)
+	for (int n = MSX_MIX_A; n <= MSX_MIX_C; n++) {
+		plain = plain && !o->mix[n].gain && !o->mix[n].side;
+	}
 	uint8_t level[3], cartLevel[3];
 	msxPsgLevels(&m->psg, level);
 	msxPsgLevels(&m->cartPsg, cartLevel);
-	int32_t side, sum = levelSum(o, level, &side);
+	int32_t side, sum = levelSum(o, plain, level, &side);
 	while (steps) {
 		unsigned run = MSX_SAMPLE_STEPS - (unsigned) m->sampleSteps;
 		run = msxPsgSkip(&m->psg, run < steps ? run : steps, 7);
 		if (!run) {
 			msxPsgStep(&m->psg, level);
-			sum = levelSum(o, level, &side);
+			sum = levelSum(o, plain, level, &side);
 			run = 1;
 		}
 		int32_t const before = m->sampleSum, sideBefore = m->sideSum;
@@ -923,7 +931,7 @@ void msxPortWrite(struct Msx* o, uint8_t port, uint8_t v) {
 // --- The Z80
 
 #define z80 (msx->m.cpu)
-#define Z80_CLOCKS (MSX_CPU - msx->fasterNow)
+#define Z80_CLOCKS (msx->z80Clocks)
 #define Z80_STEP(n) (msx->m.clock += (int32_t) (n) * Z80_CLOCKS)
 #define Z80_READ(address) msxBusRead(msx, (uint16_t) (address))
 // Every opcode fetch waits a clock (the MSX standard's one wait in the M1 cycle)
@@ -941,7 +949,7 @@ void msxRunFrame(struct Msx* o) {
 	o->midiCount = 0;
 	o->paperCount = 0;
 	o->frameClocks = frame;
-	o->fasterNow = o->tape && !(m->portC & 0x10) ? 0 : o->faster;  // (bit 4 clear has the tape turn)
+	o->z80Clocks = MSX_CPU - (o->tape && !(m->portC & 0x10) ? 0 : o->faster);  // (bit 4 clear has the tape turn)
 	if (o->turbo) {
 		turboPauseKey(o);
 	}
@@ -1368,6 +1376,7 @@ void msxReset(struct Msx* o) {
 			o->m2.segment[i] = (uint8_t) (3 - i);
 		}
 	}
+	o->z80Clocks = MSX_CPU - o->faster;
 	m->irq = 0;
 	m->vdpClock = m->clock;
 	msxPsgPower(&m->psg);
