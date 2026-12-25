@@ -1005,7 +1005,7 @@ static void setBiosFor(const char* path) {
 	bool const cbios = optionIs(environ_cb, "arq_msx_bios", "cbios");
 	bool const known = automatic && !gameOnTape && (folderIsTurbo(path) || (gameOnDisk && msxWantsTurbo(firstDisk)));
 	bool const msx2 = plus || (model && (!strcmp(model, "msx2") || !strcmp(model, "turbor"))) ? true : model && !strcmp(model, "msx") ? false :
-		(gameOnDisk && !msxDiskWantsMsx(firstDisk)) || (gameOnTape && msxTapeWantsMsx2(tapesCrc())) || cartForMsx2(path) || msxWantsAudio(msx.cart[0].crc) || (dot && !strcasecmp(dot, ".mx2"));
+		(gameOnDisk && !msxDiskWantsMsx(firstDisk)) || (gameOnTape && msxTapeWantsMsx2(tapesCrc())) || cartForMsx2(path) || (!gameOnDisk && !gameOnTape && msxCartSetWantsMsx2(msx.cart[0].crc)) || msxWantsAudio(msx.cart[0].crc) || (dot && !strcasecmp(dot, ".mx2"));
 	// The MSX2's clock starts at the player's
 	time_t const now = time(NULL);
 	const struct tm* const t = localtime(&now);

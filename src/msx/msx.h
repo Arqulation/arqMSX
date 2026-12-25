@@ -307,6 +307,9 @@ bool msxWantsAudio(uint32_t crc);
 bool msxWantsSlot2(uint32_t crc);
 // Whether one wants more than 64 KB, which an MSX2 has
 bool msxTapeWantsMsx2(uint32_t crc);
+// Whether an MSX cartridge's RetroAchievements set was made on an MSX2 and looks for its BIOS's variables; the game
+// itself runs on either
+bool msxCartSetWantsMsx2(uint32_t crc);
 
 // Writes to the RAM at an address, for a cheat: an MSX2's in one of its 16 KB, or in what's in the address's quarter (-1)
 void msxPoke(struct Msx* o, int segment, uint16_t address, uint8_t v);

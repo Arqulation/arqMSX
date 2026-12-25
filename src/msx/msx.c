@@ -1053,6 +1053,11 @@ bool msxTapeWantsMsx2(uint32_t crc) {
 	return crc == 0x5399FD47;
 }
 
+// Every condition in this one's set asks for 15 at FFEF, where an MSX2's BIOS keeps the V9938's palette register
+bool msxCartSetWantsMsx2(uint32_t crc) {
+	return crc == 0xAAE7028B;
+}
+
 void msxPoke(struct Msx* o, int segment, uint16_t address, uint8_t v) {
 	if (o->msx2) {
 		unsigned const at = segment < 0 ? o->m2.segment[address >> 14] : (unsigned) segment;
