@@ -271,7 +271,7 @@ void msxSoundTo(struct Msx* o, int32_t clock) {
 		}
 	}
 	bool const music = hasMusic(o) && o->f.used;
-	bool const audio = o->audio && o->a.used;
+	bool const audio = o->audio && o->a.used, moon = o->moon && o->o.used;
 	bool const silent = o->turbo && !(o->t.pcm & 0x02);  // (the turbo R's switch for all its sound)
 	if (o->turbo && !(o->muted & MSX_MUTE_PCM)) {
 		steady += (o->t.heard - 0x80) * PCM_LEVEL;
@@ -324,6 +324,17 @@ void msxSoundTo(struct Msx* o, int32_t clock) {
 				int32_t const v = louder(o, MSX_MIX_AUDIO, (int32_t) ((int64_t) area * MUSIC_LEVEL >> AUDIO_SHIFT));
 				m->sampleSum += v;
 				m->sideSum += aside(o, MSX_MIX_AUDIO, v);
+			}
+		}
+		if (moon) {
+			// (A voice of its FM half as loud as one of MSX-AUDIO's, with the mix that chip starts with)
+			int32_t area[2];
+			moonRun(o, (int32_t) run * MSX_PSG_STEP, area);
+			if (!(o->muted & MSX_MUTE_MOON)) {
+				int32_t const left = louder(o, MSX_MIX_MOON, (int32_t) ((int64_t) area[0] * MUSIC_LEVEL >> AUDIO_SHIFT));
+				int32_t const right = louder(o, MSX_MIX_MOON, (int32_t) ((int64_t) area[1] * MUSIC_LEVEL >> AUDIO_SHIFT));
+				m->sampleSum += (left + right) / 2;
+				m->sideSum += (right - left) / 2;
 			}
 		}
 		for (int n = 0; n < 2; n++) {
@@ -693,6 +704,9 @@ uint8_t msxPortRead(struct Msx* o, uint8_t port) {
 	if (o->audio && (port & 0xFE) == 0xC0) {
 		return audioIn(o, port);
 	}
+	if (moonPort(o, port)) {
+		return moonIn(o, port);
+	}
 	if (o->audio && (port & 0xFE) == 0x04) {
 		// The MIDI on Philips' cartridge, a 6850, which programs know it by: ready to send, and nothing has come
 		return port & 1 ? 0x00 : 0x02;
@@ -759,6 +773,10 @@ void msxMidiOut(struct Msx* o, int32_t clock, uint8_t byte) {
 
 void msxPortWrite(struct Msx* o, uint8_t port, uint8_t v) {
 	struct MsxMachine* const m = &o->m;
+	if (moonPort(o, port)) {
+		moonOut(o, port, v);
+		return;
+	}
 	if (diskPort(o, port)) {
 		diskSetRegister(o, port & 7, v);
 		return;
@@ -911,6 +929,10 @@ void msxRunFrame(struct Msx* o) {
 		}
 		if (o->audio) {
 			int32_t const next = audioDue(o);
+			o->runUntil = next < o->runUntil ? next : o->runUntil;
+		}
+		if (o->moon) {
+			int32_t const next = moonDue(o);
 			o->runUntil = next < o->runUntil ? next : o->runUntil;
 		}
 		while (m->clock <= o->runUntil) {
@@ -1320,6 +1342,7 @@ void msxReset(struct Msx* o) {
 	msxOpllPower(&o->f.chip);
 	o->f.left = MUSIC_CLOCKS;
 	audioPower(o);
+	moonPower(o);
 	tapePower(o);
 	cartReset(&o->cart[0], &m->cart[0]);
 	cartReset(&o->cart[1], &m->cart[1]);
@@ -1390,8 +1413,9 @@ static size_t turboAt(const struct Msx* o) {
 	return sizeof(stateMagic) + 8 + sizeof(struct MsxMachine) + (o->msx2 ? sizeof(struct Msx2Machine) : 0);
 }
 
-static char stateKind(const struct Msx* o) {
-	return o->turbo ? '4' : o->plus ? '3' : o->msx2 ? (o->ramPart == 2 ? 'P' : o->ramPart == 3 ? 'Q' : '2') : ramInSlot2(o) ? 'S' : '1';
+// The kind of machine, with Moonsound or not
+static uint8_t stateKind(const struct Msx* o) {
+	return (uint8_t) (o->moon ? 0x80 : 0) | (uint8_t) (o->turbo ? '4' : o->plus ? '3' : o->msx2 ? (o->ramPart == 2 ? 'P' : o->ramPart == 3 ? 'Q' : '2') : ramInSlot2(o) ? 'S' : '1');
 }
 
 // Where MSX-MUSIC and the sound cartridge's RAM are in a state
@@ -1403,8 +1427,12 @@ static size_t audioAt(const struct Msx* o) {
 	return musicAt(o) + (hasMusic(o) ? sizeof(struct MsxMusic) : 0);
 }
 
-static size_t tapeAt(const struct Msx* o) {
+static size_t moonAt(const struct Msx* o) {
 	return audioAt(o) + (o->audio ? sizeof(struct MsxAudio) : 0);
+}
+
+static size_t tapeAt(const struct Msx* o) {
+	return moonAt(o) + (o->moon ? sizeof(struct MsxMoon) : 0);
 }
 
 static size_t soundRamAt(const struct Msx* o) {
@@ -1444,13 +1472,16 @@ void msxSaveState(const struct Msx* o, uint8_t* out) {
 	if (o->turbo) {
 		memcpy(out + turboAt(o), &o->t, sizeof(o->t));
 	}
-	out[7] = (uint8_t) stateKind(o);
+	out[7] = stateKind(o);
 	out[6] = stateParts(o);
 	if (hasMusic(o)) {
 		memcpy(out + musicAt(o), &o->f, sizeof(o->f));
 	}
 	if (o->audio) {
 		memcpy(out + audioAt(o), &o->a, sizeof(o->a));
+	}
+	if (o->moon) {
+		memcpy(out + moonAt(o), &o->o, sizeof(o->o));
 	}
 	if (o->tape) {
 		memcpy(out + tapeAt(o), &o->c, sizeof(o->c));
@@ -1564,6 +1595,10 @@ bool msxLoadState(struct Msx* o, const uint8_t* in, size_t size) {
 	if (o->audio) {
 		memcpy(&o->a, in + audioAt(o), sizeof(o->a));
 		audioLoaded(o);
+	}
+	if (o->moon) {
+		memcpy(&o->o, in + moonAt(o), sizeof(o->o));
+		moonLoaded(o);
 	}
 	if (o->tape) {
 		memcpy(&o->c, in + tapeAt(o), sizeof(o->c));

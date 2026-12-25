@@ -24,6 +24,7 @@ in its place from the system folder:
 | `MSX2PMUS.ROM` | MSX-MUSIC's, which a few games need for their FM music |
 | `FMPAC.ROM` | The FM-PAC's, for the MSX-MUSIC option's FM-PAC |
 | `PHILIPSDISK.ROM` or `DISK.ROM` | A floppy drive's, for games on disk (with an MSX2's two). `NATIONALDISK.ROM`, `MICROSOLDISK.ROM` and `PANASONICDISK.ROM` are used without either, and the last for the two disks known to need it |
+| `MOONSOUND.rom` | The Moonsound cartridge's instruments (Yamaha's YRW801), 2 MB. It's in for the games known to use it, or by its option |
 | `SUNRISEIDE.ROM` | Sunrise's ATA-IDE cartridge's, for hard disks |
 
 MIDI that's sent, by a turbo R's own port or Philips's Music Module (with MSX-AUDIO on), goes to RetroArch's MIDI output, if

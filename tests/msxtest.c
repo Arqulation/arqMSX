@@ -480,6 +480,65 @@ static void fmPac(void) {
 }
 
 // The sound cartridge: its RAM read only until the mode register says, its banks, the SCC-I's two layouts, states
+// Moonsound: what it says it is, a voice of each half heard on its side, its RAM, muted and without the chip, its timer, and states
+static void moon(void) {
+	static uint8_t rom[MSX_MOON_ROM];
+	rom[0] = 0, rom[1] = 0, rom[2] = 0x20, rom[5] = 0xFF, rom[6] = 0xC0, rom[8] = 0xF0, rom[10] = 0x0F;  // wave 0: 64 samples of 8 bits
+	for (int i = 0; i < 64; i++) {
+		rom[0x20 + i] = i < 32 ? 0x60 : 0xA0;
+	}
+	for (int kind = 0; kind < 4; kind++) {  // the wave half, the FM half, muted, none
+		fresh();
+		o.moon = kind != 3, o.moonRom = rom;
+		o.muted = kind == 2 ? MSX_MUTE_MOON : 0;
+		msxPower(&o);
+		msxPortWrite(&o, 0xC6, 5), msxPortWrite(&o, 0xC7, 3);
+		CHECK(kind == 3 ? msxPortRead(&o, 0xC4) == 0xFF : (msxPortRead(&o, 0xC4) & 0xFE) == 2);
+		static const uint8_t ram[][2] = { { 2, 0x13 }, { 3, 0x20 }, { 4, 0 }, { 5, 0 }, { 6, 0x5A }, { 3, 0x20 }, { 4, 0 }, { 5, 0 } };
+		for (int i = 0; i < 8; i++) {
+			msxPortWrite(&o, 0x7E, ram[i][0]), msxPortWrite(&o, 0x7F, ram[i][1]);
+		}
+		msxPortWrite(&o, 0x7E, 6);
+		CHECK(msxPortRead(&o, 0x7F) == (kind == 3 ? 0xFF : 0x5A));
+		// (The last register is where it's heard: the right half here, and in the FM half's the left)
+		static const uint8_t wave[][2] = { { 2, 0x10 }, { 0xF9, 0 }, { 0x20, 0 }, { 0x08, 0 }, { 0x38, 0x10 }, { 0x50, 1 }, { 0x68, 0x87 } };
+		static const uint8_t note[][2] = { { 0x20, 0x21 }, { 0x40, 0x3F }, { 0x60, 0xF0 }, { 0x80, 0x0F }, { 0x23, 0x21 }, { 0x43, 0 }, { 0x63, 0xF0 },
+			{ 0x83, 0x0F }, { 0xC0, 0x10 }, { 0xA0, 0x41 }, { 0xB0, 0x32 } };
+		o.m.cpu.halt = 1, o.m.cpu.iff1 = 0;
+		for (int i = 0; i < (kind == 1 ? 11 : 7); i++) {
+			msxPortWrite(&o, kind == 1 ? 0xC4 : 0x7E, kind == 1 ? note[i][0] : wave[i][0]);
+			msxPortWrite(&o, kind == 1 ? 0xC5 : 0x7F, kind == 1 ? note[i][1] : wave[i][1]);
+		}
+		int loud[2] = { 0, 0 };
+		uint8_t* const state = malloc(msxStateSize(&o));
+		int16_t kept[MSX_SOUND_MAX * 2];
+		for (int i = 0; i < 20; i++) {
+			if (i == 18) {
+				msxSaveState(&o, state);
+			}
+			msxRunFrame(&o);
+			for (int k = 0; k < o.soundFrames * 2; k++) {
+				loud[k & 1] = o.samples[k] > loud[k & 1] ? o.samples[k] : loud[k & 1];
+			}
+			memcpy(kept, o.samples, sizeof(kept));
+		}
+		CHECK(loud[0] > 200 ? kind == 1 && loud[0] > 5 * loud[1] : kind != 1);
+		CHECK(loud[1] > 200 ? kind == 0 && loud[1] > 5 * loud[0] : kind != 0);
+		CHECK(msxLoadState(&o, state, msxStateSize(&o)));
+		msxRunFrame(&o), msxRunFrame(&o);
+		CHECK(!memcmp(kept, o.samples, (size_t) o.soundFrames * 4));
+		state[7] ^= 0x80;
+		CHECK(!msxLoadState(&o, state, msxStateSize(&o)));
+		free(state);
+		// Its first timer, 100 steps of 80.8 microseconds: 8 ms, half a frame
+		msxPortWrite(&o, 0xC4, 2), msxPortWrite(&o, 0xC5, 156), msxPortWrite(&o, 0xC4, 4), msxPortWrite(&o, 0xC5, 1);
+		CHECK(kind == 3 || !(msxPortRead(&o, 0xC4) & 0x80));
+		msxRunFrame(&o);
+		CHECK(kind == 3 || (msxPortRead(&o, 0xC4) & 0xE0) == 0xC0);
+	}
+	o.moon = false, o.moonRom = NULL, o.muted = 0;
+}
+
 // MSX-AUDIO: a voice heard, muted and without the chip; its timer; and its states
 static void audio(void) {
 	static int32_t loudest[3];
@@ -1422,6 +1481,7 @@ int main(void) {
 	kanjiBasic();
 	music();
 	fmPac();
+	moon();
 	audio();
 	tape();
 	soundCart();

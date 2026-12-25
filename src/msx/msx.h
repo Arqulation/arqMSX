@@ -7,6 +7,7 @@
 #include "ay8910.h"
 #include "cart.h"
 #include "opl.h"
+#include "ymf278b.h"
 #include "opll.h"
 #include "r800.h"
 #include "rp5c01.h"
@@ -63,7 +64,8 @@ enum MsxKey {
 enum { MSX_KEY_ROWS = MSX_KEYS / 8 };
 
 // What the sound switches leave out
-enum { MSX_MUTE_A = 1, MSX_MUTE_B = 2, MSX_MUTE_C = 4, MSX_MUTE_CLICK = 8, MSX_MUTE_CART = 16, MSX_MUTE_MUSIC = 32, MSX_MUTE_PCM = 64, MSX_MUTE_AUDIO = 128 };
+enum { MSX_MUTE_A = 1, MSX_MUTE_B = 2, MSX_MUTE_C = 4, MSX_MUTE_CLICK = 8, MSX_MUTE_CART = 16, MSX_MUTE_MUSIC = 32, MSX_MUTE_PCM = 64, MSX_MUTE_AUDIO = 128,
+	MSX_MUTE_MOON = 256 };
 
 // What's saved: everything but the ROMs
 // A mouse's or a dial's part of a joystick port. When pin 8 last changed; the moves still to be told, the two being
@@ -183,6 +185,16 @@ struct MsxAudio {
 	uint8_t memory[MSX_AUDIO_RAM];
 };
 
+// Moonsound, the same way, saved after that: its YMF278B, how much of its next sample has gone by (moon.c), and its RAM
+enum { MSX_MOON_ROM = 1 << 21, MSX_MOON_RAM = 1 << 20 };
+struct MsxMoon {
+	struct Ymf278b chip;
+	int64_t part;
+	int32_t output[2];
+	uint8_t used;
+	uint8_t ram[MSX_MOON_RAM];
+};
+
 // The cassette, saved after that: where it is, the clock it has got to and those until its next pulse; what it gives;
 // the times it was listened to in this frame and the last; and the frames BASIC has waited for a command
 struct MsxTape {
@@ -198,7 +210,7 @@ struct MsxTape {
 enum MsxDiskKind { MSX_DISK_PHILIPS, MSX_DISK_NATIONAL, MSX_DISK_MICROSOL, MSX_DISK_TURBO, MSX_DISK_PANASONIC };
 
 // The parts of the sound that can be louder or to a side
-enum { MSX_MIX_A, MSX_MIX_B, MSX_MIX_C, MSX_MIX_MUSIC, MSX_MIX_AUDIO, MSX_MIX_CART, MSX_MIX };
+enum { MSX_MIX_A, MSX_MIX_B, MSX_MIX_C, MSX_MIX_MUSIC, MSX_MIX_AUDIO, MSX_MIX_CART, MSX_MIX_MOON, MSX_MIX };
 
 struct Msx {
 	struct MsxMachine m;
@@ -206,6 +218,7 @@ struct Msx {
 	struct MsxTurbo t;
 	struct MsxMusic f;
 	struct MsxAudio a;
+	struct MsxMoon o;
 	struct MsxTape c;
 	struct MsxDisk d;
 	// MSX-MUSIC's ROM, in slot 3: an MSX2 has it, with music set
@@ -215,6 +228,8 @@ struct Msx {
 	bool hasKanjiBasic;
 	bool music;
 	bool audio;  // MSX-AUDIO is there
+	bool moon;   // and Moonsound, with its ROM, its owner's, NULL without it
+	const uint8_t* moonRom;
 	// The tape in the recorder, its owner's (msxSetTape). Its bytes are to come at once, and it's to be started at BASIC
 	struct ArqTape* tape;
 	bool tooFast;  // a byte written to or read from an MSX's video chip too soon after another goes wrong, as it does in one
@@ -261,7 +276,7 @@ struct Msx {
 	unsigned midiCount;
 	int32_t frameClocks;
 	bool pauseKey;               // the turbo R's, which isn't among them: each press stops it or lets it go on
-	uint8_t muted;
+	uint16_t muted;
 	// How loud each part of the sound is, in 256ths more or less than it is on the computer, and where: -256 the left, 0 the
 	// middle, 256 the right. The computers themselves give one sound for both sides
 	struct { int16_t gain, side; } mix[MSX_MIX];
@@ -329,6 +344,7 @@ bool msxWantsInternational(uint32_t crc);
 bool msxWantsSoundCart(uint32_t crc);
 // Or MSX-AUDIO: its first disk's, or its cartridge's
 bool msxWantsAudio(uint32_t crc);
+bool msxWantsMoon(uint32_t crc);  // Moonsound
 // Whether a tape's program, a disk's or a cartridge looks for the RAM in slot 2 (ramInSlot2), by the image's CRC-32
 bool msxWantsSlot2(uint32_t crc);
 // Whether one wants more than 64 KB, which an MSX2 has

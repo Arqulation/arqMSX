@@ -77,6 +77,21 @@ static inline bool audioIrq(const struct Msx* o) {
 	return o->audio && (o->a.chip.status & 0x78);
 }
 
+// Moonsound (moon.c), the same way, with its two sides
+void moonPower(struct Msx*);
+void moonLoaded(struct Msx*);
+void moonRun(struct Msx*, int32_t clocks, int32_t areas[2]);
+int32_t moonDue(struct Msx*);
+uint8_t moonIn(struct Msx*, uint8_t port);
+void moonOut(struct Msx*, uint8_t port, uint8_t v);
+static inline bool moonIrq(const struct Msx* o) {
+	return o->moon && ymf278bIrq(&o->o.chip);
+}
+// Its ports
+static inline bool moonPort(const struct Msx* o, uint8_t port) {
+	return o->moon && ((port & 0xFC) == 0xC4 || (port & 0xFE) == 0x7E);
+}
+
 // The cassette (tape.c), all only with one in: up to a clock of this frame; what it gives the port now; the processor at
 // one of the BIOS's two routines; the frame over; and at the start, stopped
 void tapeTo(struct Msx*, int32_t clock);
@@ -105,7 +120,7 @@ uint8_t portLines(struct Msx*, int n);
 
 // The interrupts beside the VDP's
 static inline bool otherIrq(const struct Msx* o) {
-	return (o->turbo && turboIrq(o)) || audioIrq(o);
+	return (o->turbo && turboIrq(o)) || audioIrq(o) || moonIrq(o);
 }
 
 #endif

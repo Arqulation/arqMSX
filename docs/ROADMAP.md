@@ -69,6 +69,7 @@ the controller.
 - [x] The TC8566AF disk controller, on arqZ80's uPD765, and the PCM
 - [x] MSX-AUDIO (Y8950, 256 KB of samples), without the cartridges' own ROMs and BASIC commands, and with nothing
   connected to its MIDI, microphone and keyboard
+- [x] Moonsound (OPL4), with 1 MB of its own RAM
 - [x] Cassettes: .cas and .tsx, started at BASIC's prompt, loaded at once or in real time
       1,294 were tried. 11 of them need the MSX's RAM in slot 2 and one needs an MSX2's, which they're given. These don't
       start: 883EE148, BFD0362D and EC823423 lack part of what they load; 24EC771B leaves interrupts without a handler,

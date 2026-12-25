@@ -109,6 +109,10 @@ static struct retro_core_option_v2_definition optionDefinitions[] = {
 		"Yamaha's other FM sound chip, on a cartridge few had, which plays recorded sound too. Auto: for the games known to "
 		"need it. On: for others that can use it, which may then play on it in place of MSX-MUSIC. Applies on Restart.",
 		NULL, "audio", { { "auto", "Auto" }, { "enabled", "On" }, { "disabled", "Off" }, { NULL, NULL } }, "auto" },
+	{ "arq_msx_moonsound", "Moonsound", NULL,
+		"The cartridge with Yamaha's OPL4: more FM voices, and 24 that play recorded instruments, which it needs MOONSOUND.rom "
+		"in the system folder for. Auto: for the games known to use it. On: for others, and music players. Applies on Restart.",
+		NULL, "audio", { { "auto", "Auto" }, { "enabled", "On" }, { "disabled", "Off" }, { NULL, NULL } }, "auto" },
 	{ "arq_msx_sound_cartridge", "Sound Cartridge", NULL,
 		"Konami's sound cartridge in a free slot: 128 KB of memory and the SCC-I, for a few of their games on disk. "
 		"Auto: for the disks known to use it. On: for others that can, though some games stop with it in. "
@@ -121,6 +125,7 @@ static struct retro_core_option_v2_definition optionDefinitions[] = {
 	{ "arq_msx_volume_psg", "PSG Volume", NULL, "How loud the computer's own sound chip is.", NULL, "audio_channels", VOLUME_VALUES },
 	{ "arq_msx_volume_music", "MSX-MUSIC Volume", NULL, "How loud MSX-MUSIC and the FM-PAC are.", NULL, "audio_channels", VOLUME_VALUES },
 	{ "arq_msx_volume_audio", "MSX-AUDIO Volume", NULL, "How loud MSX-AUDIO is.", NULL, "audio_channels", VOLUME_VALUES },
+	{ "arq_msx_volume_moonsound", "Moonsound Volume", NULL, "How loud Moonsound is. It has two sides of its own.", NULL, "audio_channels", VOLUME_VALUES },
 	{ "arq_msx_volume_cart", "Cartridge Volume", NULL, "How loud a cartridge's sound chip is.", NULL, "audio_channels", VOLUME_VALUES },
 	{ "arq_msx_position_music", "MSX-MUSIC Position", NULL, "Which side MSX-MUSIC and the FM-PAC are heard from.", NULL, "audio_channels", POSITION_VALUES },
 	{ "arq_msx_position_audio", "MSX-AUDIO Position", NULL, "Which side MSX-AUDIO is heard from.", NULL, "audio_channels", POSITION_VALUES },
@@ -205,6 +210,7 @@ static struct retro_core_option_v2_definition optionDefinitions[] = {
 	{ "arq_msx_channel_click", "Key Click", NULL, "The one-bit sound of the keys, which some games play speech on.", NULL, "advanced", SWITCH_VALUES, "enabled" },
 	{ "arq_msx_channel_music", "MSX-MUSIC Channels", NULL, "The FM sound chip's nine voices.", NULL, "advanced", SWITCH_VALUES, "enabled" },
 	{ "arq_msx_channel_audio", "MSX-AUDIO Channels", NULL, "MSX-AUDIO's nine voices and its recorded sound.", NULL, "advanced", SWITCH_VALUES, "enabled" },
+	{ "arq_msx_channel_moonsound", "Moonsound Channels", NULL, "Moonsound's FM voices and its recorded ones.", NULL, "advanced", SWITCH_VALUES, "enabled" },
 	{ "arq_msx_channel_pcm", "PCM", NULL, "The turbo R's sampled sound.", NULL, "advanced", SWITCH_VALUES, "enabled" },
 	{ "arq_msx_channel_cart", "Cartridge Sound", NULL, "The sound chip in a cartridge (the SCC or SCC-I).", NULL, "advanced", SWITCH_VALUES, "enabled" },
 	{ NULL, NULL, NULL, NULL, NULL, NULL, { { NULL, NULL } }, NULL },
@@ -345,6 +351,7 @@ static void readMix(void) {
 	}
 	msx.mix[MSX_MIX_MUSIC].gain = (int16_t) (percent("arq_msx_volume_music", 100) - 256);
 	msx.mix[MSX_MIX_AUDIO].gain = (int16_t) (percent("arq_msx_volume_audio", 100) - 256);
+	msx.mix[MSX_MIX_MOON].gain = (int16_t) (percent("arq_msx_volume_moonsound", 100) - 256);
 	msx.mix[MSX_MIX_CART].gain = (int16_t) (percent("arq_msx_volume_cart", 100) - 256);
 	msx.mix[MSX_MIX_MUSIC].side = percent("arq_msx_position_music", 0);
 	msx.mix[MSX_MIX_AUDIO].side = percent("arq_msx_position_audio", 0);
@@ -416,11 +423,12 @@ static void readOptions(void) {
 	letters = wantLetters && !strcmp(wantLetters, "enabled") ? true : wantLetters && !strcmp(wantLetters, "disabled") ? false : gamePad.letters && cursorKeys;
 	static const struct {
 		const char* key;
-		uint8_t bit;
+		uint16_t bit;
 	} channels[] = {
 		{ "arq_msx_channel_a", MSX_MUTE_A }, { "arq_msx_channel_b", MSX_MUTE_B }, { "arq_msx_channel_c", MSX_MUTE_C },
 		{ "arq_msx_channel_click", MSX_MUTE_CLICK }, { "arq_msx_channel_cart", MSX_MUTE_CART },
 		{ "arq_msx_channel_music", MSX_MUTE_MUSIC }, { "arq_msx_channel_pcm", MSX_MUTE_PCM }, { "arq_msx_channel_audio", MSX_MUTE_AUDIO },
+		{ "arq_msx_channel_moonsound", MSX_MUTE_MOON },
 	};
 	const char* const cpu = optionValue(environ_cb, "arq_msx_cpu_speed");
 	msx.faster = cpu && !strcmp(cpu, "5") ? 1 : cpu && !strcmp(cpu, "10") ? 2 : 0;
@@ -1038,6 +1046,22 @@ static void loadKanji(void) {
 	}
 }
 
+// Moonsound's ROM: Yamaha's YRW801, 2 MB
+static void loadMoonRom(void) {
+	static uint8_t* kept;
+	static const char* const names[] = { "MOONSOUND.rom", "MOONSOUND.ROM", "moonsound.rom", "yrw801.rom", "YRW801.ROM" };
+	for (size_t i = 0; msx.moon && !kept && i < sizeof(names) / sizeof(*names); i++) {
+		size_t size = 0;
+		uint8_t* const rom = arqSystemFile(environ_cb, names[i], &size);
+		if (rom && size == MSX_MOON_ROM) {
+			kept = rom;
+		} else {
+			free(rom);
+		}
+	}
+	msx.moonRom = kept;
+}
+
 // And an MSX2+'s BASIC for them
 static void loadKanjiBasic(void) {
 	static const char* const names[] = { "MSXKANJI.ROM", "MSXKANJI.rom", "msxkanji.rom" };
@@ -1337,6 +1361,9 @@ static void setMachine(const char* path) {
 	msx.startTape = !optionIs(environ_cb, "arq_msx_autostart", "disabled");
 	const char* const audio = optionValue(environ_cb, "arq_msx_audio");
 	msx.audio = audio && !strcmp(audio, "enabled") ? true : audio && !strcmp(audio, "disabled") ? false : msxWantsAudio(gameOnDisk ? firstDisk : msx.cart[0].crc);
+	const char* const moon = optionValue(environ_cb, "arq_msx_moonsound");
+	msx.moon = moon && !strcmp(moon, "enabled") ? true : moon && !strcmp(moon, "disabled") ? false : gameOnDisk && msxWantsMoon(firstDisk);
+	loadMoonRom();
 	const char* const sound = optionValue(environ_cb, "arq_msx_sound_cartridge");
 	bool const in = sound && !strcmp(sound, "enabled") ? true : sound && !strcmp(sound, "disabled") ? false : gameOnDisk && msxWantsSoundCart(firstDisk);
 	msxSoundCart(&msx, !in || (!gameOnDisk && msx.cart[1].type != CART_NONE && msx.cart[1].type != CART_SOUND) ? -1 : gameOnDisk || gameOnTape ? 0 : 1);
