@@ -1059,7 +1059,10 @@ void msxPoke(struct Msx* o, int segment, uint16_t address, uint8_t v) {
 
 // Disks whose loaders set slot 3's register for the machine they were made on, or by its first part being the RAM
 int msxRamPartFor(uint32_t crc, bool japanese) {
-	static const uint32_t third[] = { 0x2CC28FB6, 0x7083F19B, 0xAE5AABF1 };
+	static const uint32_t third[] = {
+		0x025E9752, 0x0361E622, 0x1DB06A58, 0x2CC28FB6, 0x503D6D7A, 0x55AB246F, 0x67FE93F5, 0x7083F19B,
+		0xA4B6B5F9, 0xAE5AABF1, 0xC4F97440, 0xFF012717,
+	};
 	if (japanese) {
 		return isIn(third, sizeof(third) / sizeof(*third), crc) ? 2 : 0;
 	}
