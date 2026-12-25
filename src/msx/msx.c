@@ -1028,9 +1028,9 @@ bool msxWantsPanasonic(uint32_t crc) {
 // play on it or fill its memory. Others take it for something else, and stop or go wrong with it in
 bool msxWantsSoundCart(uint32_t crc) {
 	static const uint32_t disks[] = {
-		0x022A8AB4, 0x06D5E953, 0x19D9E9D1, 0x2099513A, 0x3C1FEC87, 0x45E900C9, 0x46F2047D, 0x718FA491, 0x74DF1878,
-		0x79879196, 0x7F3987B0, 0x9A277E94, 0xAC12EB55, 0xAC5474DF, 0xBFAB140F, 0xD1AE967C, 0xDB1F5926, 0xE7AFB254,
-		0xEC0ECD55, 0xFAACF3A6,
+		0x022A8AB4, 0x06D5E953, 0x19D9E9D1, 0x2099513A, 0x21F57597, 0x3C1FEC87, 0x45E900C9, 0x46F2047D, 0x599BE48A,
+		0x718FA491, 0x74DF1878, 0x79879196, 0x7F3987B0, 0x9A277E94, 0xA9633544, 0xAACCA32D, 0xAC12EB55, 0xAC5474DF,
+		0xBFAB140F, 0xD1AE967C, 0xDB1F5926, 0xE7AFB254, 0xEC0ECD55, 0xFAACF3A6,
 	};
 	return isIn(disks, sizeof(disks) / sizeof(*disks), crc);
 }
@@ -1071,7 +1071,7 @@ int msxRamPartFor(uint32_t crc, bool japanese) {
 	};
 	static const uint32_t fourth[] = {
 		0x02C44970, 0x301256E9, 0x439FBAB5, 0x5E386605, 0x69DF3813, 0x6BAE02D9, 0xB0FA7831, 0xB198FB54, 0xB67623FC,
-		0xBBE930E4, 0xCD87FD55, 0xD4405935, 0xDA04542F, 0xDC80CF50, 0xE4BF245F, 0xF01A0AF0, 0xF3CBD681,
+		0xBBE930E4, 0xCD87FD55, 0xD4405935, 0xDA04542F, 0xDC80CF50, 0xE4BF245F, 0xE7369009, 0xF01A0AF0, 0xF3CBD681,
 	};
 	return isIn(first, sizeof(first) / sizeof(*first), crc) ? 0 : isIn(fourth, sizeof(fourth) / sizeof(*fourth), crc) ? 3 : 2;
 }
@@ -1079,8 +1079,8 @@ int msxRamPartFor(uint32_t crc, bool japanese) {
 // Disks that play on an MSX and stop on an MSX2, whichever part its RAM is in
 bool msxDiskWantsMsx(uint32_t crc) {
 	static const uint32_t disks[] = {
-		0x04B36C79, 0x37C55BB3, 0x4982E03F, 0x4AE7652E, 0x4E08BD31, 0x51264160, 0x58DE2F4D, 0x60FED079, 0x7262C09F,
-		0x8CCE9F21, 0x94C2822F, 0xA9C05807, 0xCF0C83BC, 0xEE86DC5C, 0xF1C0D444,
+		0x019D09B0, 0x04B36C79, 0x37C55BB3, 0x4982E03F, 0x4AE7652E, 0x4E08BD31, 0x51264160, 0x58DE2F4D, 0x60FED079,
+		0x7262C09F, 0x8CCE9F21, 0x94C2822F, 0xA9C05807, 0xCF0C83BC, 0xEE86DC5C, 0xF1C0D444,
 	};
 	return isIn(disks, sizeof(disks) / sizeof(*disks), crc);
 }

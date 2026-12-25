@@ -164,6 +164,11 @@ static void mappers(void) {
 	insert(CART_ASCII16, 0x40000);
 	SET(0x6000, 3), SET(0x77FF, 4), SET(0x6800, 9);
 	CHECK(AT(0x4000) == 6 && AT(0x6000) == 7 && AT(0x8000) == 8 && AT(0xA000) == 9);
+	insert(CART_ASCII16X, 0x100000);
+	SET(0x6000, 3), SET(0x7000, 4);
+	CHECK(AT(0x4000) == 6 && AT(0x6000) == 7 && AT(0x8000) == 8 && AT(0xA000) == 9);
+	SET(0xB000, 5), SET(0x5000, 9);  // (from any page, but not without A13)
+	CHECK(AT(0x4000) == 6 && AT(0x8000) == 10);
 	insert(CART_ASCII8_SRAM, 0x20000);
 	SET(0x7000, 0x10), SET(0x8123, 0x5A);
 	CHECK(AT(0x8123) == 0x5A && o.m.cart[0].sram[0x123] == 0x5A);

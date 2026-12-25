@@ -134,7 +134,7 @@ static struct retro_core_option_v2_definition optionDefinitions[] = {
 		"Auto: known cartridges by their contents, others by what their program does. The rest are for a "
 		"cartridge that Auto gets wrong. Applies when the game is next loaded.",
 		NULL, "media", { { "auto", "Auto" }, { "plain", "Plain ROM" }, { "ascii8", "ASCII 8K" }, { "ascii16", "ASCII 16K" },
-			{ "ascii8_sram", "ASCII 8K with SRAM" }, { "ascii16_sram", "ASCII 16K with SRAM" }, { "konami", "Konami" },
+			{ "ascii8_sram", "ASCII 8K with SRAM" }, { "ascii16_sram", "ASCII 16K with SRAM" }, { "ascii16x", "ASCII16-X" }, { "konami", "Konami" },
 			{ "konami_scc", "Konami SCC" }, { NULL, NULL } }, "auto" },
 	{ "arq_msx_autostart", "Start Tapes", NULL,
 		"Types the command that loads a tape once BASIC is ready. Off: type it yourself. Applies on Restart.",
@@ -942,7 +942,29 @@ static bool european(const char* path) {
 
 static char gamePath[4096];
 
-// Every machine setting that applies on Restart
+// The name of the folder a file is in and its own, in small letters
+static void splitLower(const char* path, char* folder, size_t folderSize, char* name, size_t nameSize) {
+	size_t start = 0, up = 0;  // of the name, of the folder's
+	size_t const length = path ? strlen(path) : 0;
+	for (size_t i = 0; i < length; i++) {
+		if (path[i] == '/' || path[i] == '\\') {
+			up = start, start = i + 1;
+		}
+	}
+	size_t n = 0;
+	for (size_t i = up; i + 1 < start && n + 1 < folderSize; i++) {
+		folder[n++] = (char) tolower((unsigned char) path[i]);
+	}
+	folder[n] = 0;
+	if (nameSize) {
+		n = 0;
+		for (size_t i = start; i < length && n + 1 < nameSize; i++) {
+			name[n++] = (char) tolower((unsigned char) path[i]);
+		}
+		name[n] = 0;
+	}
+}
+
 // Whether a cartridge is one for an MSX2: by the table, else by its folder's or its own name, or by its program. An
 // MSX2 runs an MSX's games and an MSX hardly any of an MSX2's, so one with banks that nothing tells goes on an MSX2,
 // but from a folder of the first MSX's.
@@ -951,22 +973,26 @@ static bool cartForMsx2(const char* path) {
 	if (gameOnDisk || gameOnTape || !c->rom || c->known || c->msx2) {
 		return c->msx2;
 	}
-	char lower[1024];
-	size_t n = 0;
-	for (; path && path[n] && n + 1 < sizeof(lower); n++) {
-		lower[n] = path[n] == '\\' ? '/' : (char) tolower((unsigned char) path[n]);
-	}
-	lower[n] = 0;
-	char* const slash = strrchr(lower, '/');
-	const char* const name = slash ? slash + 1 : lower;
-	if (slash) {
-		*slash = 0;
-	}
-	const char* const up = slash ? strrchr(lower, '/') : NULL;
-	const char* const folder = !slash ? "" : up ? up + 1 : lower;
+	char folder[256], name[1024];
+	splitLower(path, folder, sizeof(folder), name, sizeof(name));
 	return strstr(folder, "msx2") || strstr(name, "msx2") ? true : c->type != CART_PLAIN && !strstr(folder, "msx1");
 }
 
+// Whether the game is in a folder for a later machine's games (msxturbor, "MSX turbo R"; msx2+, msx2plus): those that
+// run on an MSX2 as well are few, and a translation isn't in any table
+static bool folderIsTurbo(const char* path) {
+	char folder[256];
+	splitLower(path, folder, sizeof(folder), NULL, 0);
+	return strstr(folder, "msx") && (strstr(folder, "turbo") || strstr(folder, "msxtr"));
+}
+
+static bool folderIsPlus(const char* path) {
+	char folder[256];
+	splitLower(path, folder, sizeof(folder), NULL, 0);
+	return strstr(folder, "msx2+") || strstr(folder, "msx2plus") || strstr(folder, "msx2p");
+}
+
+// Every machine setting that applies on Restart
 static void setBiosFor(const char* path) {
 	const char* const region = optionValue(environ_cb, "arq_msx_region");
 	const char* const ctrl = optionValue(environ_cb, "arq_msx_ctrl");
@@ -975,9 +1001,10 @@ static void setBiosFor(const char* path) {
 	msx.pal = region && !strcmp(region, "pal") ? true : region && !strcmp(region, "ntsc") ? false : european(path);
 	const char* const model = optionValue(environ_cb, "arq_msx_model");
 	const char* const dot = path ? strrchr(path, '.') : NULL;
-	bool const plus = model && !strcmp(model, "msx2plus") ? true : (!model || !strcmp(model, "auto")) && gameOnDisk && msxWantsPlus(firstDisk);
+	bool const automatic = !model || !strcmp(model, "auto");
+	bool const plus = model && !strcmp(model, "msx2plus") ? true : automatic && !gameOnTape && (folderIsPlus(path) || (gameOnDisk && msxWantsPlus(firstDisk)));
 	bool const cbios = optionIs(environ_cb, "arq_msx_bios", "cbios");
-	bool const known = gameOnDisk && (!model || !strcmp(model, "auto")) && msxWantsTurbo(firstDisk);
+	bool const known = automatic && !gameOnTape && (folderIsTurbo(path) || (gameOnDisk && msxWantsTurbo(firstDisk)));
 	bool const msx2 = plus || (model && (!strcmp(model, "msx2") || !strcmp(model, "turbor"))) ? true : model && !strcmp(model, "msx") ? false :
 		(gameOnDisk && !msxDiskWantsMsx(firstDisk)) || (gameOnTape && msxTapeWantsMsx2(tapesCrc())) || cartForMsx2(path) || msxWantsAudio(msx.cart[0].crc) || (dot && !strcasecmp(dot, ".mx2"));
 	// The MSX2's clock starts at the player's

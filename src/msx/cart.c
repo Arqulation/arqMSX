@@ -25,7 +25,7 @@ static const struct Known known[] = {
 static const char* const typeNames[CART_TYPES] = {
 	"none", "plain", "ascii8", "ascii16", "ascii8_sram", "ascii16_sram", "konami", "konami_scc", "konami_sram", "konami_dac",
 	"fixed15", "bank4045", "halves", "bank8000", "bank8000_2", "bank0000", "multi_25", "multi_80", "multi_90", "multi_126", "write_once",
-	"swapped", "scrambled", "fmpac", "sound",
+	"swapped", "scrambled", "fmpac", "ascii16x", "sound",
 };
 
 const char* cartTypeName(enum CartType type) {
@@ -177,7 +177,8 @@ static bool sizeFits(enum CartType type, uint32_t size) {
 	case CART_BANK4045: case CART_BANK8000_2: case CART_FMPAC: return size == 0x10000;
 	case CART_ASCII8: case CART_ASCII8_SRAM: case CART_KONAMI: case CART_KONAMI_SCC: case CART_SCRAMBLED:
 	case CART_WRITE_ONCE: case CART_MULTI_25: case CART_MULTI_80: return size >= 0x8000 && size <= 256 * 0x2000;
-	default: return size >= 0x8000 && size <= CART_ROM_MAX;
+	case CART_ASCII16X: return size >= 0x8000 && size <= CART_ROM_MAX;
+	default: return size >= 0x8000 && size <= 256 * 0x4000;
 	}
 }
 
@@ -253,6 +254,8 @@ bool cartLoad(struct Cart* c, const uint8_t* rom, size_t size, enum CartType typ
 		c->sramSize = 0;
 	} else if (c->type == CART_NONE && size == 0x10000 && !memcmp(rom + 0x18, "PAC2OPLL", 8)) {
 		c->type = CART_FMPAC;  // (what programs look for too)
+	} else if (c->type == CART_NONE && size > 0x18 && !memcmp(rom + 0x10, "ASCII16X", 8)) {
+		c->type = CART_ASCII16X;  // (the board's makers ask for it there)
 	} else if (c->type == CART_NONE) {
 		c->type = cartGuess(c->rom, c->fileSize, &c->start);
 		// One page that starts below its header's 4000 is there in both, its A14 not looked at
@@ -393,6 +396,11 @@ const uint8_t* cartBlock(const struct Cart* c, const struct CartState* s, unsign
 			return NULL;
 		}
 		return middle ? rom16(c, s->bank[n >> 1], block) : NULL;
+	case CART_ASCII16X: {
+		// Each bank shows again two pages on: A15 isn't looked at
+		unsigned const page = ~block >> 1 & 1;
+		return rom16(c, s->bank[page] | s->bank[2 + page] << 8, block);
+	}
 	case CART_KONAMI:
 		// The banks show again in the other two pages, A14 and A15 not both looked at
 		return rom8(c, s->bank[block < 2 ? block : middle ? n : block - 4]);
@@ -514,6 +522,15 @@ bool cartWrite(const struct Cart* c, struct CartState* s, uint16_t address, uint
 			s->sram[address & (c->sramSize - 1)] = data;
 		}
 		return false;
+	case CART_ASCII16X: {
+		// XX1P MMMM XXXX XXXX: the page, and the bank's upper bits
+		if (!(address & 0x2000)) {
+			return false;
+		}
+		unsigned const page = address >> 12 & 1;
+		bool const upper = setBank(s, 2 + page, address >> 8 & 15);
+		return setBank(s, page, data) || upper;
+	}
 	case CART_FMPAC:
 		// (The machine has its sound chip, at 7FF4 and 7FF5)
 		if (address == 0x7FF6) {

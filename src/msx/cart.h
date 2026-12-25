@@ -33,11 +33,12 @@ enum CartType {
 	CART_SWAPPED,         // plain, three data lines exchanged when bit 2 of a write says so
 	CART_SCRAMBLED,       // 8 KB banks, its data lines scrambled once its program has started
 	CART_FMPAC,           // the FM-PAC: MSX-MUSIC, 16 KB banks of ROM and the 8 KB games are saved in
+	CART_ASCII16X,        // ASCII's 16 KB banks up to 4096 of them, on a flash chip (which this doesn't write to)
 	CART_SOUND,           // no ROM: Konami's sound cartridge, 128 KB of RAM and the SCC-I
 	CART_TYPES,
 };
 
-enum { CART_SOUND_RAM = 0x20000, CART_SRAM_MAX = 0x8000, CART_ROM_MAX = 0x400000 };
+enum { CART_SOUND_RAM = 0x20000, CART_SRAM_MAX = 0x8000, CART_ROM_MAX = 0x800000 };
 
 // What's saved
 struct CartState {
