@@ -8,7 +8,7 @@
 // The cassette: its sound comes in at bit 7 of the PSG's port A while the motor (bit 4 of the 8255's port C, low for
 // on) turns. With fastTape, the BIOS's routines have the tape brought to them: the one that waits for a block's header
 // tone finds the next block's about to come, and the one for a byte gets it at once. A program that listens for
-// itself hears the pulses.
+// itself hears the pulses, and the tape waits for it when it doesn't.
 
 // The tape's clocks are of 3.5 MHz. What's left of a header tone for the BIOS: it starts the motor and waits before it
 // listens, and then counts 1,111 of its waves
@@ -22,11 +22,17 @@ enum { TAPE_GIVEN = 180 };
 enum { TAPE_READS = 150 };
 
 // BASIC's own memory (MSX Technical Data Book): where keys pressed go, where the next goes and is taken from, and the
-// line being run, FFFF for none
-enum { KEYBUF = 0xFBF0, KEYBUF_END = 0xFC18, PUTPNT = 0xF3F8, GETPNT = 0xF3FA, CURLIN = 0xF41C };
+// line being run, FFFF for none; the line typed, and the screen mode
+enum { KEYBUF = 0xFBF0, KEYBUF_END = 0xFC18, PUTPNT = 0xF3F8, GETPNT = 0xF3FA, CURLIN = 0xF41C, LINE = 0xF41F, SCRMOD = 0xFCAF };
 
-static inline bool turns(const struct Msx* o) {
+static inline bool motorOn(const struct Msx* o) {
 	return !(o->m.portC & 0x10) && !o->c.ended;
+}
+
+// With fastTape it also waits while no program listens: some leave the motor on and ask for the tape to be stopped by
+// hand, and what comes next would go by unheard
+static inline bool turns(const struct Msx* o) {
+	return motorOn(o) && (!o->fastTape || o->c.busy >= TAPE_READS || o->c.reads >= TAPE_READS);
 }
 
 void tapeTo(struct Msx* o, int32_t clock) {
@@ -56,6 +62,15 @@ uint8_t tapeLevel(struct Msx* o) {
 	return o->c.level;
 }
 
+// Whether nothing is left on the tape, not even part of a byte
+static bool allGiven(const struct Msx* o) {
+	const struct ArqTapeAt* const at = &o->c.at;
+	if (at->block < o->tape->count && at->byte < o->tape->blocks[at->block].size) {
+		return false;
+	}
+	return arqTapePlays(o->tape, at->block + 1) == o->tape->count;
+}
+
 void tapeRoutine(struct Msx* o) {
 	struct MsxTape* const c = &o->c;
 	struct Z80* const z = &o->m.cpu;
@@ -72,21 +87,25 @@ void tapeRoutine(struct Msx* o) {
 		}
 		return;
 	}
-	uint8_t byte;
-	if (!turns(o) || !arqTapeByte(o->tape, &c->at, &byte)) {
+	uint8_t byte = 0;
+	bool const given = motorOn(o) && arqTapeByte(o->tape, &c->at, &byte);
+	if (given) {
+		c->left = TAPE_BYTE;
+		c->reads = TAPE_READS;
+		z->af.byte.hi = byte;
+	} else if ((o->m.portC & 0x10) || !allGiven(o)) {
 		return;
 	}
-	c->left = TAPE_BYTE;
-	c->reads = TAPE_READS;
-	z->af.byte.hi = byte;
-	z->cf = 0;
+	// (Past the tape's last byte the routine says it failed, where the BIOS's would wait for good: some copies are a few
+	// bytes short, which their loaders don't look at)
+	z->cf = !given;
 	z->pc = (uint16_t) (msxBusRead(o, z->sp) | msxBusRead(o, (uint16_t) (z->sp + 1)) << 8);
 	z->sp += 2;
 	o->m.clock += TAPE_GIVEN * MSX_CPU;
 }
 
 bool msxTapeRuns(const struct Msx* o) {
-	return o->tape && turns(o) && o->c.busy >= TAPE_READS;
+	return o->tape && motorOn(o) && o->c.busy >= TAPE_READS;
 }
 
 static uint16_t word(const struct Msx* o, uint16_t address) {
@@ -112,6 +131,14 @@ static void command(const struct ArqTape* t, char to[static 24]) {
 				length = name[k] < ' ' || name[k] > '~' || name[k] == '"' ? 0 : length;
 			}
 			memcpy(to, load, sizeof(load) - 1);
+			// A file that loads over the end of that much of the line, where BASIC keeps it (BLOAD one byte), is more of the
+			// line, to go on with
+			const struct ArqTapeBlock* const data = b + 1;
+			if (i + 1 < t->count && data->kind == ARQ_TAPE_FRAMED && data->size > 6 &&
+				(t->file[data->at] | t->file[data->at + 1] << 8) == LINE + (int) sizeof(load) - 6) {
+				strcpy(to + sizeof(load) - 1, "\r");
+				break;
+			}
 			memcpy(to + sizeof(load) - 1, name, length);
 			strcpy(to + sizeof(load) - 1 + length, "\",R\r");
 			break;
@@ -123,27 +150,67 @@ static void command(const struct ArqTape* t, char to[static 24]) {
 	}
 }
 
+// Whether the tape is in a file BASIC saved with CSAVE
+static bool inProgram(const struct Msx* o) {
+	for (uint32_t i = o->c.at.block < o->tape->count ? o->c.at.block + 1 : o->tape->count; i--;) {
+		const struct ArqTapeBlock* const b = &o->tape->blocks[i];
+		if (b->kind == ARQ_TAPE_FRAMED && b->id) {
+			return b->id == 0xD3;
+		}
+	}
+	return false;
+}
+
+static void type(struct Msx* o, const char* keys) {
+	uint16_t at = word(o, PUTPNT);
+	for (; *keys; keys++) {
+		msxBusWrite(o, at, (uint8_t) *keys);
+		at = at + 1 == KEYBUF_END ? KEYBUF : (uint16_t) (at + 1);
+	}
+	msxBusWrite(o, PUTPNT, (uint8_t) at);
+	msxBusWrite(o, PUTPNT + 1, (uint8_t) (at >> 8));
+}
+
+// After the first command: a program that ends by loading another with CLOAD leaves the player at BASIC's prompt, to
+// type RUN. Many put that in the keyboard's buffer themselves, so it's typed only once BASIC has waited
+static void runNext(struct Msx* o, bool running, bool waits) {
+	struct MsxTape* const c = &o->c;
+	if (running && c->busy >= TAPE_READS && motorOn(o) && inProgram(o)) {
+		c->waited = TAPE_NEXT;
+	} else if (c->waited >= TAPE_PROMPT) {
+		c->waited = running ? TAPE_TYPED : waits ? (uint8_t) (c->waited + 1) : TAPE_PROMPT;
+		if (c->waited > TAPE_PROMPT + TAPE_TYPE_AFTER) {
+			// (On a graphics screen BASIC takes the line from the picture. Return brings the text back)
+			type(o, msxBusRead(o, SCRMOD) >= 2 ? "\rRUN\r" : "RUN\r");
+			c->waited = TAPE_TYPED;
+		}
+	} else if (c->waited >= TAPE_NEXT) {
+		// (It has been started some other way if BASIC runs on with no more read)
+		c->waited = !running ? TAPE_PROMPT : c->waited + 1 < TAPE_PROMPT ? (uint8_t) (c->waited + 1) : TAPE_TYPED;
+	}
+}
+
 void tapeFrame(struct Msx* o, int32_t frame) {
 	struct MsxTape* const c = &o->c;
 	tapeTo(o, frame);
 	c->clock -= frame;
 	c->busy = c->reads;
 	c->reads = 0;
-	if (!tapeToStart(o)) {
+	if (!o->startTape || o->cbios) {
 		return;
 	}
-	uint16_t at = word(o, PUTPNT);
-	bool const waits = word(o, CURLIN) == 0xFFFF && at == word(o, GETPNT) && at >= KEYBUF && at < KEYBUF_END;
+	uint16_t const at = word(o, PUTPNT);
+	bool const running = word(o, CURLIN) != 0xFFFF;
+	bool const waits = !running && at == word(o, GETPNT) && at >= KEYBUF && at < KEYBUF_END;
+	if (!tapeToStart(o)) {
+		runNext(o, running, waits);
+		return;
+	}
 	c->waited = waits ? (uint8_t) (c->waited + 1) : 0;
-	if (c->waited > TAPE_TYPE_AFTER) {
+	if (c->waited == TAPE_TYPED) {
 		char typed[24];
 		command(o->tape, typed);
-		for (const char* k = typed; *k; k++) {
-			msxBusWrite(o, at, (uint8_t) *k);
-			at = at + 1 == KEYBUF_END ? KEYBUF : (uint16_t) (at + 1);
-		}
-		msxBusWrite(o, PUTPNT, (uint8_t) at);
-		msxBusWrite(o, PUTPNT + 1, (uint8_t) (at >> 8));
+		type(o, typed);
 	}
 }
 

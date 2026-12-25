@@ -81,7 +81,12 @@ void tapeFrame(struct Msx*, int32_t frame);
 void tapePower(struct Msx*);
 void tapeLoaded(struct Msx*, int32_t frame);
 // Whether the command that loads it is still to be typed
-enum { TAPE_TYPE_AFTER = 20 };  // frames BASIC has waited for one
+enum {
+	TAPE_TYPE_AFTER = 20,  // frames BASIC has waited for one
+	TAPE_TYPED,            // it has been. MsxTape's waited goes on from here when a program loads another:
+	TAPE_NEXT,             // and the frames since the last of it was read
+	TAPE_PROMPT = 100      // and those BASIC has waited since
+};
 static inline bool tapeToStart(const struct Msx* o) {
 	return o->startTape && !o->cbios && o->c.waited <= TAPE_TYPE_AFTER;
 }

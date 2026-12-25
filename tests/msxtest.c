@@ -554,15 +554,17 @@ static void tape(void) {
 	CHECK(edges[0] == 0 && edges[1] >= 44 && edges[1] <= 45);
 	// The BIOS's own routines, called with 1234 to come back to
 	o.fastTape = true;
-	static const int wanted[] = { -1, 0xA5, 0x5A, 0xFF, -2, -1, 0x42 };  // (-1 the header tone, -2 nothing there)
-	for (int i = 0; i < 7; i++) {
+	static const int wanted[] = { -1, 0xA5, 0x5A, 0xFF, -2, -1, 0x42, -3 };  // (-1 the header tone, -2 nothing there, -3 past the end)
+	for (int i = 0; i < 8; i++) {
 		o.m.cpu.sp = 0xE000;
 		msxPortWrite(&o, 0xA8, 0xFC);
 		msxBusWrite(&o, 0xE000, 0x34), msxBusWrite(&o, 0xE001, 0x12);
 		uint16_t const from = o.m.cpu.pc = wanted[i] == -1 ? o.tapeOn : o.tapeIn;
-		o.m.cpu.cf = 1;
+		o.m.cpu.cf = wanted[i] != -3;
 		tapeRoutine(&o);
-		if (wanted[i] < 0) {
+		if (wanted[i] == -3) {
+			CHECK(o.m.cpu.pc == 0x1234 && o.m.cpu.sp == 0xE002 && o.m.cpu.cf);
+		} else if (wanted[i] < 0) {
 			CHECK(o.m.cpu.pc == from);
 		} else {
 			CHECK(o.m.cpu.pc == 0x1234 && o.m.cpu.sp == 0xE002 && o.m.cpu.af.byte.hi == wanted[i] && !o.m.cpu.cf);
@@ -594,6 +596,32 @@ static void tape(void) {
 		msxSetTape(&o, t);
 		arqTapeClose(named);
 	}
+	// RUN, once BASIC waits after a program that loaded another with CLOAD; not if that was started some other way, nor
+	// after a CLOAD the player typed
+	uint8_t saved[24];
+	memcpy(saved, image, 8), memset(saved + 8, 0xD3, 10), memcpy(saved + 18, "next  ", 6);
+	struct ArqTape* const next = arqTapeOpen(saved, sizeof(saved));
+	msxSetTape(&o, next);
+	for (int i = 0; i < 3; i++) {
+		o.c.waited = TAPE_TYPED;
+		o.c.at = (struct ArqTapeAt) { 0 };
+		static const uint8_t pointers[] = { 0xF0, 0xFB, 0xF0, 0xFB };
+		for (int k = 0; k < 4; k++) {
+			msxBusWrite(&o, (uint16_t) (0xF3F8 + k), pointers[k]);
+		}
+		msxPortWrite(&o, 0xAA, 0x40);
+		for (int frame = 0; frame < 300; frame++) {
+			// (A program's line 10 reads for 50 frames, and in the second it goes on)
+			bool const line = i == 1 || (i == 0 && frame < 55);
+			msxBusWrite(&o, 0xF41C, line ? 10 : 0xFF), msxBusWrite(&o, 0xF41D, line ? 0 : 0xFF);
+			o.c.reads = frame < 50 ? 1000 : 0;
+			tapeFrame(&o, 0);
+		}
+		CHECK(msxPeek(&o, 0xF3F8) == (i ? 0xF0 : 0xF4) && o.c.waited == TAPE_TYPED);
+		CHECK(i || (msxPeek(&o, 0xFBF0) == 'R' && msxPeek(&o, 0xFBF3) == '\r'));
+	}
+	msxSetTape(&o, t);
+	arqTapeClose(next);
 	o.c.waited = 0;
 	// No key gets there before the command that loads it
 	o.keys[0] = 1;
