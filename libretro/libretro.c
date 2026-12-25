@@ -68,9 +68,9 @@ static struct retro_core_option_v2_definition optionDefinitions[] = {
 		"MSX game too. MSX2+ and turbo R need their own ROMs in the system folder. Applies on Restart.",
 		NULL, "system", { { "auto", "Auto" }, { "msx", "MSX" }, { "msx2", "MSX2" }, { "msx2plus", "MSX2+" }, { "turbor", "MSX turbo R" }, { NULL, NULL } }, "auto" },
 	{ "arq_msx_bios", "BIOS", NULL,
-		"Auto: a Japanese or international MSX BIOS from the system folder, to match the game's name, else "
-		"C-BIOS. C-BIOS: the free one built in, which runs most cartridges but not BASIC. Applies on Restart.",
-		NULL, "system", { { "auto", "Auto" }, { "international", "International" }, { "japanese", "Japanese" }, { "cbios", "C-BIOS" }, { NULL, NULL } }, "auto" },
+		"Auto: a Japanese or international MSX BIOS from the system folder, to match the game's name, or an Arabic MSX's "
+		"for the cartridges that need it, else C-BIOS. C-BIOS: the free one built in, which runs most cartridges but not BASIC. Applies on Restart.",
+		NULL, "system", { { "auto", "Auto" }, { "international", "International" }, { "japanese", "Japanese" }, { "arabic", "Arabic" }, { "cbios", "C-BIOS" }, { NULL, NULL } }, "auto" },
 	{ "arq_msx_ram_slot", "MSX Memory Slot", NULL,
 		"Where an MSX has its memory, which differed by maker. Auto: slot 3, or slot 2 for the games on tape known to need "
 		"it there. Slot 2: for another tape that stops as it starts. Applies on Restart.",
@@ -1009,7 +1009,32 @@ static bool folderIsPlus(const char* path) {
 }
 
 // Every machine setting that applies on Restart
+// An Arabic MSX's two ROMs, Sakhr's
+static bool loadArabic(void) {
+	static const char* const pairs[][2] = { { "MSXAR.ROM", "ARAB1.ROM" }, { "msxar.rom", "arab1.rom" },
+		{ "ax150bios.rom", "ax150arab.rom" }, { "ax170bios.rom", "ax170arab.rom" } };
+	if (msx.cart[1].type != CART_NONE && msx.cart[1].type != CART_SOUND) {
+		return false;  // its slot is taken
+	}
+	for (size_t i = 0; i < sizeof(pairs) / sizeof(*pairs); i++) {
+		size_t size = 0, ownSize = 0;
+		uint8_t* const bios = arqSystemFile(environ_cb, pairs[i][0], &size);
+		uint8_t* const own = bios ? arqSystemFile(environ_cb, pairs[i][1], &ownSize) : NULL;
+		msx.arabic = own && ownSize == 0x8000 && setBios(bios, size, NULL, 0) && msxInsert(&msx, 1, own, ownSize, CART_PLAIN);
+		free(bios), free(own);
+		if (msx.arabic) {
+			return true;
+		}
+	}
+	cartUnload(&msx.cart[1]);
+	return false;
+}
+
 static void setBiosFor(const char* path) {
+	if (msx.arabic) {
+		cartUnload(&msx.cart[1]);
+		msx.arabic = false;
+	}
 	const char* const region = optionValue(environ_cb, "arq_msx_region");
 	const char* const ctrl = optionValue(environ_cb, "arq_msx_ctrl");
 	bool const hold = ctrl && !strcmp(ctrl, "enabled") ? true : ctrl && !strcmp(ctrl, "disabled") ? false : msxWantsCtrl(firstDisk);
@@ -1044,8 +1069,18 @@ static void setBiosFor(const char* path) {
 	loadMusicRom();
 	msx.music = !optionIs(environ_cb, "arq_msx_music", "disabled");
 	const char* const bios = optionValue(environ_cb, "arq_msx_bios");
+	bool const arabic = bios && !strcmp(bios, "arabic");
+	if (!msx2 && !gameOnDisk && (arabic || ((!bios || !strcmp(bios, "auto")) && !gameOnTape && msxWantsArabic(msx.cart[0].crc)))) {
+		if (loadArabic()) {
+			return;
+		}
+		if (logger) {
+			logger(RETRO_LOG_WARN, "arqMSX: %s an Arabic MSX, whose ROMs aren't in the system folder (MSXAR.ROM and ARAB1.ROM)\n",
+				arabic ? "the BIOS option asks for" : "this game is for");
+		}
+	}
 	bool const fromJapan = bios && !strcmp(bios, "japanese") ? true : bios && !strcmp(bios, "international") ? false :
-		japanese(path) && !(gameOnDisk && msxWantsInternational(firstDisk));
+		(japanese(path) && !(gameOnDisk && msxWantsInternational(firstDisk))) || (!gameOnDisk && !gameOnTape && msxWantsJapanese(msx.cart[0].crc));
 	int const first = fromJapan ? BIOS_JAPANESE : BIOS_INTERNATIONAL;
 	bool (*const load)(int) = msx2 ? loadBios2 : loadBios;
 	if (msx2) {
@@ -1076,6 +1111,10 @@ static void setMachine(const char* path) {
 	setBiosFor(path);
 	if (!drive && !msx.disk && disksCount()) {
 		loadDiskRom();  // (the turbo R's own went with it)
+	}
+	if (!gameOnDisk && msx.disk && !msx.msx2 && msx.cart[1].type != CART_NONE && msx.cart[1].type != CART_SOUND) {
+		// An MSX has two slots: the drive's interface would be in the second cartridge's
+		msxSetDiskRom(&msx, NULL, 0);
 	}
 	msx.ramInSlot2 = wantsSlot2();
 	msx.startTape = !optionIs(environ_cb, "arq_msx_autostart", "disabled");
@@ -1245,6 +1284,7 @@ bool retro_load_game(const struct retro_game_info* game) {
 		}
 	}
 	msxUnload(&msx);
+	msx.arabic = false;
 	memset(&msx.m, 0, sizeof(msx.m));
 	memset(&msx.m2, 0, sizeof(msx.m2));
 	bool const fits = gameOnDisk || gameOnTape || msxInsert(&msx, 0, rom, size, type);
@@ -1267,10 +1307,8 @@ bool retro_load_game(const struct retro_game_info* game) {
 	gameDevice = msxDeviceFor(crc);
 	readOptions();
 	setMachine(gamePath);
-	if (!gameOnDisk && msx.disk && !msx.msx2 && msx.cart[1].type != CART_NONE) {
-		// An MSX has two slots: the drive's interface would be in the second cartridge's
+	if (!gameOnDisk && !msx.disk) {
 		disksClose();
-		msxSetDiskRom(&msx, NULL, 0);
 	}
 	if (gameOnDisk && !msx.disk) {
 		retro_unload_game();
@@ -1293,7 +1331,7 @@ bool retro_load_game(const struct retro_game_info* game) {
 		logger(RETRO_LOG_INFO, "arqMSX: %s, %u disk%s, %s\n", msx.turbo ? "MSX turbo R" : msx.plus ? "MSX2+" : msx.msx2 ? "MSX2" : "MSX", disksCount(), disksCount() == 1 ? "" : "s",
 			msx.pal ? "50 Hz" : "60 Hz");
 	} else if (logger) {
-		logger(RETRO_LOG_INFO, "arqMSX: %s, %08X, %s%s, %u KB, %s\n", msx.turbo ? "MSX turbo R" : msx.plus ? "MSX2+" : msx.msx2 ? "MSX2" : "MSX", msx.cart[0].crc, cartTypeName(msx.cart[0].type),
+		logger(RETRO_LOG_INFO, "arqMSX: %s, %08X, %s%s, %u KB, %s\n", msx.turbo ? "MSX turbo R" : msx.plus ? "MSX2+" : msx.msx2 ? "MSX2" : msx.arabic ? "Arabic MSX" : "MSX", msx.cart[0].crc, cartTypeName(msx.cart[0].type),
 			msx.cart[0].known ? "" : " (guessed)", msx.cart[0].fileSize >> 10, msx.pal ? "50 Hz" : "60 Hz");
 	}
 	msxPower(&msx);

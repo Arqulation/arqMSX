@@ -245,6 +245,7 @@ struct Msx {
 	uint8_t device[2];
 	uint8_t joystick[2];
 	uint8_t keys[MSX_KEY_ROWS];  // held is 1
+	bool arabic;                 // cart[1] is an Arabic MSX's ROM, and is in slot 1 with the game in slot 2
 	bool pauseKey;               // the turbo R's, which isn't among them: each press stops it or lets it go on
 	uint8_t muted;
 	// What each 8 KB of the Z80's memory reads from and writes to, NULL where it isn't simply memory;
@@ -293,6 +294,7 @@ bool msxTapeRuns(const struct Msx*);
 // Whether a game is one to start with Ctrl held, by its first disk's arqDiskCrc
 bool msxWantsCtrl(uint32_t crc);
 // Or one that needs a turbo R
+bool msxWantsArabic(uint32_t crc);  // (a cartridge's)
 bool msxWantsTurbo(uint32_t crc);
 // Or an MSX2+
 bool msxWantsPlus(uint32_t crc);
@@ -301,6 +303,7 @@ bool msxWantsPanasonic(uint32_t crc);
 // Or Microsol's
 bool msxWantsMicrosol(uint32_t crc);
 // Or an international BIOS, though its name says Japan
+bool msxWantsJapanese(uint32_t crc);  // (a cartridge's)
 bool msxWantsInternational(uint32_t crc);
 // Or Konami's sound cartridge
 bool msxWantsSoundCart(uint32_t crc);

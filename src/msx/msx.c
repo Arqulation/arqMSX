@@ -381,6 +381,11 @@ static inline enum Part partAt(const struct Msx* o, unsigned page) {
 	return (enum Part) parts[o->turbo ? 0 : o->ramPart & 3][o->m2.subslots >> (page * 2) & 3];
 }
 
+// Which of the two a cartridge slot has. An Arabic MSX has its own ROM, cart[1], before the game
+static inline unsigned cartIn(const struct Msx* o, unsigned slot) {
+	return o->arabic ? 2 - slot : slot - 1;
+}
+
 // Whether slot 2 has the RAM, on an MSX of the makers' who put it there. A drive's interface is in slot 3 then
 static inline bool ramInSlot2(const struct Msx* o) {
 	return o->ramInSlot2 && !o->msx2 && o->cart[1].type == CART_NONE;
@@ -445,7 +450,7 @@ void msxMapMemory(struct Msx* o) {
 				o->readFrom[block] = o->writeTo[block] = o->m.ram + MSX_RAM_AT(block * 0x2000);
 				break;
 			}
-			o->readFrom[block] = cartBlock(&o->cart[slot - 1], &o->m.cart[slot - 1], block);
+			o->readFrom[block] = cartBlock(&o->cart[cartIn(o, slot)], &o->m.cart[cartIn(o, slot)], block);
 			break;
 		}
 	}
@@ -481,8 +486,8 @@ __attribute__((noinline)) uint8_t msxReadSlow(struct Msx* o, uint16_t address) {
 	if (slot != SLOT_CART1 && slot != SLOT_CART2) {
 		return 0xFF;
 	}
-	struct Cart const* const c = &o->cart[slot - 1];
-	struct CartState* const s = &o->m.cart[slot - 1];
+	struct Cart const* const c = &o->cart[cartIn(o, slot)];
+	struct CartState* const s = &o->m.cart[cartIn(o, slot)];
 	if (cartSccAt(c, s, address)) {
 		msxSoundTo(o, o->m.clock);
 	}
@@ -529,8 +534,8 @@ __attribute__((noinline)) void msxWriteSlow(struct Msx* o, uint16_t address, uin
 	if (slot != SLOT_CART1 && slot != SLOT_CART2) {
 		return;
 	}
-	struct Cart const* const c = &o->cart[slot - 1];
-	struct CartState* const s = &o->m.cart[slot - 1];
+	struct Cart const* const c = &o->cart[cartIn(o, slot)];
+	struct CartState* const s = &o->m.cart[cartIn(o, slot)];
 	if (cartSccAt(c, s, address) || c->type == CART_KONAMI_DAC) {
 		msxSoundTo(o, o->m.clock);
 	}
@@ -1014,6 +1019,13 @@ bool msxWantsCtrl(uint32_t crc) {
 	return isIn(disks, sizeof(disks) / sizeof(*disks), crc);
 }
 
+bool msxWantsArabic(uint32_t crc) {
+	static const uint32_t carts[] = {
+#include "arabic.inc"
+	};
+	return isIn(carts, sizeof(carts) / sizeof(*carts), crc);
+}
+
 bool msxWantsTurbo(uint32_t crc) {
 	static const uint32_t disks[] = {
 #include "turbor.inc"
@@ -1039,6 +1051,11 @@ bool msxWantsPanasonic(uint32_t crc) {
 // interface's ROM has read it
 bool msxWantsMicrosol(uint32_t crc) {
 	return crc == 0xB0470865;
+}
+
+// A cartridge that calls its upper half before it's put there, which the Japanese BIOS leaves so that it works
+bool msxWantsJapanese(uint32_t crc) {
+	return crc == 0x9EBD4CF0;
 }
 
 // (a conversion made in Spain of a Japanese game, that names the machines it's for: a Japanese one's BASIC stops it)
