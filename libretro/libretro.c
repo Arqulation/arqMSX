@@ -142,6 +142,10 @@ static struct retro_core_option_v2_definition optionDefinitions[] = {
 		"Fast: the computer's own loader has the tape's bytes at once, and a game's own plays the tape several times "
 		"faster. Real Time: as long as the tape took.",
 		NULL, "media", { { "fast", "Fast" }, { "real", "Real Time" }, { NULL, NULL } }, "fast" },
+	{ "arq_msx_disk_loading", "Disk Loading", NULL,
+		"Fast: the drive's motor, its head and the wait for each sector take a sixteenth of their time, and the sectors "
+		"come as they always did. Real Time: as long as on the computer.",
+		NULL, "media", { { "fast", "Fast" }, { "real", "Real Time" }, { NULL, NULL } }, "real" },
 	{ "arq_msx_drive", "Floppy Drive", NULL,
 		"Auto: for a game on disk, and for a cartridge that uses one (often to save on), which starts with a "
 		"blank disk in. On: always. Off: only for a game on disk. It needs a disk ROM in the system folder. "
@@ -315,6 +319,7 @@ static void readOptions(void) {
 	};
 	msx.tooFast = optionIs(environ_cb, "arq_msx_fast_writes", "real");
 	msx.fastTape = !optionIs(environ_cb, "arq_msx_tape_loading", "real");
+	msx.drives.quick = msx.turboDrives.quick = optionIs(environ_cb, "arq_msx_disk_loading", "fast");
 	msx.muted = 0;
 	for (size_t i = 0; i < sizeof(channels) / sizeof(*channels); i++) {
 		msx.muted |= optionIs(environ_cb, channels[i].key, "disabled") ? channels[i].bit : 0;
@@ -875,7 +880,7 @@ static bool wantsSlot2(void) {
 // The FM-PAC in slot 2, if it's asked for and its ROM is there
 static void insertFmPac(void) {
 	static const char* const names[] = { "FMPAC.ROM", "FMPAC.rom", "fmpac.rom" };
-	if (!optionIs(environ_cb, "arq_msx_music", "fmpac") || msxHasFmPac(&msx) || wantsSlot2()) {
+	if (!optionIs(environ_cb, "arq_msx_music", "fmpac") || msx.cart[1].type != CART_NONE || msxHasFmPac(&msx) || wantsSlot2()) {
 		return;
 	}
 	for (size_t i = 0; i < sizeof(names) / sizeof(*names); i++) {
@@ -1069,7 +1074,7 @@ static void setMachine(const char* path) {
 	msx.audio = audio && !strcmp(audio, "enabled") ? true : audio && !strcmp(audio, "disabled") ? false : msxWantsAudio(gameOnDisk ? firstDisk : msx.cart[0].crc);
 	const char* const sound = optionValue(environ_cb, "arq_msx_sound_cartridge");
 	bool const in = sound && !strcmp(sound, "enabled") ? true : sound && !strcmp(sound, "disabled") ? false : gameOnDisk && msxWantsSoundCart(firstDisk);
-	msxSoundCart(&msx, !in || (!gameOnDisk && msx.cart[1].type == CART_FMPAC) ? -1 : gameOnDisk || gameOnTape ? 0 : 1);
+	msxSoundCart(&msx, !in || (!gameOnDisk && msx.cart[1].type != CART_NONE && msx.cart[1].type != CART_SOUND) ? -1 : gameOnDisk || gameOnTape ? 0 : 1);
 }
 
 // The game, from memory, a file or the first cartridge in an archive
@@ -1125,6 +1130,58 @@ static bool diskInside(const uint8_t* data, size_t size) {
 	return (data[0x15] >= 0xF8 && (data[0] == 0xEB || data[0] == 0xE9) && !data[0x0B] && data[0x0C] == 2) || data[0] != 'A' || data[1] != 'B';
 }
 
+// Whether a playlist's file is a cartridge, or an archive with one in it
+static bool cartInside(const char* path) {
+	if (!path_is_compressed_file(path) || strchr(path, '#')) {
+		return !arqHasExtension(path, "m3u") && disksIs(path, CARTRIDGES);
+	}
+	struct string_list* const games = file_archive_get_file_list(path, CARTRIDGES);
+	bool const found = games && games->size;
+	string_list_free(games);
+	return found;
+}
+
+// An .m3u of cartridges: the game, and one for the second slot. How many of the two it names
+static unsigned cartPlaylist(const char* path, char files[2][4096]) {
+	size_t size = 0;
+	char* const text = path && arqHasExtension(path, "m3u") ? (char*) arqReadFile(path, &size) : NULL;
+	unsigned count = 0;
+	for (char* line = text; line && *line && count < 2;) {
+		size_t const n = strcspn(line, "\r\n");
+		char* const next = line + n + (line[n] != 0);
+		line[n] = 0;
+		line += !strncmp(line, "\xEF\xBB\xBF", 3) ? 3 : 0;
+		line[strcspn(line, "|")] = 0;
+		if (*line && *line != '#') {
+			size_t const folder = path_is_absolute(line) ? 0 : (size_t) (path_basename(path) - path);
+			int const length = snprintf(files[count], sizeof(files[count]), "%.*s%s", (int) folder, path, line);
+			if (length <= 0 || length >= (int) sizeof(files[count]) || !cartInside(files[count])) {
+				break;
+			}
+			count++;
+		}
+		line = next;
+	}
+	free(text);
+	return count;
+}
+
+// The playlist's second cartridge, which the game may look for
+static void insertSecond(const char* path) {
+	struct retro_game_info const second = { .path = path };
+	size_t size = 0;
+	uint8_t* const rom = readGame(&second, &size);
+	if (!rom || !msxInsert(&msx, 1, rom, size, CART_NONE)) {
+		cartUnload(&msx.cart[1]);
+		if (logger) {
+			logger(RETRO_LOG_WARN, "arqMSX: the second cartridge, %s, can't be used\n", path);
+		}
+	} else if (logger) {
+		logger(RETRO_LOG_INFO, "arqMSX: %08X, %s, in the second slot\n", msx.cart[1].crc, cartTypeName(msx.cart[1].type));
+	}
+	free(rom);
+}
+
 bool retro_load_game(const struct retro_game_info* game) {
 	if (!game) {
 		return false;
@@ -1138,6 +1195,10 @@ bool retro_load_game(const struct retro_game_info* game) {
 		colors[i] = (uint16_t) ((c >> 19 & 31) << 11 | (c >> 10 & 63) << 5 | (c >> 3 & 31));
 	}
 	readOptions();
+	static char files[2][4096];
+	unsigned const carts = cartPlaylist(game->path, files);
+	struct retro_game_info const first = { .path = files[0] };
+	game = carts ? &first : game;
 	snprintf(gamePath, sizeof(gamePath), "%s", game->path ? game->path : "");
 	size_t size = 0;
 	disksClose();
@@ -1188,12 +1249,20 @@ bool retro_load_game(const struct retro_game_info* game) {
 	if (!gameOnDisk && wanting && loadDiskRom() && !openDisks(game, DISKS, true)) {
 		msxSetDiskRom(&msx, NULL, 0);
 	}
+	if (carts > 1 && !gameOnDisk) {
+		insertSecond(files[1]);
+	}
 	insertFmPac();
 	uint32_t const crc = gameOnDisk ? firstDisk : gameOnTape ? tapesCrc() : msx.cart[0].crc;
 	gamePad = msxPadFor(crc);
 	gameDevice = msxDeviceFor(crc);
 	readOptions();
 	setMachine(gamePath);
+	if (!gameOnDisk && msx.disk && !msx.msx2 && msx.cart[1].type != CART_NONE) {
+		// An MSX has two slots: the drive's interface would be in the second cartridge's
+		disksClose();
+		msxSetDiskRom(&msx, NULL, 0);
+	}
 	if (gameOnDisk && !msx.disk) {
 		retro_unload_game();
 		arqLoadError(environ_cb, logger, "arqMSX", "a game on disk needs a disk ROM in the system folder: PHILIPSDISK.ROM or DISK.ROM");

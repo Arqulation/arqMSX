@@ -394,6 +394,7 @@ int main(int argc, char** argv) {
 	if (getenv("KANJI")) {
 		msx.kanji = readFile(getenv("KANJI"), &msx.kanjiSize);
 	}
+	msx.drives.quick = msx.turboDrives.quick = getenv("FASTDISK") != NULL;
 	if (getenv("DISKROM") || msx.turbo) {
 		uint8_t* const rom = msx.turbo ? NULL : readFile(getenv("DISKROM"), &size);
 		if (!msx.turbo && !msxSetDiskRom(&msx, rom, size)) {
