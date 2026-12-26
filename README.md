@@ -28,7 +28,8 @@ in its place from the system folder:
 | `SUNRISEIDE.ROM` | Sunrise's ATA-IDE cartridge's, for hard disks |
 
 MIDI that's sent, by a turbo R's own port or Philips's Music Module (with MSX-AUDIO on), goes to RetroArch's MIDI output, if
-one is chosen in its audio settings. The standalone app has none yet.
+one is chosen in its audio settings. In the standalone app on Linux, choose the device or the software synthesizer that
+plays it under Audio, MIDI Output. The app has none on Android yet.
 
 ## Two cartridges
 
