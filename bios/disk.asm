@@ -132,7 +132,7 @@ none:	xor a
 	ret
 functions:
 	dw nobasic,conin,conout,auxin,auxout,lstout,condir,conraw
-	dw coninq,none,conline,constat,version,diskreset,setdrive,open
+	dw coninq,RESIDE,conline,constat,version,diskreset,setdrive,open
 	dw close,find,findnext,delete,seqread,seqwrite,create,rename
 	dw login,getdrive,setdma,diskinfo,none,none,none,none
 	dw none,rndread,rndwrite,filesize,setrandom,none,blkwrite,blkread

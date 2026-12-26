@@ -306,7 +306,22 @@ vectors: db 0Ch
 	db 0
 
 dosub:	phase 3Bh
-	include "slotsub.asm"
+lowrd:	out (SLTSEL),a
+	ld a,(0FFFFh)
+	ld b,a
+	ld a,d
+	out (SLTSEL),a
+	ld a,b
+	cpl
+	ld b,a
+	ret
+lowwr:	ld a,h
+	out (SLTSEL),a
+	ld a,l
+	ld (0FFFFh),a
+	ld a,d
+	out (SLTSEL),a
+	ret
 	dephase
 dosube:
 
@@ -413,6 +428,24 @@ isr2:	push bc
 dosrom:
 	phase RESORG
 	include "slots.asm"
+; What slotsub.asm is for the ROMs. The register is that of the slot that's in page 3: when it's the same one, nothing has
+; to go, and page 0, which has the rest of this, may be what changes
+subrd:	ld b,a
+	xor d
+	and 0C0h
+	ld a,b
+	jp nz,lowrd
+	ld a,(0FFFFh)
+	cpl
+	ld b,a
+	ret
+subwr:	ld a,h
+	xor d
+	and 0C0h
+	jp nz,lowwr
+	ld a,l
+	ld (0FFFFh),a
+	ret
 dosint:	push af
 	push hl
 	push de
