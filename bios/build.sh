@@ -7,6 +7,12 @@ set -e
 cd "$(dirname "$0")"
 to=${1:-$(mktemp -d)}
 python3 font.py > font.asm
+for d in "2 0xDDA9" "1 0xE3BF"; do
+	python3 ../tools/z80asm.py dosslots.asm "$to/dos${d% *}.bin" RES=${d#* } >&2
+	echo "dosrm${d% *}:"
+	python3 -c 'import sys; b=open(sys.argv[1],"rb").read(); [print("	db "+",".join(map(str,b[i:i+24]))) for i in range(0,len(b),24)]' "$to/dos${d% *}.bin"
+	rm "$to/dos${d% *}.bin"
+done > dosslots.inc
 python3 ../tools/z80asm.py main.asm "$to/open1.rom" MSX2=0
 python3 ../tools/z80asm.py main.asm "$to/open2.rom" MSX2=1
 python3 ../tools/z80asm.py sub.asm "$to/open2sub.rom" MSX2=1

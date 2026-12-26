@@ -31,13 +31,15 @@ dskfmt:	dec a
 	ld (BSDIRT),a
 	ld (DSDIRT),a
 	ld (DVTRK),a
-	ld ix,FATA
 	ld a,d
-	or a
-	jr z,fm1
-	ld ix,FATB
-fm1:	ld (ix-1),0
-	ld (ix+0),0
+	push iy
+	call selnum
+	jr c,fm1
+	call fatp
+	ld (hl),0
+	dec hl
+	ld (hl),0
+fm1:	pop iy
 fm2:	xor a
 	ld (DVSIDE),a
 fm3:	call onetrk

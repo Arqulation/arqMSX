@@ -33,14 +33,14 @@ init:	call whereami
 	ld (DRVTBL+1),a
 	ld e,a
 	ld a,2
-	ld (DRVTBL),a
+	ld (DRVTBL),a		; (one with CTRL, see below)
 ; The work area
 	ld hl,DPBA
 	ld bc,RESIDE-DPBA
 	call clear
 	ld hl,resident
 	ld de,RESIDE
-	ld bc,resend-resident
+	ld bc,resid2-resident
 	ldir
 	ld hl,DMA
 	ld bc,FREEHK-DMA
@@ -48,6 +48,12 @@ init:	call whereami
 	ld a,0C9h
 	ld bc,FCB-FREEHK
 	call fill
+	push de
+	ld hl,resid2
+	ld de,FREEHK
+	ld bc,resend-resid2
+	ldir
+	pop de
 	ld bc,ERRHAN-FCB
 	call clear
 	ld hl,defaults
@@ -83,7 +89,9 @@ init:	call whereami
 	ld (DMA),hl
 	ld hl,821h		; the first of 1984
 	ld (DAY),hl
-	ld hl,LOWEST
+	call ctrl
+	call z,single
+	ld hl,(DSKLOW)
 	ld (HIMEM),hl
 	ld a,(EXPTBL)
 	ld hl,2Dh
@@ -175,31 +183,117 @@ rpr2:	add a,'$'
 	jr rprint
 rtorom:	push af
 	ld a,(ROMSLT)
-	jr rslot
+	jp rslot
 rtoram:	push af
 	ld a,(RAMAD1)
-rslot:	push bc
-	push de
-	push hl
-	ld b,a
-	ld a,i
-	push af
-	ld a,b
-	ld h,40h
-	call 24h
-	pop af
-	jp po,rsl1
-	ei
-rsl1:	pop hl
-	pop de
-	pop bc
-	pop af
-	ret
+	jp rslot
 rnoaux:	ld a,1Ah
 	ret
 	ret
 	dephase
+resid2:	phase FREEHK
+; Slot A in page 1. MSX-DOS's slot routines may be gone: there are programs that fill the memory they're in. So it's done
+; here when it can be, which it can when the slot isn't expanded, or it's in the same primary one as the memory
+rslot:	push bc
+	push hl
+	ld b,a
+	ld a,i
+	push af
+	di
+	in a,(SLTSEL)
+	ld c,a
+	rlca
+	rlca
+	xor b
+	and 3
+	ld l,a
+	ld a,b
+	add a,a
+	jr nc,rsl2
+	inc l
+	dec l
+	jr nz,rsl4
+	ld a,b
+	and 0Ch
+	ld l,a
+	ld a,(0FFFFh)
+	cpl
+	and 0F3h
+	or l
+	ld (0FFFFh),a
+	ld l,a
+	ld a,b
+	and 3
+	push de
+	ld e,a
+	ld d,0
+	ld a,l
+	ld hl,SLTTBL
+	add hl,de
+	pop de
+	ld (hl),a
+rsl2:	ld a,b
+	and 3
+	add a,a
+	add a,a
+	ld l,a
+	ld a,c
+	and 0F3h
+	or l
+	out (SLTSEL),a
+rsl3:	pop af
+	jp po,rsl1
+	ei
+rsl1:	pop hl
+	pop bc
+	pop af
+	ret
+rsl4:	push de
+	ld a,b
+	ld h,40h
+	call 24h
+	pop de
+	jr rsl3
+	dephase
 resend:
+
+; Z with one drive
+onedrv:	ld a,(DRIVES)
+	dec a
+	ret
+; Z while CTRL is held
+ctrl:	di
+	in a,(0AAh)
+	and 0F0h
+	or 6
+	out (0AAh),a
+	ex (sp),hl
+	ex (sp),hl
+	in a,(0A9h)
+	ei
+	and 2
+	ret
+; CTRL at the start: no second drive. Its FAT and its parameters go, and what's below them moves up
+single:	ld a,1
+	ld (DRVTBL),a
+	ld (DRIVES),a
+	ld hl,ondrv
+	ld de,DSKLOW
+	ld bc,ondrve-ondrv
+	ldir
+	ld hl,DPBA
+	ld de,DPBB
+	ld bc,19
+	ldir
+	xor a
+	ld (DPBB),a
+	ld hl,FATA+21
+	ld (DPBB+19),hl
+	ld hl,DPBA
+	ld bc,21
+	jp clear
+ondrv:	dw LOWEST+ONEUP,DOSEND+ONEUP,SECBU+21,DATBU+21,DIRBU+21,0,DPBB,0
+ondrve:
 
 ; Where BASIC would run something, after all cartridges: the disk in drive A starts, by the book's steps
 boot:	di
@@ -257,17 +351,22 @@ bt2:	push hl
 	ld a,(RAMAD2)
 	ld h,80h
 	call 24h
-	ld hl,dosrom
+	ld hl,dosrm2
 	ld de,RESORG
-	ld bc,dosrend-dosrom
+	call onedrv
+	jr nz,bt3
+	ld hl,dosrm1
+	ld de,RESORG+ONEUP
+bt3:	ld bc,DOSLEN
 	ldir
+	push hl			; (the addresses are next)
 	ld a,(RAMAD0)
 	ld h,0
 	call 24h
 	ld hl,0
 	ld bc,100h
 	call clear
-	ld hl,vectors
+	pop hl
 vt1:	ld a,(hl)
 	inc hl
 	or a
@@ -290,20 +389,6 @@ vt2:	ld hl,dosub
 	scf
 	call 0C01Eh
 	jp nobasic
-
-vectors: db 0Ch
-	dw rdslt
-	db 14h
-	dw wrslt
-	db 1Ch
-	dw calslt
-	db 24h
-	dw enaslt
-	db 30h
-	dw callf
-	db 38h
-	dw dosint
-	db 0
 
 dosub:	phase 3Bh
 lowrd:	out (SLTSEL),a
@@ -424,60 +509,9 @@ isr2:	push bc
 	pop bc
 	ret
 
-; What MSX-DOS has in page 0 instead of the main ROM: its slot routines, and the interrupt, which goes there
-dosrom:
-	phase RESORG
-	include "slots.asm"
-; What slotsub.asm is for the ROMs. The register is that of the slot that's in page 3: when it's the same one, nothing has
-; to go, and page 0, which has the rest of this, may be what changes
-subrd:	ld b,a
-	xor d
-	and 0C0h
-	ld a,b
-	jp nz,lowrd
-	ld a,(0FFFFh)
-	cpl
-	ld b,a
-	ret
-subwr:	ld a,h
-	xor d
-	and 0C0h
-	jp nz,lowwr
-	ld a,l
-	ld (0FFFFh),a
-	ret
-dosint:	push af
-	push hl
-	push de
-	ld hl,0
-	add hl,sp
-	ld a,h
-	cp 40h
-	jr nc,di1
-	ld sp,RESORG		; (page 0 is about to go)
-di1:	push hl
-	in a,(SLTSEL)
-	push af
-	and 0FCh
-	ld h,a
-	ld a,(EXPTBL)
-	and 3
-	or h
-	out (SLTSEL),a
-	call 38h
-	di
-	pop af
-	out (SLTSEL),a
-	pop hl
-	ld sp,hl
-	pop de
-	pop hl
-	pop af
-	ei
-	ret
-	ds LOWEST-$
-	dephase
-dosrend:
+; What MSX-DOS has in page 0 instead of the main ROM, by dosslots.asm, for two drives and for one: 1ECh bytes, and the addresses
+; that page 0 jumps to. build.sh makes them
+	include "dosslots.inc"
 
 nodisk:
 nobasic:

@@ -40,13 +40,16 @@ select:	and 7Fh			; (bit 7 is for files that are hidden)
 	ld a,(DEFDRV)
 	inc a
 sl1:	dec a
-selnum:	cp 2
+selnum:	push hl
+	ld hl,DRIVES
+	cp (hl)
+	pop hl
 	ccf
 	ret c
-	ld iy,DPBA
+	ld iy,(DPBLST)
 	or a
 	ret z
-	ld iy,DPBB
+	ld iy,(DPBLST+2)
 	or a
 	ret
 ; The drive of the FCB, with its disk's FAT in memory
@@ -57,8 +60,8 @@ use:	call select
 medium:	call fatp
 	dec hl
 	ld a,(hl)
-	or a
-	ret nz
+	dec a
+	ret z
 	ld a,(iy+0)
 	ld b,0
 	ld c,(iy+1)
@@ -296,18 +299,22 @@ fd2:	push hl
 flush:	push iy
 	call flushb
 	call flushd
-	ld iy,DPBA
+	ld iy,(DPBLST)
 	call flushf
-	ld iy,DPBB
-	call flushf
+	ld iy,(DPBLST+2)
+	call onedrv
+	call nz,flushf
 	pop iy
 	ret
 flushf:	call fatp
+	ld a,(hl)
+	cp 0F8h
+	ret c			; (a program may have used that memory for something else)
 	dec hl
 	ld a,(hl)
-	or a
-	ret z
-	ld (hl),0
+	dec a
+	ret nz
+	ld (hl),a
 	inc hl
 	ld e,(iy+8)
 	ld d,(iy+9)
