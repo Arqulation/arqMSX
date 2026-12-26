@@ -620,7 +620,7 @@ void turboRun(struct Msx* o) {
 	while (t->fast && o->m.clock <= o->runUntil) {
 		bool const irq = o->m.irq || otherIrq(o);
 		if (irq) {
-			(void) z80Irq(0xFF);
+			(void) z80Irq(unitVector(o));
 		}
 		if (t->cpu.halt && (!irq || !t->cpu.iff1)) {
 			// Halted until an interrupt: all the way there at once

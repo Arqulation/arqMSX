@@ -120,6 +120,11 @@ static struct retro_core_option_v2_definition optionDefinitions[] = {
 		"The cartridge with Yamaha's OPL4: more FM voices, and 24 that play recorded instruments, which it needs MOONSOUND.rom "
 		"in the system folder for. Auto: for the games known to use it. On: for others, and music players. Applies on Restart.",
 		NULL, "audio", { { "auto", "Auto" }, { "enabled", "On" }, { "disabled", "Off" }, { NULL, NULL } }, "auto" },
+	{ "arq_msx_fm_unit", "Yamaha FM Unit", NULL,
+		"Yamaha's FM Sound Synthesizer Unit (SFG-01 or SFG-05) in a free slot: eight FM voices and MIDI, for its music "
+		"programs. It needs its ROM, SFG05.ROM or SFG01.ROM, in the system folder. Auto: for the programs known to need it. "
+		"On: for others, and BASIC. Applies on Restart.",
+		NULL, "audio", { { "auto", "Auto" }, { "enabled", "On" }, { "disabled", "Off" }, { NULL, NULL } }, "auto" },
 	{ "arq_msx_sound_cartridge", "Sound Cartridge", NULL,
 		"Konami's sound cartridge in a free slot: 128 KB of memory and the SCC-I, for a few of their games on disk. "
 		"Auto: for the disks known to use it. On: for others that can, though some games stop with it in. "
@@ -223,7 +228,7 @@ static struct retro_core_option_v2_definition optionDefinitions[] = {
 	{ "arq_msx_channel_audio", "MSX-AUDIO Channels", NULL, "MSX-AUDIO's nine voices and its recorded sound.", NULL, "advanced", SWITCH_VALUES, "enabled" },
 	{ "arq_msx_channel_moonsound", "Moonsound Channels", NULL, "Moonsound's FM voices and its recorded ones.", NULL, "advanced", SWITCH_VALUES, "enabled" },
 	{ "arq_msx_channel_pcm", "PCM", NULL, "The turbo R's sampled sound.", NULL, "advanced", SWITCH_VALUES, "enabled" },
-	{ "arq_msx_channel_cart", "Cartridge Sound", NULL, "The sound chip in a cartridge (the SCC or SCC-I).", NULL, "advanced", SWITCH_VALUES, "enabled" },
+	{ "arq_msx_channel_cart", "Cartridge Sound", NULL, "The sound chip in a cartridge: the SCC, the SCC-I or Yamaha's FM unit.", NULL, "advanced", SWITCH_VALUES, "enabled" },
 	{ NULL, NULL, NULL, NULL, NULL, NULL, { { NULL, NULL } }, NULL },
 };
 
@@ -1206,6 +1211,43 @@ static void insertFmPac(void) {
 	}
 }
 
+// Yamaha's FM unit in a slot that's free, or out of it. An SFG-05's ROM has more, and of those the one for the sound chip
+// that's emulated comes first
+static void insertUnit(bool in) {
+	static const char* const names[] = { "sfg05a.rom", "SFG05A.ROM", "msx_cart_sfg05.zip#sfg05a.rom", "SFG05.ROM", "sfg05.rom", "SFG01.ROM", "sfg01.rom",
+		"msx_cart_sfg01.zip#sfg01.rom" };  // (the zips are MAME's)
+	if (msxHasUnit(&msx)) {
+		if (!in) {
+			cartUnload(&msx.cart[msx.cart[1].type == CART_UNIT]);
+		}
+		return;
+	}
+	const char* folder = NULL;
+	(void) environ_cb(RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY, &folder);
+	int const slot = msx.cart[1].type == CART_NONE && (!msx.disk || msx.msx2) ? 1 : msx.cart[0].type == CART_NONE ? 0 : -1;
+	for (size_t i = 0; in && slot >= 0 && i < sizeof(names) / sizeof(*names); i++) {
+		size_t size = 0;
+		void* rom = NULL;
+		int64_t length = 0;
+		char inner[4096];
+		snprintf(inner, sizeof(inner), "%s/%s", folder ? folder : "", names[i]);
+		if (!strchr(names[i], '#')) {
+			rom = arqSystemFile(environ_cb, names[i], &size);
+		} else if (folder && file_archive_compressed_read(inner, &rom, NULL, &length) && length > 0) {
+			size = (size_t) length;
+		}
+		bool const good = rom && msxInsert(&msx, slot, rom, size, CART_NONE) && msx.cart[slot].type == CART_UNIT;
+		free(rom);
+		if (good) {
+			return;
+		}
+		cartUnload(&msx.cart[slot]);
+	}
+	if (in && logger) {
+		logger(RETRO_LOG_WARN, slot < 0 ? "arqMSX: no slot is free for Yamaha's FM unit\n" : "arqMSX: no SFG05.ROM or SFG01.ROM in the system folder, so there's no FM unit\n");
+	}
+}
+
 // The slot whose cartridge has a battery: the game's, else the FM-PAC's
 static int savingSlot(void) {
 	return msx.cart[0].sramSize ? 0 : 1;
@@ -1330,6 +1372,12 @@ static bool loadArabic(bool msx2) {
 	return false;
 }
 
+static bool wantsUnit(void) {
+	const char* const unit = optionValue(environ_cb, "arq_msx_fm_unit");
+	return unit && !strcmp(unit, "enabled") ? true : unit && !strcmp(unit, "disabled") ? false :
+		msxWantsUnit(gameOnDisk ? firstDisk : gameOnTape ? 0 : msx.cart[0].crc);
+}
+
 static void setBiosFor(const char* path) {
 	if (msx.arabic) {
 		cartUnload(&msx.cart[1]);
@@ -1347,7 +1395,9 @@ static void setBiosFor(const char* path) {
 	bool const cbios = optionIs(environ_cb, "arq_msx_bios", "cbios");
 	bool const known = automatic && !gameOnTape && (folderIsTurbo(path) || (gameOnDisk && msxWantsTurbo(firstDisk)));
 	bool const msx2 = plus || (model && (!strcmp(model, "msx2") || !strcmp(model, "turbor"))) ? true : model && !strcmp(model, "msx") ? false :
-		(gameOnDisk && !msxDiskWantsMsx(firstDisk)) || (gameOnTape && msxTapeWantsMsx2(tapesCrc())) || cartForMsx2(path) || (!gameOnDisk && !gameOnTape && msxCartSetWantsMsx2(msx.cart[0].crc)) || msxWantsAudio(msx.cart[0].crc) || (dot && !strcasecmp(dot, ".mx2"));
+		(gameOnDisk && !msxDiskWantsMsx(firstDisk)) || (gameOnTape && msxTapeWantsMsx2(tapesCrc())) || cartForMsx2(path) || (!gameOnDisk && !gameOnTape && msxCartSetWantsMsx2(msx.cart[0].crc)) || msxWantsAudio(msx.cart[0].crc) ||
+		(!gameOnDisk && !gameOnTape && msx.cart[0].usesDisk && !optionIs(environ_cb, "arq_msx_drive", "disabled") && wantsUnit()) ||  // (an MSX has no slot for a drive and the FM unit)
+		(dot && !strcasecmp(dot, ".mx2"));
 	// The MSX2's clock starts at the player's
 	time_t const now = time(NULL);
 	const struct tm* const t = localtime(&now);
@@ -1432,6 +1482,7 @@ static void setMachine(const char* path) {
 	const char* const sound = optionValue(environ_cb, "arq_msx_sound_cartridge");
 	bool const in = sound && !strcmp(sound, "enabled") ? true : sound && !strcmp(sound, "disabled") ? false : gameOnDisk && msxWantsSoundCart(firstDisk);
 	msxSoundCart(&msx, !in || (!gameOnDisk && msx.cart[1].type != CART_NONE && msx.cart[1].type != CART_SOUND) ? -1 : gameOnDisk || gameOnTape ? 0 : 1);
+	insertUnit(wantsUnit());
 }
 
 // The game, from memory, a file or the first cartridge in an archive
@@ -1487,23 +1538,25 @@ static bool diskInside(const uint8_t* data, size_t size) {
 	return (data[0x15] >= 0xF8 && (data[0] == 0xEB || data[0] == 0xE9) && !data[0x0B] && data[0x0C] == 2) || data[0] != 'A' || data[1] != 'B';
 }
 
-// Whether a playlist's file is a cartridge, or an archive with one in it
-static bool cartInside(const char* path) {
+// Whether a file is one of these kinds, or an archive with one in it
+static bool kindInside(const char* path, const char* extensions) {
 	if (!path_is_compressed_file(path) || strchr(path, '#')) {
-		return !arqHasExtension(path, "m3u") && disksIs(path, CARTRIDGES);
+		return !arqHasExtension(path, "m3u") && disksIs(path, extensions);
 	}
-	struct string_list* const games = file_archive_get_file_list(path, CARTRIDGES);
+	struct string_list* const games = file_archive_get_file_list(path, extensions);
 	bool const found = games && games->size;
 	string_list_free(games);
 	return found;
 }
 
-// An .m3u of cartridges: the game, and one for the second slot. How many of the two it names
-static unsigned cartPlaylist(const char* path, char files[2][4096]) {
+// An .m3u of cartridges: the game, one for the second slot, and the disk they come with (the first after them, if it
+// names one: that's the last of the three). How many of the two cartridges it names
+static unsigned cartPlaylist(const char* path, char files[3][4096]) {
 	size_t size = 0;
 	char* const text = path && arqHasExtension(path, "m3u") ? (char*) arqReadFile(path, &size) : NULL;
 	unsigned count = 0;
-	for (char* line = text; line && *line && count < 2;) {
+	files[2][0] = 0;
+	for (char* line = text; line && *line;) {
 		size_t const n = strcspn(line, "\r\n");
 		char* const next = line + n + (line[n] != 0);
 		line[n] = 0;
@@ -1511,8 +1564,14 @@ static unsigned cartPlaylist(const char* path, char files[2][4096]) {
 		line[strcspn(line, "|")] = 0;
 		if (*line && *line != '#') {
 			size_t const folder = path_is_absolute(line) ? 0 : (size_t) (path_basename(path) - path);
-			int const length = snprintf(files[count], sizeof(files[count]), "%.*s%s", (int) folder, path, line);
-			if (length <= 0 || length >= (int) sizeof(files[count]) || !cartInside(files[count])) {
+			char file[4096];
+			int const length = snprintf(file, sizeof(file), "%.*s%s", (int) folder, path, line);
+			bool const good = length > 0 && length < (int) sizeof(file);
+			bool const cart = good && count < 2 && kindInside(file, CARTRIDGES);
+			if (cart || (good && kindInside(file, DISKS))) {
+				memcpy(files[cart ? count : 2], file, (size_t) length + 1);
+			}
+			if (!cart) {
 				break;
 			}
 			count++;
@@ -1609,7 +1668,7 @@ bool retro_load_game(const struct retro_game_info* game) {
 		memset(&midi, 0, sizeof(midi));
 	}
 	readOptions();
-	static char files[2][4096];
+	static char files[3][4096];
 	unsigned const carts = cartPlaylist(game->path, files);
 	struct retro_game_info const first = { .path = files[0] };
 	game = carts ? &first : game;
@@ -1671,8 +1730,13 @@ bool retro_load_game(const struct retro_game_info* game) {
 		msx.cart[0].diskRead = hardRead;
 	}
 	const char* const drive = optionValue(environ_cb, "arq_msx_drive");
-	bool const wanting = drive && !strcmp(drive, "enabled") ? true : drive && !strcmp(drive, "disabled") ? false : msx.cart[0].usesDisk;
-	if (!gameOnDisk && wanting && loadDiskRom() && !openDisks(game, DISKS, true)) {
+	// (A cartridge can come with a disk, in its archive or its playlist)
+	static char archive[4096];
+	snprintf(archive, sizeof(archive), "%.*s", (int) strcspn(gamePath, "#"), gamePath);
+	struct retro_game_info const companion = { .path = carts && files[2][0] ? files[2] : archive };
+	bool const comes = !gameOnDisk && !gameOnTape && !hard && (companion.path == files[2] || (path_is_compressed_file(archive) && kindInside(archive, DISKS)));
+	bool const wanting = drive && !strcmp(drive, "enabled") ? true : drive && !strcmp(drive, "disabled") ? false : comes || msx.cart[0].usesDisk;
+	if (!gameOnDisk && wanting && loadDiskRom() && !(comes && openDisks(&companion, DISKS, false)) && !openDisks(game, DISKS, true)) {
 		msxSetDiskRom(&msx, NULL, 0);
 	}
 	if (carts > 1 && !gameOnDisk) {

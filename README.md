@@ -25,16 +25,18 @@ in its place from the system folder:
 | `FMPAC.ROM` | The FM-PAC's, for the MSX-MUSIC option's FM-PAC |
 | `PHILIPSDISK.ROM` or `DISK.ROM` | A floppy drive's, for games on disk (with an MSX2's two). `NATIONALDISK.ROM`, `MICROSOLDISK.ROM` and `PANASONICDISK.ROM` are used without either, and the last for the two disks known to need it |
 | `MOONSOUND.rom` | The Moonsound cartridge's instruments (Yamaha's YRW801), 2 MB. It's in for the games known to use it, or by its option |
+| `SFG05.ROM` or `SFG01.ROM` | Yamaha's FM unit's. Also `sfg05a.rom`, the best of them here, and MAME's `msx_cart_sfg05.zip` and `msx_cart_sfg01.zip` as they are |
 | `SUNRISEIDE.ROM` | Sunrise's ATA-IDE cartridge's, for hard disks |
 
-MIDI that's sent, by a turbo R's own port or Philips's Music Module (with MSX-AUDIO on), goes to RetroArch's MIDI output, if
+MIDI that's sent, by a turbo R's own port, Yamaha's FM unit or Philips's Music Module (with MSX-AUDIO on), goes to RetroArch's MIDI output, if
 one is chosen in its audio settings. In the standalone app on Linux, choose the device or the software synthesizer that
 plays it under Audio, MIDI Output. The app has none on Android yet.
 
 ## Two cartridges
 
 Some games change when another cartridge is in too, and some cartridges are made to be used with a game. An `.m3u`
-playlist of two cartridges puts its first line's in slot 1, which starts first, and its second's in slot 2. When both
+playlist of two cartridges puts its first line's in slot 1, which starts first, and its second's in slot 2. A disk on the
+line after them goes in the drive, and so does one in the same archive as a cartridge. When both
 have a battery, the first's is the one that's saved. A plain MSX then has no slot left for a floppy drive; an MSX2 has.
 
 ## A folder as a disk
@@ -47,6 +49,13 @@ they change, what was written on the disk before no longer goes with it.
 
 An `.hdd` image, or a `.dsk` larger than any floppy, is a hard disk on Sunrise's ATA-IDE cartridge, in an MSX2: it needs that
 cartridge's ROM. The image is never written to: up to 2 MB of changes are kept in the game's save, and in save states.
+
+## Yamaha's FM unit
+
+The FM Sound Synthesizer Unit (SFG-01, SFG-05) has eight FM voices and MIDI, and Yamaha's composers, voice editors and MIDI
+programs need it. It's put in for those known to, or by the Yamaha FM Unit option, once its ROM is in the system folder. A
+few of them wait in BASIC for their command: `CALL FMVOICE`, `CALL RX` or `CALL MR`. The music keyboard that plugs into it isn't
+there, and nothing comes in by MIDI.
 
 ## Graphics9000 and Moonsound
 

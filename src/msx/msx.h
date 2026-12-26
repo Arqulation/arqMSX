@@ -9,6 +9,7 @@
 #include "opl.h"
 #include "ymf278b.h"
 #include "opll.h"
+#include "opm.h"
 #include "r800.h"
 #include "rp5c01.h"
 #include "tape.h"
@@ -204,6 +205,16 @@ struct MsxGfx {
 	uint8_t used;
 };
 
+// Yamaha's FM unit, saved after that with one in a slot: its OPM, and how many clocks that is ahead of the sound, up to a
+// step; its YM2148's vectors, control and the byte it has to send, with the time left of the one before (unit.c)
+struct MsxUnit {
+	struct Opm chip;
+	int16_t output[2];
+	int32_t ahead, left;
+	uint8_t vector, otherVector, control, data;
+	uint8_t full, ready, irq, used;  // (ready: it's the YM2148 that interrupts)
+};
+
 // The cassette, saved after that: where it is, the clock it has got to and those until its next pulse; what it gives;
 // the times it was listened to in this frame and the last; and the frames BASIC has waited for a command
 struct MsxTape {
@@ -242,6 +253,7 @@ struct Msx {
 	struct MsxMusic f;
 	struct MsxAudio a;
 	struct MsxTape c;
+	struct MsxUnit u;
 	struct MsxDisk d;
 	// MSX-MUSIC's ROM, in slot 3: an MSX2 has it, with music set
 	uint8_t musicRom[0x4000];
@@ -404,6 +416,9 @@ bool msxInsert(struct Msx*, int slot, const uint8_t* rom, size_t size, enum Cart
 // Whether an FM-PAC is in a slot: it's MSX-MUSIC for any of the machines, and an MSX2's own is then taken away. It's
 // put in with msxInsert (CART_FMPAC).
 bool msxHasFmPac(const struct Msx*);
+// Whether Yamaha's FM unit is, put in the same way (CART_UNIT), and the programs that need it
+bool msxHasUnit(const struct Msx*);
+bool msxWantsUnit(uint32_t crc);
 // Konami's sound cartridge in slot 1 or 2 (0 or 1), in place of what's there, or in neither (-1): some games on
 // disk play on its SCC-I. An MSX's floppy drive keeps slot 2.
 void msxSoundCart(struct Msx*, int slot);

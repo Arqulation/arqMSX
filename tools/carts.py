@@ -40,6 +40,8 @@ CORRECTED = {0xD8055F5F: ("CART_ASCII16_SRAM", 1), 0xB886D7F5: ("CART_ASCII16_SR
              0xFA8F9BBC: ("CART_ASCII8", 0x40),
              # (one whose board isn't listed: its first writes are banks 0 and 1 to 6000 and 7000)
              0x891A4929: ("CART_ASCII16", 0),
+             # (two with their halves the other way round, which run at 4000 and 8000: they're all over the slot)
+             0x170AFEAD: ("CART_PLAIN", 0x80), 0xD23E4CCB: ("CART_PLAIN", 0x80),
              # (a plain one whose screen stays black on an MSX)
              0x8686EDD7: ("CART_PLAIN", 0x41)}
 # The flash board with a PSG of its own on it (1), by openMSX's list of cartridges
@@ -80,6 +82,9 @@ for name in ("msx1_cart", "msx2_cart", "msx2p_cart", "msxr_cart"):
             arg |= found[crc][1] & MSX2
         if found.setdefault(crc, (kind, arg)) != (kind, arg):
             print(f"{crc:08X}: {found[crc]} and {(kind, arg)}", file=sys.stderr)
+
+# On a board of its own, and in the list of disks with the disk it comes with
+found[0x40313FEC] = ("CART_OFFICE", MSX2 | 0x4000 // 0x800)
 
 print("// Made by tools/carts.py from MAME's software lists (CC0-1.0)")
 for crc, (kind, arg) in sorted(found.items()):

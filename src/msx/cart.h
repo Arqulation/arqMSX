@@ -37,6 +37,8 @@ enum CartType {
 	CART_FLASH_SCC,       // Konami's with the SCC on a flash chip, whose last 64 KB its game saves in
 	CART_IDE,             // Sunrise's ATA-IDE cartridge, with a hard disk on it (ide.c)
 	CART_SOUND,           // no ROM: Konami's sound cartridge, 128 KB of RAM and the SCC-I
+	CART_OFFICE,         // Sony's and HAL's for Japanese writing: 8 KB banks, two more of 2 KB, and 16 KB on a battery at 0000
+	CART_UNIT,            // Yamaha's FM Sound Synthesizer Unit, SFG-01 or SFG-05: its ROM at 0000, 16 KB of it in both pages (unit.c)
 	CART_TYPES,
 };
 

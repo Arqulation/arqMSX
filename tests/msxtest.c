@@ -539,6 +539,117 @@ static void moon(void) {
 	o.moon = false, o.moonRom = NULL, o.muted = 0;
 }
 
+// The office board: its banks, the small ones, its RAM in the first page and what's left of it with the banks elsewhere
+static void office(void) {
+	static uint8_t rom[0x100000];
+	for (unsigned i = 0; i < sizeof(rom); i++) {
+		rom[i] = (uint8_t) (i < 0x80000 ? i >> 13 : i >> 11);
+	}
+	fresh();
+	CHECK(msxInsert(&o, 0, rom, sizeof(rom), CART_OFFICE) && o.cart[0].sramSize == 0x4000);
+	msxPower(&o);
+	msxPortWrite(&o, 0xA8, 0xD5);  // (slot 1 up to BFFF)
+	CHECK(msxBusRead(&o, 0x4000) == 0 && msxBusRead(&o, 0) == 0xFF);
+	static const uint16_t at[] = { 0x4FFF, 0x6FFF, 0x8FFF, 0xAFFF };
+	for (unsigned i = 0; i < 4; i++) {
+		msxBusWrite(&o, at[i], (uint8_t) (5 + i));
+	}
+	for (unsigned i = 0; i < 4; i++) {
+		CHECK(msxBusRead(&o, (uint16_t) (0x4000 + i * 0x2000)) == 5 + i && msxBusRead(&o, (uint16_t) (0x5FFF + i * 0x2000)) == 5 + i);
+	}
+	msxBusWrite(&o, 0x77FF, 0x21), msxBusWrite(&o, 0x7FFF, 0x9A);
+	CHECK(msxBusRead(&o, 0x7000) == 6);
+	msxBusWrite(&o, 0xAFFF, 0x88);
+	CHECK(msxBusRead(&o, 0x6000) == 6 && msxBusRead(&o, 0x7000) == 0x21 && msxBusRead(&o, 0x77FF) == 0x21 && msxBusRead(&o, 0x7800) == 0x9A && msxBusRead(&o, 0xA000) == 8);
+	msxBusWrite(&o, 0x1234, 0x55);
+	CHECK(msxBusRead(&o, 0x1234) == 0xFF);
+	msxBusWrite(&o, 0x4FFF, 0x85);
+	msxBusWrite(&o, 0x1234, 0x55), msxBusWrite(&o, 0x3FFF, 0x66);
+	CHECK(msxBusRead(&o, 0x1234) == 0x55 && msxBusRead(&o, 0x3FFF) == 0x66 && msxBusRead(&o, 0x4000) == 5);
+	msxPower(&o);
+	CHECK(msxBusRead(&o, 0x1234) != 0x55);
+	msxPortWrite(&o, 0xA8, 0xD5), msxBusWrite(&o, 0x4FFF, 0x80);
+	CHECK(msxBusRead(&o, 0x1234) == 0x55);
+	cartUnload(&o.cart[0]);
+}
+
+// Yamaha's FM unit: its ROM in both pages, a voice on the side it's sent to, a timer's interrupt and MIDI's by their vectors,
+// a byte each 320 microseconds, states, and nothing of it without the cartridge
+static void unit(void) {
+	static uint8_t rom[0x8000];
+	memcpy(rom + 0x80, "MCHFM0", 6);
+	rom[0] = 1, rom[0x4000] = 2;
+	for (int kind = 0; kind < 3; kind++) {  // 16 KB, 32 KB, none
+		fresh();
+		CHECK(kind == 2 || (msxInsert(&o, 1, rom, kind ? 0x8000 : 0x4000, CART_NONE) && o.cart[1].type == CART_UNIT));
+		msxPower(&o);
+		// The RAM in the upper half, and slot 2 in the lower
+		msxPortWrite(&o, 0xA8, 0xFA);
+		CHECK(msxBusRead(&o, 0) == (kind == 2 ? 0xFF : 1) && msxBusRead(&o, 0x4000) == (kind == 2 ? 0xFF : kind ? 2 : 1));
+		CHECK(msxBusRead(&o, 0x3FF1) == (kind == 2 ? 0xFF : 0) && msxBusRead(&o, 0x7FF2) == 0xFF && msxBusRead(&o, 0x3FF6) == (kind == 2 ? 0xFF : 1));
+		static const uint8_t note[][2] = { { 0x20, 0x47 }, { 0x28, 0x4A }, { 0x40, 1 }, { 0x48, 1 }, { 0x50, 1 }, { 0x58, 1 }, { 0x60, 127 }, { 0x68, 127 }, { 0x70, 127 },
+			{ 0x78, 0 }, { 0x98, 31 }, { 0xF8, 15 }, { 0x08, 0x40 } };
+		for (int i = 0; i < 13; i++) {
+			msxBusWrite(&o, 0x3FF0, note[i][0]), msxBusWrite(&o, 0x3FF1, note[i][1]);
+		}
+		o.m.cpu.halt = 1, o.m.cpu.iff1 = 0;
+		int loud[2] = { 0, 0 };
+		uint8_t* const state = malloc(msxStateSize(&o));
+		int16_t kept[MSX_SOUND_MAX * 2];
+		for (int i = 0; i < 10; i++) {
+			if (i == 8) {
+				msxSaveState(&o, state);
+			}
+			msxRunFrame(&o);
+			for (int k = 0; k < o.soundFrames * 2; k++) {
+				loud[k & 1] = o.samples[k] > loud[k & 1] ? o.samples[k] : loud[k & 1];
+			}
+			memcpy(kept, o.samples, sizeof(kept));
+		}
+		CHECK(kind == 2 ? loud[0] < 50 : loud[0] > 200 && loud[0] > 5 * loud[1]);
+		CHECK(msxLoadState(&o, state, msxStateSize(&o)));
+		msxRunFrame(&o), msxRunFrame(&o);
+		CHECK(!memcmp(kept, o.samples, (size_t) o.soundFrames * 4));
+		free(state);
+		// A program at C000 that waits, and two routines that count: by the vectors at C100 (MIDI's) and C102 (the timer's)
+		static const uint8_t main[] = { 0xFB, 0x76, 0x18, 0xFC };
+		static const uint8_t midi[] = { 0xF5, 0x3A, 0x00, 0xC3, 0x32, 0xF5, 0x3F, 0x3C, 0x32, 0x00, 0xC3, 0xF1, 0xFB, 0xC9 };
+		static const uint8_t timer[] = { 0xF5, 0x3E, 0x14, 0x32, 0xF0, 0x3F, 0x3E, 0x15, 0x32, 0xF1, 0x3F, 0x3A, 0x01, 0xC3, 0x3C, 0x32, 0x01, 0xC3, 0xF1, 0xFB, 0xC9 };
+		for (unsigned i = 0; i < sizeof(main); i++) {
+			msxBusWrite(&o, (uint16_t) (0xC000 + i), main[i]);
+		}
+		for (unsigned i = 0; i < sizeof(midi); i++) {
+			msxBusWrite(&o, (uint16_t) (0xC200 + i), midi[i]);
+		}
+		for (unsigned i = 0; i < sizeof(timer); i++) {
+			msxBusWrite(&o, (uint16_t) (0xC280 + i), timer[i]);
+		}
+		static const uint8_t vectors[] = { 0x00, 0xC2, 0x80, 0xC2 };
+		for (unsigned i = 0; i < 4; i++) {
+			msxBusWrite(&o, (uint16_t) (0xC100 + i), vectors[i]);
+		}
+		msxBusWrite(&o, 0xC300, 0), msxBusWrite(&o, 0xC301, 0);
+		o.m.cpu.halt = 0, o.m.cpu.pc = 0xC000, o.m.cpu.sp = 0xF000, o.m.cpu.im = 2, o.m.cpu.ir.byte.hi = 0xC1;
+		msxBusWrite(&o, 0x3FF3, 0x00), msxBusWrite(&o, 0x3FF4, 0x02);
+		// Timer A: 64 of its samples, 1.144 ms
+		msxBusWrite(&o, 0x3FF0, 0x10), msxBusWrite(&o, 0x3FF1, 240), msxBusWrite(&o, 0x3FF0, 0x14), msxBusWrite(&o, 0x3FF1, 0x15);
+		msxRunFrame(&o);
+		msxBusWrite(&o, 0xC301, 0);
+		msxRunFrame(&o);
+		CHECK(kind == 2 ? !msxPeek(&o, 0xC301) : msxPeek(&o, 0xC301) == 14 || msxPeek(&o, 0xC301) == 15);
+		CHECK(!msxPeek(&o, 0xC300) && !o.midiCount);
+		msxBusWrite(&o, 0x3FF6, 0x03);
+		msxRunFrame(&o);
+		msxRunFrame(&o);
+		CHECK(kind == 2 ? !o.midiCount : o.midiCount == 52 || o.midiCount == 53);
+		for (unsigned i = 1; i < o.midiCount; i++) {
+			int32_t const apart = o.midi[i].clock - o.midi[i - 1].clock;
+			CHECK(o.midi[i].byte == (uint8_t) (o.midi[i - 1].byte + 1) && apart >= 3433 && apart <= 3439);
+		}
+	}
+	cartUnload(&o.cart[1]);
+}
+
 // A state taken as a frame ends, with an instruction at the video chip then: the next picture is whole
 static void rowInState(void) {
 	static uint16_t was[MSX2_WIDTH * MSX_HEIGHT];
@@ -1607,6 +1718,8 @@ int main(void) {
 	music();
 	fmPac();
 	moon();
+	unit();
+	office();
 	gfx();
 	printer();
 	rowInState();

@@ -172,7 +172,7 @@ static const int16_t levels[16] = {
 };
 // One of the YM2413's voices at its loudest is about two fifths of a PSG channel; how the machines mix them
 // isn't in the manuals, and differs.
-enum { MUSIC_LEVEL = 7, MUSIC_SHIFT = 2, AUDIO_SHIFT = 3 };
+enum { MUSIC_LEVEL = 7, MUSIC_SHIFT = 2, AUDIO_SHIFT = 3, UNIT_SHIFT = 4 };
 enum { CLICK_LEVEL = 3000, SCC_LEVEL = 20, DAC_LEVEL = 40, PCM_LEVEL = 60 };
 // The output's coupling capacitor, as the factor of a high-pass filter run once a sample, in 1/65536: about
 // 7 Hz
@@ -186,6 +186,10 @@ enum { MUSIC_CLOCKS = 72 * MSX_CPU };
 
 bool msxHasFmPac(const struct Msx* o) {
 	return o->cart[0].type == CART_FMPAC || o->cart[1].type == CART_FMPAC;
+}
+
+bool msxHasUnit(const struct Msx* o) {
+	return o->cart[0].type == CART_UNIT || o->cart[1].type == CART_UNIT;
 }
 
 static inline bool hasMusic(const struct Msx* o) {
@@ -278,7 +282,7 @@ void msxSoundTo(struct Msx* o, int32_t clock) {
 		steady += (m->printed - 0x80) * DAC_LEVEL;
 	}
 	bool const music = hasMusic(o) && o->f.used;
-	bool const audio = o->audio && o->a.used, moon = o->moon && o->o.used;
+	bool const audio = o->audio && o->a.used, moon = o->moon && o->o.used, unit = msxHasUnit(o) && o->u.used;
 	bool const silent = o->turbo && !(o->t.pcm & 0x02);  // (the turbo R's switch for all its sound)
 	if (o->turbo && !(o->muted & MSX_MUTE_PCM)) {
 		steady += (o->t.heard - 0x80) * PCM_LEVEL;
@@ -344,6 +348,16 @@ void msxSoundTo(struct Msx* o, int32_t clock) {
 			if (!(o->muted & MSX_MUTE_MOON)) {
 				int32_t const left = louder(o, MSX_MIX_MOON, (int32_t) ((int64_t) area[0] * MUSIC_LEVEL >> AUDIO_SHIFT));
 				int32_t const right = louder(o, MSX_MIX_MOON, (int32_t) ((int64_t) area[1] * MUSIC_LEVEL >> AUDIO_SHIFT));
+				m->sampleSum += (left + right) / 2;
+				m->sideSum += (right - left) / 2;
+			}
+		}
+		if (unit) {
+			int32_t area[2];
+			unitRun(o, m->soundClock - (int32_t) steps * MSX_PSG_STEP, (int32_t) run, area);
+			if (!(o->muted & MSX_MUTE_CART)) {
+				int32_t const left = louder(o, MSX_MIX_CART, (int32_t) ((int64_t) area[0] * MUSIC_LEVEL >> UNIT_SHIFT));
+				int32_t const right = louder(o, MSX_MIX_CART, (int32_t) ((int64_t) area[1] * MUSIC_LEVEL >> UNIT_SHIFT));
 				m->sampleSum += (left + right) / 2;
 				m->sideSum += (right - left) / 2;
 			}
@@ -597,6 +611,10 @@ __attribute__((noinline)) uint8_t msxReadSlow(struct Msx* o, uint16_t address) {
 	if (cartSccAt(c, s, address)) {
 		msxSoundTo(o, o->m.clock);
 	}
+	uint8_t given;
+	if (c->type == CART_UNIT && unitRead(o, address, &given)) {
+		return given;
+	}
 	uint8_t const flags = s->flags, v = cartRead(c, s, address);
 	if (s->flags != flags) {
 		msxMapMemory(o);
@@ -644,6 +662,10 @@ __attribute__((noinline)) void msxWriteSlow(struct Msx* o, uint16_t address, uin
 	struct CartState* const s = &o->m.cart[cartIn(o, slot)];
 	if (cartSccAt(c, s, address) || c->type == CART_KONAMI_DAC) {
 		msxSoundTo(o, o->m.clock);
+	}
+	if (c->type == CART_UNIT) {
+		unitWrite(o, address, v);
+		return;
 	}
 	if (c->type == CART_FMPAC && (address & 0xFFFE) == 0x7FF4) {
 		musicWrite(o, address, v);  // (whether or not 7FF6 lets the ports through)
@@ -970,6 +992,10 @@ void msxRunFrame(struct Msx* o) {
 			int32_t const next = moonDue(o);
 			o->runUntil = next < o->runUntil ? next : o->runUntil;
 		}
+		if (msxHasUnit(o)) {
+			int32_t const next = unitDue(o);
+			o->runUntil = next < o->runUntil ? next : o->runUntil;
+		}
 		if (o->gfx) {
 			gfxRunTo(o, m->clock);
 			int32_t const next = gfxDue(o);
@@ -988,7 +1014,7 @@ void msxRunFrame(struct Msx* o) {
 				tapeRoutine(o);
 			}
 			bool const irq = m->irq || otherIrq(o);
-			if (irq && z80Irq(0xFF)) {
+			if (irq && z80Irq(unitVector(o))) {
 				m->clock += Z80_CLOCKS;  // the acknowledge is an opcode fetch too
 			}
 			if (m->cpu.halt) {
@@ -1389,6 +1415,7 @@ void msxReset(struct Msx* o) {
 	o->f.left = MUSIC_CLOCKS;
 	audioPower(o);
 	moonPower(o);
+	unitPower(o);
 	gfxPower(o);
 	tapePower(o);
 	cartReset(&o->cart[0], &m->cart[0]);
@@ -1482,8 +1509,12 @@ static size_t gfxAt(const struct Msx* o) {
 	return moonAt(o) + (o->moon ? sizeof(struct MsxMoon) : 0);
 }
 
-static size_t tapeAt(const struct Msx* o) {
+static size_t unitAt(const struct Msx* o) {
 	return gfxAt(o) + (o->gfx ? sizeof(struct MsxGfx) + GFX_PICTURES : 0);
+}
+
+static size_t tapeAt(const struct Msx* o) {
+	return unitAt(o) + (msxHasUnit(o) ? sizeof(struct MsxUnit) : 0);
 }
 
 static size_t soundRamAt(const struct Msx* o) {
@@ -1550,6 +1581,9 @@ void msxSaveState(const struct Msx* o, uint8_t* out) {
 	if (o->gfx) {
 		memcpy(out + gfxAt(o), &o->g, sizeof(o->g));
 		gfxSavePictures(o, out + gfxAt(o) + sizeof(o->g));
+	}
+	if (msxHasUnit(o)) {
+		memcpy(out + unitAt(o), &o->u, sizeof(o->u));
 	}
 	if (o->tape) {
 		memcpy(out + tapeAt(o), &o->c, sizeof(o->c));
@@ -1678,6 +1712,10 @@ bool msxLoadState(struct Msx* o, const uint8_t* in, size_t size) {
 		memcpy(&o->g, in + gfxAt(o), sizeof(o->g));
 		gfxLoaded(o, frame);
 		gfxLoadPictures(o, in + gfxAt(o) + sizeof(o->g));
+	}
+	if (msxHasUnit(o)) {
+		memcpy(&o->u, in + unitAt(o), sizeof(o->u));
+		unitLoaded(o);
 	}
 	if (o->tape) {
 		memcpy(&o->c, in + tapeAt(o), sizeof(o->c));

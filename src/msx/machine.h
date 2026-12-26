@@ -92,6 +92,18 @@ static inline bool moonPort(const struct Msx* o, uint8_t port) {
 	return o->moon && ((port & 0xFC) == 0xC4 || (port & 0xFE) == 0x7E);
 }
 
+// Yamaha's FM unit (unit.c), the same way, its sound from a clock of the frame on, in the PSG's steps. Its registers are in
+// memory; and what it answers an interrupt with
+void unitPower(struct Msx*);
+void unitLoaded(struct Msx*);
+void unitRun(struct Msx*, int32_t from, int32_t steps, int32_t areas[2]);
+int32_t unitDue(struct Msx*);
+bool unitRead(struct Msx*, uint16_t address, uint8_t* v);
+void unitWrite(struct Msx*, uint16_t address, uint8_t v);
+static inline uint8_t unitVector(const struct Msx* o) {
+	return !msxHasUnit(o) ? 0xFF : o->u.ready ? o->u.vector : o->u.otherVector;
+}
+
 // The Graphics9000 (gfx.c), the same way: up to a clock of this frame, and when it's to be looked at next
 void gfxPower(struct Msx*);
 void gfxLoaded(struct Msx*, int32_t frame);
@@ -137,7 +149,7 @@ uint8_t portLines(struct Msx*, int n);
 
 // The interrupts beside the VDP's
 static inline bool otherIrq(const struct Msx* o) {
-	return (o->turbo && turboIrq(o)) || audioIrq(o) || moonIrq(o) || gfxIrq(o);
+	return (o->turbo && turboIrq(o)) || audioIrq(o) || moonIrq(o) || gfxIrq(o) || o->u.irq;
 }
 
 #endif
