@@ -77,8 +77,8 @@ static struct retro_core_option_v2_definition optionDefinitions[] = {
 		NULL, "system", { { "auto", "Auto" }, { "msx", "MSX" }, { "msx2", "MSX2" }, { "msx2plus", "MSX2+" }, { "turbor", "MSX turbo R" }, { NULL, NULL } }, "auto" },
 	{ "arq_msx_bios", "BIOS", NULL,
 		"Auto: a Japanese or international MSX BIOS from the system folder, to match the game's name, or an Arabic MSX's "
-		"for the cartridges that need it, else C-BIOS. C-BIOS: the free one built in, which runs most cartridges but not BASIC. Applies on Restart.",
-		NULL, "system", { { "auto", "Auto" }, { "international", "International" }, { "japanese", "Japanese" }, { "arabic", "Arabic" }, { "cbios", "C-BIOS" }, { NULL, NULL } }, "auto" },
+		"for the cartridges that need it, else C-BIOS. C-BIOS: the free one built in, which runs most cartridges but not BASIC. arqMSX: our own, for MSX cartridges so far; an MSX2 has C-BIOS. Applies on Restart.",
+		NULL, "system", { { "auto", "Auto" }, { "international", "International" }, { "japanese", "Japanese" }, { "arabic", "Arabic" }, { "cbios", "C-BIOS" }, { "open", "arqMSX" }, { NULL, NULL } }, "auto" },
 	{ "arq_msx_cpu_speed", "CPU Speed", NULL,
 		"How fast the Z80 runs. Faster, games that slow down when much is going on don't. Those that keep time by their "
 		"own loops run fast, and some go wrong. A turbo R's R800 and a turning tape keep their speed.",
@@ -1470,7 +1470,7 @@ static void setBiosFor(const char* path) {
 	const char* const dot = path ? strrchr(path, '.') : NULL;
 	bool const automatic = !model || !strcmp(model, "auto");
 	bool const plus = model && !strcmp(model, "msx2plus") ? true : automatic && !gameOnTape && (folderIsPlus(path) || (gameOnDisk && msxWantsPlus(firstDisk)));
-	bool const cbios = optionIs(environ_cb, "arq_msx_bios", "cbios");
+	bool const open = optionIs(environ_cb, "arq_msx_bios", "open"), cbios = open || optionIs(environ_cb, "arq_msx_bios", "cbios");
 	bool const known = automatic && !gameOnTape && (folderIsTurbo(path) || (gameOnDisk && msxWantsTurbo(firstDisk)));
 	bool const msx2 = plus || (model && (!strcmp(model, "msx2") || !strcmp(model, "turbor"))) ? true : model && !strcmp(model, "msx") ? false :
 		(gameOnDisk && !msxDiskWantsMsx(firstDisk)) || (gameOnTape && msxTapeWantsMsx2(tapesCrc())) || cartForMsx2(path) || (!gameOnDisk && !gameOnTape && msxCartSetWantsMsx2(msx.cart[0].crc)) || msxWantsAudio(msx.cart[0].crc) ||
@@ -1537,6 +1537,8 @@ static void setBiosFor(const char* path) {
 	if (msx2) {
 		msx.ramPart = 0;
 		msx2SetCbios(&msx);
+	} else if (open) {
+		msxSetOpenBios(&msx);
 	} else {
 		msxSetCbios(&msx);
 	}

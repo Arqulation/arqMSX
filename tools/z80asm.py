@@ -1,0 +1,177 @@
+#!/usr/bin/env python3
+# Copyright (c) 2026 Magnominus
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""z80asm.py IN.asm OUT [NAME=VALUE...]: a small Z80 assembler, which bios/build.sh uses. It knows equ, org, db, dw, ds, if, else,
+endif, include and rept, and capitals don't matter in names."""
+import sys,re,os
+sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
+from z80dis import dis
+T={}   # text with N/NN/R/D holes -> bytes with holes
+def add(pre,post):
+    m=bytes(pre)+bytes(post)+bytes(65536-len(pre)-len(post))
+    try: p,t=dis(m,0)
+    except Exception: return
+    if ' ed ' in t[18:19+4]: return
+    t=t[18:]; b=list(m[:p]); holes={}
+    if 'None' in t: return
+    k=t
+    if re.search(r'^(jr|djnz)',t):
+        i=p-1; k=re.sub(r'[0-9a-f]{4}$','{n}',t); b[i]='R'
+    else:
+        if '+91' in k: k=k.replace('+91','{d}'); b[b.index(0x91)]='D'; w1,w2='92','9392'
+        else: w1,w2='91','9291'
+        if w2 in k and p>=2:
+            k=k.replace(w2,'{n}'); b[p-2:p]=['L','H']
+        elif re.search(r'(?<![0-9a-f])'+w1+r'(?![0-9a-f])',k) and b[-1]==int(w1,16): k=re.sub(r'(?<![0-9a-f])'+w1+r'(?![0-9a-f])','{n}',k); b[-1]='N'
+    k='|'.join(x.replace(' ','') for x in k.split(None,1))   # (cp l isn't cpl)
+    if k not in T or len(b)<len(T[k]): T[k]=b
+for pre in ([],[0xdd],[0xfd]):
+    for o in range(256):
+        if o in (0xdd,0xfd,0xed,0xcb): continue
+        add(pre+[o],[0x91,0x92,0x93])
+for o in range(256):
+    add([0xcb,o],[]); add([0xed,o],[0x91,0x92])
+    for x in (0xdd,0xfd): add([x,0xcb,0x91,o],[])
+if __name__=='__main__':
+    for k in list(T):
+        if k.startswith('rst'): v=int(k[4:],16); T['rst{n}#%d'%v]=T.pop(k)
+    pats=[(re.compile(re.escape(k).replace(r'\{n\}','(?P<n>.+)').replace(r'\{d\}','(?P<d>[+-].+?)')+'$'),b,k) for k,b in T.items() if '#' not in k and '{' in k]
+    pats.sort(key=lambda t:('{d}' not in t[2],t[2].count('(')==0,-len(t[2])))
+    src=[]
+    def load(f):
+        for l in open(f,encoding='latin1'):
+            q=None; out=''
+            for c in l.rstrip():
+                if q: q=None if c==q else q
+                elif c==';': break
+                elif c in '"\'' and not (c=="'" and out[-2:].lower()=='af'): q=c
+                out+=c
+            m=re.match(r'\s+include\s+["\']?([\w./-]+)',out,re.I)
+            if m: load(os.path.join(os.path.dirname(f),m[1]))
+            else: src.append((f,out))
+    load(sys.argv[1])
+    sym={}
+    for d in sys.argv[3:]: k,v=d.split('='); sym[k.lower()]=int(v,0)
+    fixed=dict(sym)
+    def ev(e,here,last):
+        e=e.strip()
+        s=[]
+        def h(m):
+            t=m[0]
+            if t[0] in '"\'': return str(ord(t[1]))
+            if t[0] in '#$&' and len(t)>1: return str(int(t[1:],16))
+            if t=='$': return str(here)
+            l=t.lower()
+            if re.fullmatch(r'[0-9][0-9a-f]*h',l): return str(int(l[:-1],16))
+            if l.startswith('0x'): return str(int(l,16))
+            if re.fullmatch(r'[01]+b',l): return str(int(l[:-1],2))
+            if l.isdigit(): return l
+            if l in('and','or','xor','not','mod','shr','shl'): return {'and':'&','or':'|','xor':'^','not':'~','mod':'%','shr':'>>','shl':'<<'}[l]
+            if l=='low': return '255&'
+            if l=='high': return '(1/256)*'
+            if l in sym: return '(%d)'%sym[l]
+            if last: raise SystemExit('unknown '+t+' in '+e)
+            return '(0x4000)'
+        x=re.sub(r'"[^"]"|\'[^\']\'|[#$&][0-9A-Fa-f]+|\$|0x[0-9a-fA-F]+|[A-Za-z_.?@0-9][\w.?@]*',h,e)
+        x=re.sub(r'(?<!<)(?<![=<>!])=(?!=)','==',x.replace('/','//')).replace('<>','!=')
+        x=x.replace('(1//256)*','(1/256)*')
+        return int(eval(x,{'__builtins__':{}}))
+    def split(a):
+        o=[];c='';q=None;d=0
+        for ch in a:
+            if q:
+                q=None if ch==q else q
+            elif ch in '"\'': q=ch
+            elif ch=='(': d+=1
+            elif ch==')': d-=1
+            elif ch==',' and not d: o.append(c.strip()); c=''; continue
+            c+=ch
+        return o+[c.strip()]
+    for n in range(4):
+        last=n==3; pc=0; out={}; cond=[]; rep=None; i=0; lines=src
+        def emit(b):
+            global pc
+            for v in b: out[pc&0xffff]=v&255; pc+=1
+        def one(f,l):
+            global pc
+            m=re.match(r'^([A-Za-z_.?@][\w.?@]*)(:|\s|$)(.*)$',l)
+            lab=None; rest=l.strip()
+            if m: lab,rest=m[1].lower(),m[3].strip()
+            else:
+                m=re.match(r'^\s+([A-Za-z_.?@][\w.?@]*):\s*(.*)$',l)
+                if m: lab,rest=m[1].lower(),m[2].strip()
+            op=(rest.split(None,1)+[''])[0].lower(); arg=rest[len(op):].strip()
+            if op=='if': cond.append(bool(ev(arg,pc,last))); return
+            if op=='else': cond[-1]=not cond[-1]; return
+            if op=='endif': cond.pop(); return
+            if not all(cond): return
+            if op=='equ':
+                if lab not in fixed: sym[lab]=ev(arg,pc,last)
+                return
+            if lab: sym[lab]=pc
+            if not op: return
+            if op=='org': pc=ev(arg,pc,last); return
+            if op in('db','defb','defm'):
+                for a in split(arg):
+                    if len(a)>3 and a[0] in '"\'' and a[-1]==a[0] and a[0] not in a[1:-1]: emit(a[1:-1].encode('latin1'))
+                    elif a in('""',"''"): pass
+                    else: emit([ev(a,pc,last)])
+                return
+            if op in('dw','defw'):
+                for a in split(arg): v=ev(a,pc,last); emit([v,v>>8])
+                return
+            if op in('ds','defs'):
+                a=split(arg); v=ev(a[1],pc,last) if len(a)>1 else 0; c=ev(a[0],pc,last)
+                if last and c<0: raise SystemExit('too long: '+l)
+                emit([v]*max(c,0)); return
+            if op in('end','output'): return
+            q=[]; t=''
+            def keep(m): q.append(m[0]); return '\0%d\0'%(len(q)-1)
+            t=re.sub(r'"[^"]"|(?<![fF])\'[^\']\'',keep,rest)
+            t=re.sub(r'\b(and|or|xor|cp|sub)\s+a\s*,\s*',r'\1 ',t,flags=re.I) if op in('and','or','xor','cp','sub') else t
+            head=re.sub(r'\s+','',op)
+            body=re.sub(r'\s*([,()+*-])\s*',r'\1',t[len(op):].strip())
+            lo=head+('|' if body else '')+body.lower()
+            if op in('add','adc','sbc') and ',' not in body: lo=head+'|a,'+body.lower()
+            if op=='rst': emit([0xc7|ev(body,pc,last)]); return
+            lo=lo.replace(' ','') if lo.replace(' ','') in T else lo
+            if lo in T: emit(T[lo]); return
+            for rx,b,k in pats:
+                m=rx.match(lo)
+                if not m: continue
+                g=m.groupdict(); e=g.get('n')
+                if e is not None:
+                    if not k.count('('):
+                        if re.fullmatch(r'\((?:[^()]|\([^()]*\))*\)',e): continue
+                    if re.fullmatch(r'\(?(a|b|c|d|e|h|l|i|r|af|bc|de|hl|sp|ix|iy|ixh|ixl|iyh|iyl)\)?',e): continue
+                    if re.match(r'\((ix|iy)',e): continue
+                    e=re.sub('\0(\\d+)\0',lambda x:q[int(x[1])],e)
+                    # (names were made lower case, and are looked up so)
+                    v=ev(e,pc,last)
+                o=[]
+                for x in b:
+                    if x=='N': o.append(v)
+                    elif x=='L': o.append(v)
+                    elif x=='H': o.append(v>>8)
+                    elif x=='D': o.append(ev('0'+g['d'],pc,last))
+                    elif x=='R':
+                        r=v-(pc+len(b))
+                        if last and not -128<=r<=127: raise SystemExit(f'{f}: too far: {l}')
+                        o.append(r)
+                    else: o.append(x)
+                emit(o); return
+            raise SystemExit(f'{f}: ? {l}')
+        while i<len(lines):
+            f,l=lines[i]; i+=1
+            w=l.split()
+            if w and w[-2:-1] and w[-2].lower()=='rept':
+                if len(w)>2: one(f,w[0].rstrip(':')+':')
+                c=ev(w[-1],pc,last); j=i
+                while lines[j][1].strip().lower()!='endm': j+=1
+                for _ in range(c):
+                    for x in lines[i:j]: one(*x)
+                i=j+1
+            else: one(f,l)
+    lo,hi=min(out),max(out)
+    open(sys.argv[2],'wb').write(bytes(out.get(a,0) for a in range(lo,hi+1)))
+    print(os.path.basename(sys.argv[1]),'%04x-%04x'%(lo,hi))

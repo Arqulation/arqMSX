@@ -1090,6 +1090,7 @@ uint8_t msxPeek(const struct Msx* o, uint16_t address) {
 // --- Loading, power and states
 
 #include "cbios.inc"
+#include "openbios.inc"
 
 // Another machine's BIOS: the turbo R's drive goes with it
 static void turboOff(struct Msx* o) {
@@ -1143,6 +1144,12 @@ void msx2SetCbios(struct Msx* o) {
 void msxSetCbios(struct Msx* o) {
 	setRom(o->bios, 0x8000, cbiosMain, sizeof(cbiosMain), cbiosMainFill);
 	setRom(o->bios + 0x8000, 0x4000, cbiosLogo, sizeof(cbiosLogo), cbiosLogoFill);
+	o->msx2 = o->plus = false, o->cbios = true;
+	turboOff(o);
+}
+
+void msxSetOpenBios(struct Msx* o) {
+	setRom(o->bios, sizeof(o->bios), openBios, sizeof(openBios), 0xFF);
 	o->msx2 = o->plus = false, o->cbios = true;
 	turboOff(o);
 }

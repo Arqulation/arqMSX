@@ -301,7 +301,7 @@ struct Msx {
 	// without the second drive.
 	uint8_t holdCtrl;
 	uint8_t bios[0xC000], subBios[0x4000];
-	bool cbios;       // its BIOS is C-BIOS
+	bool cbios;       // its BIOS is C-BIOS, or our own: there's no BASIC
 	bool ramInSlot2;  // an MSX's RAM is there, as some makers had it, and not in slot 3 (with no cartridge in 2; a drive is in 3 then)
 	uint8_t ramPart;  // which part of slot 3 an MSX2's RAM is in: 0, or 2 as in Philips's, or 3 as in a few
 	bool msx2, plus;  // an MSX2 or later, and the MSX2+ among them, with a V9958
@@ -362,6 +362,8 @@ extern const uint32_t msxColors[16];
 bool msxSetBios(struct Msx*, const uint8_t* bios, size_t size, const uint8_t* logo, size_t logoSize);
 // C-BIOS, the free one built in: it runs cartridges but has no BASIC
 void msxSetCbios(struct Msx* o);
+// Our own, from bios/
+void msxSetOpenBios(struct Msx* o);
 // The same for an MSX2, or an MSX2+ with plus set after, whose sub-ROM is another 16 KB. Each of the four
 // makes the machine that kind.
 bool msx2SetBios(struct Msx*, const uint8_t* bios, size_t size, const uint8_t* sub, size_t subSize);
