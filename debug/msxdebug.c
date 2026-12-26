@@ -243,7 +243,11 @@ static bool reg(const char* name, int64_t* v, bool to) {
 	}
 	uint16_t* const word = !strcasecmp(name, "sp") ? &cpu->sp : !strcasecmp(name, "pc") ? &cpu->pc : NULL;
 	if (word) {
-		*word = to ? (uint16_t) *v : *word;
+		if (to) {
+			*word = (uint16_t) *v;
+			// (Halted, it goes on from there too)
+			cpu->halt = word == &cpu->pc ? 0 : cpu->halt;
+		}
 		*v = *word;
 		return true;
 	}

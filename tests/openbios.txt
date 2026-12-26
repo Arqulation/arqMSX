@@ -1,0 +1,99 @@
+-- The open BIOS with no cartridge: it starts, and its entries and the places in it that cartridges use give what a real one does
+c 420
+expect [F3AF] == 1D && [FCAF] == 1
+-- RDSLT, of the ROM itself
+e C000 f3 cd 0c 00 18 fe
+set iff 0
+set sp EF00
+set af 0
+set hl 0
+set pc C000
+c 1
+expect pc == C004 && sp == EF00
+expect a == F3
+-- CALPAT and CALATR
+e C000 f3 cd 84 00 18 fe
+set iff 0
+set sp EF00
+set af 500
+set pc C000
+c 1
+expect pc == C004 && sp == EF00
+expect hl == 3828
+-- CALATR
+e C000 f3 cd 87 00 18 fe
+set iff 0
+set sp EF00
+set af 500
+set pc C000
+c 1
+expect pc == C004 && sp == EF00
+expect hl == 1B14
+-- GETVCP
+e C000 f3 cd 50 01 18 fe
+set iff 0
+set sp EF00
+set af 100
+set pc C000
+c 1
+expect pc == C004 && sp == EF00
+expect hl == FB68
+-- A queue
+e C000 f3 cd 04 15 18 fe
+set iff 0
+set sp EF00
+set af 100
+set pc C000
+c 1
+expect pc == C004 && sp == EF00
+expect hl == F95F
+-- A voice's byte
+e C000 f3 cd 77 14 18 fe
+set iff 0
+set sp EF00
+set af 100
+set hl 5
+set pc C000
+c 1
+expect pc == C004 && sp == EF00
+expect hl == FB6B
+-- A product
+e C000 f3 cd 93 31 18 fe
+set iff 0
+set sp EF00
+set hl FFFE
+set de 7
+set pc C000
+c 1
+expect pc == C004 && sp == EF00
+expect hl == FFF2
+-- A remainder
+e C000 f3 cd 3a 32 18 fe
+set iff 0
+set sp EF00
+set hl 5
+set de 3
+set pc C000
+c 1
+expect pc == C004 && sp == EF00
+expect hl == 3
+-- Another
+e C000 f3 cd 3a 32 18 fe
+set iff 0
+set sp EF00
+set hl 7
+set de 64
+set pc C000
+c 1
+expect pc == C004 && sp == EF00
+expect hl == 2
+-- Just a return, as far as the cartridges that use it go
+e C000 f3 cd b9 10 18 fe
+set iff 0
+set sp EF00
+set hl 1234
+set pc C000
+c 1
+expect pc == C004 && sp == EF00
+expect sp == EF00
+q

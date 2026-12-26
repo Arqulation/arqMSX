@@ -6,8 +6,9 @@ what's missing).
 
 ## BIOS
 
-None is needed: C-BIOS, the free one, is built in. It runs cartridges but has no BASIC. A real one is used
-in its place from the system folder:
+None is needed: C-BIOS, the free one, is built in. It runs cartridges but has no BASIC. arqMSX's own, in `bios`, is
+built in too, for an MSX's cartridges so far: System > BIOS chooses it. A real one is used in their place from the system
+folder:
 
 | File | What it is |
 |---|---|

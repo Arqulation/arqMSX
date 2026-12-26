@@ -489,6 +489,7 @@ ki0:	ld (INTCNT),hl
 ki1:	ld hl,(JIFFY)
 	inc hl
 	ld (JIFFY),hl
+	call music
 	ld hl,SCNCNT
 	dec (hl)
 	jp nz,kiend
@@ -602,6 +603,10 @@ kr3:	pop de
 	ret
 
 ; Key A goes down: its row by 8, and its bit
+; A cartridge calls this for nothing that lasts
+	org 44Eh
+	ret
+
 keydown:
 	ld e,a
 	ld d,0
@@ -1896,6 +1901,13 @@ kiend:
 	pop hl
 	ei
 	ret
+; And one that waits for a key with interrupts off calls this, right behind it: the keyboard's looked at, and A isn't 0
+; when HL points at a key
+	call keyscan
+	ld hl,(GETPNT)
+	ld a,(PUTPNT)
+	sub l
+	ret
 
 
 inifnk:
@@ -2150,6 +2162,12 @@ tl1:	call getlink
 tl2:	ld (CSRY),hl
 	ret
 ; What's under the cursor and after it in the line moves on by one, or back by one
+; The key click's bit off
+	org 0F74h
+	ld a,0Eh
+	out (PPICTL),a
+	ret
+
 opengap:
 	ld hl,(CSRY)
 	call textadr
@@ -2207,10 +2225,18 @@ gi1:	ld a,c
 	out (PSGWR),a
 	xor a
 	ld (MUSICF),a
+	ld (PLYCNT),a
 	ld hl,VCBA
-	ld b,37*3
-gi2:	ld (hl),0
+	ld b,3
+gi2:	push bc
+	ld de,voice0
+	ld b,37
+gi4:	ld a,(de)
+	ld (hl),a
 	inc hl
+	inc de
+	djnz gi4
+	pop bc
 	djnz gi2
 	ld hl,QUETAB		; three voices' queues of 128 bytes
 	ld de,VOICAQ
@@ -2250,8 +2276,150 @@ rdpsg:
 	out (PSGADR),a
 	in a,(PSGRD)
 	ret
+; What a voice starts with, as VCBA has it: octave 4, notes of a quarter, 120 of those a minute, volume 8
+voice0:	db 0,0,0,0,0,0,0,0,0,0,0,0,8,255,0,4,4,120,8,1
+	ds 17,0
+
+; Starts the next of PLAY's pieces, if there is one and nothing plays
 strtms:
+	ld a,(MUSICF)
+	or a
+	ret nz
+	ld hl,PLYCNT
+	ld a,(hl)
+	or a
+	ret z
+	dec (hl)
+	ld hl,1
+	ld (VCBA),hl
+	ld (VCBA+37),hl
+	ld (VCBA+74),hl
+	ld a,7
+	ld (MUSICF),a
 	ret
+
+; Once a frame: the voices of PLAY that play. Their queues hold, for each note, how long it lasts (high byte first), its
+; tone period (the same), its volume, and with 10h as that the envelope's period (low byte first) and shape. 0FFh is the piece's end
+music:
+	ld a,(MUSICF)
+	or a
+	ret z
+	ld ix,VCBA
+	ld c,0
+mu1:	ld b,c
+	inc b
+	ld a,(MUSICF)
+mu2:	rra
+	djnz mu2
+	call c,muvoice
+	ld de,37
+	add ix,de
+	inc c
+	ld a,c
+	cp 3
+	jr c,mu1
+	ret
+; Two cartridges end the sound of a frame with a jump here, to something that comes back
+	org 10B9h
+	ret
+
+muvoice:
+	ld l,(ix+0)
+	ld h,(ix+1)
+	dec hl
+	ld a,h
+	or l
+	jr nz,mv1
+	call takeq
+	jr z,mv2		; (PLAY is still at work on the rest)
+	inc a
+	jr z,muend
+	dec a
+	ld h,a
+	call takeq
+	ld l,a
+	call mv1
+	call takeq
+	ld e,a
+	ld a,c
+	add a,a
+	inc a
+	call wrtpsg
+	call takeq
+	ld e,a
+	ld a,c
+	add a,a
+	call wrtpsg
+	call takeq
+	ld e,a
+	bit 4,a
+	jr z,mv3
+	push de
+	ld b,3
+	ld d,11
+mv4:	call takeq
+	ld e,a
+	ld a,d
+	inc d
+	call wrtpsg
+	djnz mv4
+	pop de
+mv3:	ld a,c
+	add a,8
+	jp wrtpsg
+mv2:	ld hl,1
+mv1:	ld (ix+0),l
+	ld (ix+1),h
+	ret
+muend:	ld e,0
+	call mv3
+	ld b,c
+	inc b
+	ld a,7Fh
+mu3:	rlca
+	djnz mu3
+	ld hl,MUSICF
+	and (hl)
+	ld (hl),a
+	ret nz
+	jp strtms
+
+; The next byte of queue C: Z when there's none
+takeq:
+	push hl
+	push de
+	push bc
+	ld a,c
+	call queue
+	ld a,(hl)
+	inc hl
+	ld e,(hl)
+	cp e
+	jr z,tq1
+	push hl
+	ld a,e
+	inc hl
+	inc hl
+	inc a
+	and (hl)
+	inc hl
+	ld b,a
+	ld a,(hl)
+	inc hl
+	ld h,(hl)
+	ld l,a
+	ld d,0
+	add hl,de
+	ld e,(hl)
+	pop hl
+	ld (hl),b
+	or 1
+	ld a,e
+tq1:	pop bc
+	pop de
+	pop hl
+	ret
+
 beep:
 	push hl
 	push de
@@ -2578,7 +2746,7 @@ tapion:
 	out (PPICTL),a
 	ld a,14
 	out (PSGADR),a
-	ld b,10			; (while the motor comes up to speed)
+	ld b,1			; half a second, while the motor comes up to speed
 	ld hl,0
 to1:	dec hl
 	ld a,h
@@ -2683,13 +2851,11 @@ tapoon:
 	push af
 	ld a,8
 	out (PPICTL),a
-	ld b,10
-	ld hl,0
+	ld hl,0			; half a second, for the motor
 tn1:	dec hl
 	ld a,h
 	or l
 	jr nz,tn1
-	djnz tn1
 	pop af
 	or a			; HEADER is a short one's waves, by 256, and a long one has four times as many
 	ld a,(HEADER)
@@ -2744,10 +2910,11 @@ onewave:
 	jr wave
 zero:
 	ld hl,(ZEROS)
-; Low for L and high for H, in turns of 16 clocks
+; Low for L and high for H, in turns of 16 clocks. L is the lower of the two for what's done between waves, which is all
+; in the low half: this fills that up
 wave:
-	ld a,0Ah
-	out (PPICTL),a
+	ld a,(ix+0)
+	ld a,(ix+0)
 	ld a,l
 wv1:	dec a
 	jp nz,wv1
@@ -2756,11 +2923,17 @@ wv1:	dec a
 	ld a,h
 wv2:	dec a
 	jp nz,wv2
+	ld a,0Ah
+	out (PPICTL),a
 	ret
 
 ; --- Points on the graphic screens: CLOC and CMASK are where one is
 
 ; BC and DE to within the screen, carry when they were
+; HL where byte L of voice A is
+	org 1477h
+	jp gv1
+
 scalxy:
 	push hl
 	ld l,1			; (whether they were)
@@ -2830,6 +3003,10 @@ mapxyc:
 	pop bc
 	pop de
 	ret
+; HL where the six bytes of queue A are, for a cartridge that calls it here
+	org 1504h
+	jp queue
+
 mapmlt:
 	ld a,c
 	rrca
@@ -2987,15 +3164,23 @@ sc7:	pop bc
 	pop hl
 	ret
 nsetcx:
-	ld a,h
+	ex de,hl
+	call fetchc
+	push af
+	push hl
+	ex de,hl
+nx1:	ld a,h
 	or l
-	ret z
+	jr z,nx2
 	push hl
 	call setc
 	call rightc
 	pop hl
 	dec hl
-	jr nsetcx
+	jr nx1
+nx2:	pop hl			; and back to where it was
+	pop af
+	jp storec
 rightc:
 	push hl
 	call fetchc
@@ -3661,4 +3846,62 @@ fcerr:	ret
 	ds 1BBFh-$,0FFh		; (where MSXs have it: some programs don't ask)
 font:
 	include "font.asm"
+
+; Two of BASIC's sums that cartridges use: HL times DE, and the remainder of DE by HL
+	ds 3193h-$,0FFh
+	push bc
+	ld b,h
+	ld c,l
+	ld hl,0
+	ld a,16
+ml1:	add hl,hl
+	sla c
+	rl b
+	jr nc,ml2
+	add hl,de
+ml2:	dec a
+	jr nz,ml1
+	pop bc
+	ret
+	ds 323Ah-$,0FFh
+	ld a,h
+	or l
+	ret z
+	push bc
+	ld a,d
+	push af			; (the remainder has the sign of what's divided)
+	call negde
+	ex de,hl
+	ld a,d
+	call negde
+	ld b,h
+	ld c,l
+	ld hl,0
+	ld a,16
+rm1:	sla c
+	rl b
+	adc hl,hl
+	or a
+	sbc hl,de
+	jr nc,rm2
+	add hl,de
+rm2:	dec a
+	jr nz,rm1
+	pop af
+	pop bc
+	ex de,hl
+	call negde
+	ex de,hl
+	ret
+; DE without the sign that A's top bit is
+negde:	rlca
+	ret nc
+	xor a
+	sub e
+	ld e,a
+	sbc a,a
+	sub d
+	ld d,a
+	ret
+	include "play.asm"
 	ds 8000h-$,0FFh
