@@ -9,6 +9,7 @@
 #include "options.h"
 #include "osk.h"
 #include "patch.h"
+#include "stickdpad.h"
 #include "tapes.h"
 #include "crc32.h"
 #include "msx/msx.h"
@@ -151,6 +152,10 @@ static struct retro_core_option_v2_definition optionDefinitions[] = {
 		"too, for games that read only the keyboard. Joystick: joystick 1 and the keys below. Keys: the "
 		"keyboard only, with joystick 1 unplugged.",
 		NULL, "input", { { "both", "Joystick and Keys" }, { "joystick", "Joystick" }, { "keys", "Keys" }, { NULL, NULL } }, "both" },
+	{ "arq_msx_left_stick_dpad", "Left Stick as D-Pad", NULL,
+		"The left stick presses the D-pad too. Off: the game ignores the left stick. A mouse, the dial and the light guns are "
+		"always moved with it.",
+		NULL, "input", SWITCH_VALUES, "enabled" },
 	{ "arq_msx_port1", "Joystick Port 1", NULL,
 		"Auto: the mouse or the dial for games known to need it, else the joystick. Mouse: for others that can use one. "
 		"Dial: the controller sold with a few games that knock bricks out. Either is moved with a mouse, the sticks or the "
@@ -190,6 +195,11 @@ static struct retro_core_option_v2_definition optionDefinitions[] = {
 	{ "arq_msx_crosshair", "Light Gun Crosshair", NULL,
 		"Shows a cross where the light gun points.",
 		NULL, "input_guns", SWITCH_VALUES, "enabled" },
+	{ "arq_msx_modem", "RS-232C Modem", NULL,
+		"An RS-232C interface in a free slot with a modem on it, to call bulletin boards over the network from a terminal "
+		"program: ATDT and the board's address, with :port if it has one. The interface needs its ROM, RS232.ROM, in the "
+		"system folder. While this is on, a program on the MSX can connect to any address. Applies on Restart.",
+		NULL, "link", SWITCH_VALUES, "disabled" },
 	{ "arq_msx_mapper", "Cartridge Type", NULL,
 		"Auto: known cartridges by their contents, others by what their program does. The rest are for a "
 		"cartridge that Auto gets wrong. Applies when the game is next loaded.",
@@ -216,11 +226,6 @@ static struct retro_core_option_v2_definition optionDefinitions[] = {
 		"Holds Ctrl as a game on disk starts, which frees the memory kept for a second drive. Auto: for games known "
 		"to need it. On: for another that asks for Ctrl at power on or reset, or runs out of memory. Applies on Restart.",
 		NULL, "media", { { "auto", "Auto" }, { "enabled", "On" }, { "disabled", "Off" }, { NULL, NULL } }, "auto" },
-	{ "arq_msx_modem", "RS-232C Modem", NULL,
-		"An RS-232C interface in a free slot with a modem on it, to call bulletin boards over the network from a terminal "
-		"program: ATDT and the board's address, with :port if it has one. The interface needs its ROM, RS232.ROM, in the "
-		"system folder. While this is on, a program on the MSX can connect to any address. Applies on Restart.",
-		NULL, "link", SWITCH_VALUES, "disabled" },
 	{ "arq_msx_sprite_limit", "Sprite Limit", NULL,
 		"The video chip shows at most 4 sprites on a line, or 8 in most MSX2 games, so crowded scenes flicker. None draws "
 		"them all, against the hardware: a few games hide things with the limit, and those will show.",
@@ -284,7 +289,7 @@ static bool hasGun(void) {
 }
 static int mouseSpeed = 100;
 static bool letters;
-static bool joystickOn = true, cursorKeys = true, oskWanted = true;
+static bool joystickOn = true, cursorKeys = true, oskWanted = true, stickDpad = true;
 
 // The keyboard on the screen: the international MSX's, and its number pad
 #define K(label, row, x, width, key) { label, row, x, width, 0, MSX_KEY_##key }
@@ -320,7 +325,7 @@ static const struct OskPage numberPage = { "NUMBER PAD", numberKeys, sizeof(numb
 static void giveDescriptors(void) {
 	static const struct OskPage* const pages[] = { &keyboardPage, &numberPage };
 	oskUse(pages, loaded && oskWanted ? 2 : 0);
-	static struct retro_input_descriptor d[2 * 6 + BUTTONS + 4 + 2];
+	static struct retro_input_descriptor d[2 * 6 + BUTTONS + 2 * 4 + 2];
 	static char names[BUTTONS][24];
 	static const struct {
 		unsigned id;
@@ -346,6 +351,11 @@ static void giveDescriptors(void) {
 				snprintf(names[i], sizeof(names[i]), "Key: %s", k->name);
 				d[n++] = (struct retro_input_descriptor) { 0, RETRO_DEVICE_JOYPAD, 0, buttons[i].id, names[i] };
 			}
+		}
+	}
+	for (unsigned i = 0; stickDpad && i < 4; i++) {
+		if (!msx.device[i >> 1]) {
+			d[n++] = (struct retro_input_descriptor) { i >> 1, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_LEFT, i & 1, i & 1 ? "Up / Down" : "Left / Right" };
 		}
 	}
 	if (msx.device[0]) {
@@ -443,6 +453,7 @@ static void readOptions(void) {
 	const char* const speed = optionValue(environ_cb, "arq_msx_mouse_speed");
 	mouseSpeed = speed && atoi(speed) > 0 ? atoi(speed) : 100;
 	oskWanted = !optionIs(environ_cb, "arq_msx_osk", "disabled");
+	stickDpad = !optionIs(environ_cb, "arq_msx_left_stick_dpad", "disabled");
 	for (int i = 0; i < BUTTONS; i++) {
 		buttonKeys[i] = keysOption(environ_cb, buttons[i].option, keyNames, buttons[i].key);
 	}
@@ -710,6 +721,11 @@ static void readInput(void) {
 	for (unsigned port = 0; port < 2; port++) {
 		for (unsigned id = 0; id < 16; id++) {
 			pads[port][id] = input_state_cb(port, RETRO_DEVICE_JOYPAD, 0, id);
+		}
+		// (A mouse, the dial and a light gun have the stick for themselves)
+		unsigned const held = stickDpad && !msx.device[port] ? stickDpadHeld(input_state_cb, port) : 0;
+		for (unsigned id = RETRO_DEVICE_ID_JOYPAD_UP; id <= RETRO_DEVICE_ID_JOYPAD_RIGHT; id++) {
+			pads[port][id] |= held >> id & 1;
 		}
 	}
 	if (oskHas()) {

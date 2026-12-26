@@ -32,6 +32,12 @@ MIDI that's sent, by a turbo R's own port, Yamaha's FM unit or Philips's Music M
 one is chosen in its audio settings. In the standalone app on Linux, choose the device or the software synthesizer that
 plays it under Audio, MIDI Output. The app has none on Android yet.
 
+## Controls
+
+The D-pad is the joystick, and presses the cursor keys too; the Controller 1 option picks one of the two. The left stick
+does what the D-pad does, for both players, unless Left Stick as D-Pad is off. A mouse, the dial and the light guns are moved
+with either stick, whatever that option says.
+
 ## Two cartridges
 
 Some games change when another cartridge is in too, and some cartridges are made to be used with a game. An `.m3u`
