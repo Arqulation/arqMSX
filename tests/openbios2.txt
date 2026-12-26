@@ -1,0 +1,127 @@
+-- The open BIOS as an MSX2, with no cartridge: both ROMs start, and its screens, pages, sprites and pictures are as a real one has them
+c 420
+expect [F3AF] != 0 && [FAFC] == 4
+expect [FAF8] != FF
+-- Screen 5: the sprites' tables, and the foreground color in theirs, of which CHGMOD keeps the lower half
+e C000 fb 3e ff 32 e9 f3 3e 05 cd 5f 00 21 00 74 cd 74 01 32 00 d0 cd 69 00 21
+e C018 00 74 cd 74 01 32 01 d0 21 00 76 cd 74 01 32 02 d0 21 03 76 cd 74 01 32
+e C030 03 d0 f3 18 fe
+set iff 1
+set im 1
+set sp EF00
+set pc C000
+c 40
+expect pc == C033
+expect [F3E4] == EF && [FFEA] == 0 && [F3E5] == 0F
+expect [D000] == 0F
+expect [D001] == 0F && [F3E9] == 0F
+expect [D002] == D9
+expect [D003] == 0F
+-- SETPAG: page 0 again, then page 1
+e C000 fb 3e 05 cd 5f 00 dd 21 3d 01 cd 5f 01 3a e4 f3 32 00 d0 3e 01 32 f5 fa
+e C018 dd 21 3d 01 cd 5f 01 f3 18 fe
+set iff 1
+set im 1
+set sp EF00
+set pc C000
+c 40
+expect pc == C020
+expect [D000] == EF
+expect [F3E4] == EF
+expect [FFEA] == 1
+expect [F3E1] == 3F
+expect [F3E5] == 1F
+-- CHGMOD leaves interrupts off if they were
+e C000 fb 3e 05 cd 5f 00 f3 3e 05 cd 5f 00 ed 57 f5 e1 22 00 d0 f3 18 fe
+set iff 1
+set im 1
+set sp EF00
+set pc C000
+c 40
+expect pc == C014
+expect ([D000] & 4) == 0
+-- BLTVM: a picture, its size told to the block
+e C000 fb 3e 05 cd 5f 00 21 04 00 22 00 d1 21 02 00 22 02 d1 21 12 34 22 04 d1
+e C018 21 56 78 22 06 d1 21 00 d1 22 62 f5 21 00 00 22 66 f5 21 00 00 22 68 f5
+e C030 21 77 00 22 6a f5 21 66 00 22 6c f5 21 00 00 22 6e f5 3e 00 32 70 f5 21
+e C048 62 f5 dd 21 95 01 cd 5f 01 f5 e1 22 00 d0 21 00 00 cd 74 01 32 02 d0 21
+e C060 01 00 cd 74 01 32 03 d0 21 80 00 cd 74 01 32 04 d0 f3 18 fe
+set iff 1
+set im 1
+set sp EF00
+set pc C000
+c 40
+expect pc == C072
+expect ([D000] & 1) == 0
+expect [D002] == 12
+expect [D003] == 34
+expect [D004] == 56
+expect [F56A] == 4
+expect [F56C] == 2
+-- One that's higher than the screen isn't drawn
+e C000 fb 3e 04 32 ea f3 3e 05 cd 5f 00 21 04 00 22 00 d1 21 d5 00 22 02 d1 21
+e C018 12 34 22 04 d1 21 56 78 22 06 d1 21 00 d1 22 62 f5 21 00 00 22 66 f5 21
+e C030 00 00 22 68 f5 21 77 00 22 6a f5 21 66 00 22 6c f5 21 00 00 22 6e f5 3e
+e C048 00 32 70 f5 21 62 f5 dd 21 95 01 cd 5f 01 f5 e1 22 00 d0 21 00 00 cd 74
+e C060 01 32 02 d0 f3 18 fe
+set iff 1
+set im 1
+set sp EF00
+set pc C000
+c 40
+expect pc == C065
+expect ([D000] & 1) == 1
+expect [D002] == 44
+expect [F56A] == 77
+-- And one across the right edge loses what's past it, a line at a time
+e C000 fb 3e 04 32 ea f3 3e 05 cd 5f 00 21 04 00 22 00 d1 21 02 00 22 02 d1 21
+e C018 12 34 22 04 d1 21 56 78 22 06 d1 21 00 d1 22 62 f5 21 fe 00 22 66 f5 21
+e C030 00 00 22 68 f5 21 77 00 22 6a f5 21 66 00 22 6c f5 21 00 00 22 6e f5 3e
+e C048 00 32 70 f5 21 62 f5 dd 21 95 01 cd 5f 01 f5 e1 22 00 d0 21 7f 00 cd 74
+e C060 01 32 02 d0 21 ff 00 cd 74 01 32 03 d0 21 80 00 cd 74 01 32 04 d0 f3 18
+e C078 fe
+set iff 1
+set im 1
+set sp EF00
+set pc C000
+c 40
+expect pc == C077
+expect [D002] == 12
+expect [D003] == 56
+expect [D004] == 44
+-- GRPPRT: the letter in its two colors
+e C000 fb 3e 04 32 ea f3 3e 0f 32 e9 f3 3e 05 cd 5f 00 21 00 00 22 b7 fc 21 00
+e C018 00 22 b9 fc 3e 00 32 02 fb 3e db cd 8d 00 21 00 00 cd 74 01 32 02 d0 21
+e C030 03 00 cd 74 01 32 03 d0 21 04 00 cd 74 01 32 04 d0 f3 18 fe
+set iff 1
+set im 1
+set sp EF00
+set pc C000
+c 40
+expect pc == C042
+expect [D002] == FF
+expect [D003] == FF
+expect [D004] == 44
+-- WRTVRM stays in the first 16 KB
+e C000 fb 3e 05 cd 5f 00 21 25 61 3e 5d cd 4d 00 21 25 21 cd 74 01 32 00 d0 21
+e C018 25 61 cd 74 01 32 01 d0 f3 18 fe
+set iff 1
+set im 1
+set sp EF00
+set pc C000
+c 40
+expect pc == C021
+expect [D000] == 5D
+expect [D001] != 5D
+-- SETPLT and GETPLT
+e C000 fb 3e 05 cd 5f 00 16 03 3e 52 1e 03 dd 21 4d 01 cd 5f 01 3e 03 dd 21 49
+e C018 01 cd 5f 01 ed 43 00 d0 f3 18 fe
+set iff 1
+set im 1
+set sp EF00
+set pc C000
+c 40
+expect pc == C021
+expect [D001] == 52
+expect [D000] == 3
+q

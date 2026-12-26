@@ -396,13 +396,7 @@ fb1:	ld b,a			; (either half of a color of four bits)
 chgclr2:
 	ld a,(BDRCLR)
 	ld b,a
-	ld a,(SCRMOD)
-	cp 8
-	jr z,cq1
-	ld a,b
-	and 0Fh
-	ld b,a
-cq1:	ld c,7
+	ld c,7
 	jp wrtvdp
 
 ; The page that's drawn on, all in the background's colour
@@ -458,8 +452,9 @@ cq1x:	ld a,217
 	out (VDPDAT),a
 	push bc
 	pop bc
-	xor a
-	out (VDPDAT),a
+	in a,(VDPDAT)		; (where it is across stays)
+	push bc
+	pop bc
 	ld a,(RG1SAV)
 	and 2
 	ld a,c

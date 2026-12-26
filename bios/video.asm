@@ -347,6 +347,10 @@ pf1:	push bc
 	ret
 
 chgmod:
+	if MSX2
+	cp 8
+	call c,fourbits
+	endif
 	cp 1
 	jp c,initxt
 	jp z,init32
@@ -356,6 +360,20 @@ chgmod:
 	if MSX2
 	jp chgmod2
 	else
+	ret
+	endif
+
+	if MSX2
+; Screens 0 to 7 have 16 colors
+fourbits:
+	push af
+	ld a,(FORCLR)
+	and 0Fh
+	ld (FORCLR),a
+	ld a,(BAKCLR)
+	and 0Fh
+	ld (BAKCLR),a
+	pop af
 	ret
 	endif
 
@@ -374,7 +392,10 @@ chgclr:
 	ld bc,32
 	call filvrm
 cl1:	ld a,(BDRCLR)
+	if MSX2
+	else
 	and 0Fh
+	endif
 	jr cl2
 cl0:	call twocolors
 cl2:	ld b,a
@@ -388,7 +409,10 @@ twocolors:
 	add a,a
 	ld b,a
 	ld a,(BAKCLR)
+	if MSX2
+	else
 	and 0Fh
+	endif
 	or b
 	ret
 

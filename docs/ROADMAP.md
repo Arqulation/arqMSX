@@ -95,7 +95,7 @@ the controller.
       F79F7C07, 97937A6D and the disks that came with them want those)
 - [x] A debugger, which runs scripts too: breakpoints, watches on memory and ports, and the last instructions
       (msxdebug, docs/DEBUGGER.md)
-- [ ] A BIOS of our own (bios/, System > BIOS): an MSX's is there, for cartridges. An MSX2's, disks and BASIC aren't yet
+- [ ] A BIOS of our own (bios/, System > BIOS): an MSX's and an MSX2's are there, for cartridges. Disks and BASIC aren't yet
 - [ ] MIDI out in the app on Android, and the FS-A1GT's own software. (The PCM's recording needs a microphone: three disks in the set
       could use one)
 
