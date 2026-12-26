@@ -330,13 +330,9 @@ setpag:
 	ld c,6
 	call wrtvdp
 	ld a,(DPPAGE)
-	rrca
-	and 1
+	and 3
 	ld b,a
-	ld a,(DPPAGE)
-	and 1
-	rrca
-	or 6Fh
+	ld a,0EFh
 	jr sp2
 sp1:	and 1			; or F000h of 64
 	rrca
