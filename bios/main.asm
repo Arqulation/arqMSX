@@ -1631,6 +1631,9 @@ gi3:	xor a
 	ex de,hl
 	pop hl
 	djnz gi3
+	if MSX2
+	ei
+	endif
 	ret
 psginit:
 	db 55h,0,0,0,0,0,0,0B8h,0,0,0,0Bh,0,0

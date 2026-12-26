@@ -278,41 +278,105 @@ bltvm:
 	pop de
 	pop bc
 	pop hl
-vm1:	ld a,2
-	call vdpsta
-	bit 0,a
-	jr z,vm9
-	rlca
-	jr nc,vm1
-	ld a,d			; (D is the byte, turned, and E how many of its bits are left)
-	push bc
-	call unpackon
-	pop bc
+	ld a,c
+	cp 8
+	jr z,vf1
+	cp 4
+	jr nz,vm2
+	dec hl
+	jr vg1
+; A byte a point: 64 of them at a time without interrupts
+vf1:	call status2
+	ld bc,4000h+VDPIND
+vf2:	in a,(VDPREG)
+	rrca
+	jr nc,vm8
+	add a,a			; (what the chip says of being ready is the sign now)
+	jp p,vf2
+	outi
+	jp nz,vf2
+	call status0
+	jr vf1
+; Two points a byte, from the second on
+vg1:	call status2
+	ld b,32
+vg2:	in a,(VDPREG)
+	rrca
+	jr nc,vm8
+	add a,a
+	jp p,vg2
+	ld a,(hl)
+	inc hl
+	and 0Fh
 	out (VDPIND),a
-	jr vm1
-vm9:	or a
+vg3:	in a,(VDPREG)
+	rrca
+	jr nc,vm8
+	add a,a
+	jp p,vg3
+	ld a,(hl)
+	rrca
+	rrca
+	rrca
+	rrca
+	and 0Fh
+	out (VDPIND),a
+	djnz vg2
+	call status0
+	jr vg1
+vm8:	call status0
+	or a
+	ret
+; Four points a byte, D the byte turned and E how many of them are left
+vm2:	ld e,3
+vm3:	call status2
+	ld b,16
+vm4:	in a,(VDPREG)
+	rrca
+	jr nc,vm8
+	add a,a
+	jp p,vm4
+	ld a,d
+	rlca
+	rlca
+	ld d,a
+	and 3
+	out (VDPIND),a
+	dec e
+	jr nz,vm4
+	ld d,(hl)
+	inc hl
+	ld e,4
+	djnz vm4
+	call status0
+	jr vm3
+
+; Status register 2 for as long as interrupts are off, and 0 again
+status2:
+	di
+	ld a,2
+	out (VDPREG),a
+	ld a,8Fh
+	out (VDPREG),a
+	ret
+status0:
+	xor a
+	out (VDPREG),a
+	ld a,8Fh
+	out (VDPREG),a
+	ei
 	ret
 ; A the first point of the byte at HL, for perbyte's B and C
 unpack:
-	ld e,0
-unpackon:
-	ld a,e
-	or a
-	jr nz,uk1
 	ld d,(hl)
 	inc hl
-	ld e,8
-uk1:	ld a,e
-	sub c
-	ld e,a
-	push bc
 	ld a,d
+	ld e,b
 	ld b,c
 uk2:	rlca
 	djnz uk2
 	ld d,a
-	pop bc
-	and b
+	and e
 	ret
 
 ; From the screen to memory
@@ -342,15 +406,30 @@ bltmv:
 	pop bc
 	pop hl
 	ld de,8			; D the byte, and E the bits it's short of
-vb1:	ld a,2
-	call vdpsta
+	push bc
+vb1:	call status2
+	in a,(VDPREG)
 	rlca
 	jr c,vb2
-	bit 1,a
+	ld c,a
+	call status0
+	bit 1,c
+	pop bc
+	push bc
 	jr nz,vb1
+	pop bc
 	jr vb9
 vb2:	ld a,7
-	call vdpsta
+	out (VDPREG),a
+	ld a,8Fh
+	out (VDPREG),a
+	ex (sp),hl
+	ex (sp),hl
+	in a,(VDPREG)
+	ld c,a
+	call status0
+	ld a,c
+	pop bc
 	and b
 	push bc
 	push af
@@ -363,13 +442,10 @@ vb3:	add a,a
 	or d
 	ld d,a
 	pop bc
-	ld a,c
-	cp 8
-	jr nz,vb4
-	ld d,a
-vb4:	ld a,e
+	ld a,e
 	sub c
 	ld e,a
+	push bc
 	jr nz,vb1
 	ld (hl),d
 	inc hl

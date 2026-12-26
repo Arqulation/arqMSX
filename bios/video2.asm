@@ -231,6 +231,17 @@ settxt80:
 chgmod2:
 	cp 9
 	ret nc
+	ld b,a			; (interrupts are on or off afterwards as they were)
+	ld a,i
+	push af
+	ld a,b
+	call cm0
+	pop af
+	di
+	ret po
+	ei
+	ret
+cm0:
 	push af
 	call disscr
 	pop af

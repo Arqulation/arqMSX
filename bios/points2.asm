@@ -235,6 +235,65 @@ upright:
 	ld (BLK+8),hl
 	jp fillbox
 
+; PATWRK's 8 by 8 points at CLOC, in the two colors
+quickly:
+	call pointat
+	ld hl,8
+	ld (BLK+8),hl
+	ld (BLK+10),hl
+	ld a,(LOGOPR)
+	and 0Fh
+	or 0B0h
+	ld (BLK+14),a
+	ld de,(FORCLR)		; (E is the letter's, and D what's around it)
+	ld hl,PATWRK
+	ld a,(hl)
+	add a,a
+	ld a,e
+	jr c,qk1
+	ld a,d
+qk1:	ld (BLK+12),a
+	push hl
+	push de
+	ld hl,BLK
+	call command
+	ld b,0ACh		; register 44 again and again
+	ld c,17
+	call wrtvdp
+	pop de
+	pop hl
+	di
+	ld a,2
+	out (VDPREG),a
+	ld a,8Fh
+	out (VDPREG),a
+	ld c,(hl)
+	inc hl
+	sla c
+	ld b,7
+	jr qk3
+qk2:	ld c,(hl)
+	inc hl
+	ld b,8
+qk3:	in a,(VDPREG)
+	rrca
+	jr nc,qk9
+	add a,a
+	jp p,qk3
+	ld a,e
+	sla c
+	jr c,qk4
+	ld a,d
+qk4:	out (VDPIND),a
+	djnz qk3
+	jr qk2
+qk9:	xor a
+	out (VDPREG),a
+	ld a,8Fh
+	out (VDPREG),a
+	ei
+	ret
+
 ; Character A at GRPACX and GRPACY
 grpbig:
 	push hl
@@ -245,40 +304,17 @@ grpbig:
 	jp nc,gb9
 	jr z,gb0
 	cp 13
-	jr z,gb7
+	jp z,gb7
 	cp 32
-	jr c,gb9
+	jp c,gb9
 gb0:	call letterat
 	ld bc,(GRPACX)
 	ld de,(GRPACY)
 	call scalbig
-	jr nc,gb9
+	jp nc,gb9
 	call mapbig
-	ld hl,PATWRK
-	ld b,8
-gb1:	push bc
-	push hl
-	ld c,(hl)
-	ld hl,(CLOC)
-	push hl
-	ld b,8
-gb2:	rl c
+	call quickly
 	ld a,(FORCLR)
-	jr c,gb4
-	ld a,(BAKCLR)
-gb4:	ld (ATRBYT),a
-	call setbig
-	call rightbig
-	djnz gb2
-	pop hl
-	ld (CLOC),hl
-	call tdownbig
-	pop hl
-	pop bc
-	jr c,gb3
-	inc hl
-	djnz gb1
-gb3:	ld a,(FORCLR)
 	ld (ATRBYT),a
 	ld hl,(GRPACX)
 	ld de,8
@@ -289,7 +325,7 @@ gb3:	ld a,(FORCLR)
 	ex de,hl
 	or a
 	sbc hl,de
-	jr c,gb9
+	jp c,gb9
 gb7:	ld hl,0
 	ld (GRPACX),hl
 	ld hl,(GRPACY)
