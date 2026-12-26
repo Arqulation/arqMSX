@@ -102,7 +102,7 @@ init:	call whereami
 	ld de,dskio
 	call hook
 	ld hl,HFORM
-	ld de,dskfmt
+	ld de,format
 	call hook
 	ld hl,HRUNC
 	ld de,boot

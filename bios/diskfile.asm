@@ -35,7 +35,7 @@ inregs:	push af
 ; --- The disk
 
 ; Drive A of an FCB (0 the default, 1 A) becomes IY. Carry when there's no such
-select:	or a
+select:	and 7Fh			; (bit 7 is for files that are hidden)
 	jr nz,sl1
 	ld a,(DEFDRV)
 	inc a
@@ -458,7 +458,9 @@ lookup:	ld a,(INDEX)
 	add hl,de
 	ld a,(hl)
 	pop hl
-	and 0Eh			; hidden, the system's, or the disk's name
+	ld b,a
+	ld a,(HIDDEN)
+	and b			; hidden, the system's, or the disk's name
 	jr nz,lookup
 	push hl
 	ld de,NAME
@@ -491,6 +493,12 @@ fcbout:	ld hl,FCB
 toname:	ld de,NAME
 	xor a
 	ld (INDEX),a
+	ld a,(FCB)
+	rlca
+	ld a,0Eh
+	jr nc,tn0
+	ld a,8
+tn0:	ld (HIDDEN),a
 	ld bc,0B00h
 tn1:	ld a,(hl)
 	call upper
@@ -861,7 +869,11 @@ fi1:	call fcbin
 	call select
 	jp c,nofile
 	call medium
-	ld a,(iy+0)
+	ld a,(HIDDEN)		; both in one byte
+	add a,a
+	add a,a
+	add a,a
+	or (iy+0)
 	ld (NAMDRV),a
 	jr fi2
 findnext:
@@ -872,6 +884,14 @@ fn1:	ld hl,SEARCH
 	ld bc,13
 	ldir
 	ld a,(NAMDRV)
+	ld c,a
+	rrca
+	rrca
+	rrca
+	and 0Eh
+	ld (HIDDEN),a
+	ld a,c
+	and 15
 	call selnum
 	jp c,nofile
 	call medium
@@ -887,6 +907,7 @@ fi2:	call lookup
 	jp c,nofile
 	push hl
 	ld a,(NAMDRV)
+	and 15
 	inc a
 	ld (FCB),a
 	ld hl,FCB

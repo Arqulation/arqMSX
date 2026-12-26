@@ -145,8 +145,8 @@ pl4:	ld a,e
 	ccf
 	ret
 
-; Tries it once
-attempt:
+; The head to DVTRK and DVSIDE: carry when it can't, else C 4 when it has to settle
+gotrk:
 	call spin
 	ret c
 	call trackp
@@ -176,7 +176,14 @@ at1:	ld (FDCTRK),a
 	ld a,10h		; to there
 	call seek
 	ld c,4			; and the head has to settle
-at2:	ld a,(DVSECN)
+at2:	or a
+	ret
+
+; Tries it once
+attempt:
+	call gotrk
+	ret c
+	ld a,(DVSECN)
 	ld (FDCSEC),a
 	ld hl,(DVAT)
 	ld a,i
@@ -422,12 +429,6 @@ media:	db 0F8h,0,2,15,4,1,2,1,0,2,112
 	dw 10,316
 	db 1
 	dw 3
-
-choice:	ld hl,0			; (nothing to choose, as nothing can be formatted yet)
-	ret
-dskfmt:	ld a,16
-	scf
-	ret
 
 ; Carry when any of the BC bytes at HL are in page 1. Those registers stay
 inpage1:

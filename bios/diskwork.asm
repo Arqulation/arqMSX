@@ -56,6 +56,7 @@ DVSIDE	equ 0F221h
 DVTRK	equ 0F222h
 DVSECN	equ 0F223h
 DVTRY	equ 0F224h
+HIDDEN	equ 0F227h		; the attributes a file that's looked for can't have
 DVAT	equ 0F225h		; where its bytes go: PTR, or SECBUF
 ; (F304h to F308h are MSXDOS.SYS's own, F23Bh too)
 DOSRES	equ 0F306h		; not 0: it makes HL from A and B when the function comes back

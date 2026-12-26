@@ -15,7 +15,7 @@
 	jp motoroff
 	jp nobasic		; 4022: a disk that isn't MSX-DOS's goes on in BASIC
 	scf			; 4025
-	jp dskfmt		; 4026
+	jp format		; 4026
 	jp motoroff		; 4029
 	db 0
 	jp slotof		; 402D: the slot this is in
@@ -53,6 +53,7 @@
 	org 047D1h
 	jp rndwrite0		; 28h
 	include "diskdrv.asm"
+	include "diskform.asm"
 	org 04FB8h
 	jp find		; 11h
 	org 05006h
