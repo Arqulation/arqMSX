@@ -179,6 +179,13 @@ c23:	push hl
 	ld a,c
 	cp 24
 	jr nz,c23
+	ld a,(002Bh)		; 50 pictures a second or 60, as this ROM says of itself
+	rlca
+	rlca
+	and 2
+	ld b,a
+	ld c,9
+	call wrtvdp
 ; Where the picture is, as it's set in the clock's memory: across, then down
 	ld hl,0
 	ld c,20h
