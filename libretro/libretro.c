@@ -1536,7 +1536,7 @@ static void setBiosFor(const char* path) {
 		return;
 	}
 	if (msx2) {
-		msx.ramPart = 0;
+		msx.ramPart = open ? msx.ramPart : 0;
 		open ? msx2SetOpenBios(&msx, fromJapan) : msx2SetCbios(&msx);
 	} else if (open) {
 		msxSetOpenBios(&msx, fromJapan);

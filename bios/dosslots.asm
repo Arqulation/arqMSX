@@ -2,6 +2,7 @@
 ; there. Copyright (c) 2026 Magnominus. SPDX-License-Identifier: GPL-2.0-or-later
 ; It's at RES, which depends on how many drives there are, so build.sh makes it for both
 	include "work.asm"
+INRAM	equ 1
 	include "diskwork.asm"
 lowrd	equ 3Bh			; (dosub in diskboot.asm)
 lowwr	equ 46h

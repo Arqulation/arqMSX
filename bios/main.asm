@@ -2,6 +2,7 @@
 ; Copyright (c) 2026 Magnominus. SPDX-License-Identifier: GPL-2.0-or-later
 ; Written from ASCII's MSX Technical Data Book and MSX2 Technical Handbook, whose names it keeps.
 	include "work.asm"
+INRAM	equ 0
 
 	org 0
 	di

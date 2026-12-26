@@ -152,14 +152,11 @@ wrsub:
 	call subset
 	ex (sp),hl
 	call newreg
-	ex af,af'
 	pop bc
-	pop de
-	push de
+	ex (sp),hl
+	ld e,l
+	ex (sp),hl
 	push bc
-	in a,(SLTSEL)
-	ld d,a
-	ex af,af'
 	call wrpri
 	ex (sp),hl
 	call subput
@@ -177,6 +174,10 @@ enaslt:
 	pop hl
 enapri:
 	call newreg
+	if INRAM			; (for MSX-DOS: page 0 can go, and AF' isn't used, which programs keep something in)
+	out (SLTSEL),a
+	ret
+	else
 	ld b,a
 	ld a,h
 	cp 40h
@@ -188,6 +189,7 @@ enalow:
 	ex af,af'
 	ld a,b
 	jp CLPRIM+8
+	endif
 
 calslt:
 	di

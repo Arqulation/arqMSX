@@ -2,6 +2,7 @@
 ; Copyright (c) 2026 Magnominus. SPDX-License-Identifier: GPL-2.0-or-later
 ; Its entries are those of the MSX2 Technical Handbook's appendix 1, and of its appendix 3 the ones without a disk
 	include "work.asm"
+INRAM	equ 0
 
 	org 0
 	db "CD"
