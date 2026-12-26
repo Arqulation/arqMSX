@@ -234,6 +234,7 @@ pr1:	cp 6
 
 ; A picture in memory, its width and height first, to the screen
 bltvm:
+	push hl
 	ld de,BLK
 	call toblk
 	ld hl,(BLK)
@@ -241,27 +242,59 @@ bltvm:
 	inc hl
 	ld d,(hl)
 	inc hl
-	ld (BLK+8),de
 	ld c,(hl)
 	inc hl
 	ld b,(hl)
 	inc hl
-	ld (BLK+10),bc
+	ex (sp),hl		; (the block)
+; One that's nothing, wider than the screen or higher isn't drawn
 	ld a,d
 	or e
-	scf
-	ret z
-	ld a,b
-	or c
-	scf
-	ret z
+	jr z,vmbad
 	push hl
+	push de
+	call width
+	pop de
+	or a
+	sbc hl,de
+	pop hl
+	jr c,vmbad
+	ld a,b
+	or a
+	jr nz,vmbad
+	ld a,c
+	dec a
+	cp 212
+	jr nc,vmbad
+	ld (BLK+8),de
+	ld (BLK+10),bc
+	push bc			; and the block's told the size
+	ld bc,8
+	add hl,bc
+	pop bc
+	ld (hl),e
+	inc hl
+	ld (hl),d
+	inc hl
+	ld (hl),c
+	inc hl
+	ld (hl),b
 	call perbyte
 	ld a,(BLK+14)
 	and 0Fh
 	or 0B0h
 	ld (BLK+14),a
+; Past the right edge there's more of it than the chip takes
+	ld hl,(BLK+4)
+	add hl,de
+	push hl
+	call width
+	pop de
+	or a
+	sbc hl,de
+	ex de,hl
 	pop hl
+	jr c,vclip
 ; The first point goes with the command, and the others each when the chip asks
 	push bc
 	call unpack
@@ -270,21 +303,132 @@ bltvm:
 	push hl
 	push bc
 	push de
-	ld hl,BLK
-	call command
-	ld b,0ACh		; register 44 again and again
-	ld c,17
-	call wrtvdp
+	call topoint
 	pop de
 	pop bc
 	pop hl
 	ld a,c
 	cp 8
-	jr z,vf1
+	jp z,vf1
 	cp 4
-	jr nz,vm2
+	jp nz,vm2
 	dec hl
-	jr vg1
+	jp vg1
+vmbad:	pop hl
+	scf
+	ret
+; The command, and register 44 again and again from then on
+topoint:
+	ld hl,BLK
+	call command
+	ld b,0ACh
+	ld c,17
+	jp wrtvdp
+; HL points across
+width:
+	ld a,(SCRMOD)
+	and 7			; (6 and 7)
+	cp 6
+	ld hl,256
+	ret c
+	inc h
+	ret
+; DE is less than 0 by the points of a line that are off the screen
+vclip:	push de
+	ld e,0
+	exx
+	pop hl
+	ld de,(BLK+8)
+	ex de,hl
+	add hl,de		; the points that are on it
+	ld a,h
+	or l
+	jr z,vc9		; (none, or it all begins past the edge)
+	bit 7,h
+	jr nz,vc9
+	ex de,hl
+	xor a
+	sub l
+	ld l,a
+	sbc a,a
+	sub h
+	ld h,a			; and those that aren't
+	ld bc,(BLK+10)
+	ld (BLK+8),de
+	exx
+	call getpt
+	ld (BLK+12),a
+	push hl
+	push de
+	push bc
+	call topoint
+	pop bc
+	pop de
+	pop hl
+	exx
+	push de
+	jr vc2
+vc1:	exx
+	call tready
+	jr nc,vc8
+	call getpt
+	out (VDPIND),a
+	exx
+vc2:	dec de
+	ld a,d
+	or e
+	jr nz,vc1
+	push hl
+vc3:	exx
+	call getpt
+	exx
+	dec hl
+	ld a,h
+	or l
+	jr nz,vc3
+	pop hl
+	dec bc
+	pop de
+	ld a,b
+	or c
+	jr z,vc9
+	push de
+	inc de
+	jr vc2
+vc8:	pop de
+vc9:	exx
+	or a
+	ret
+; Carry when the chip's ready for a point, and none when it's done with the command
+tready:
+	ld a,2
+	call vdpsta
+	rlca
+	ret c
+	bit 1,a
+	jr nz,tready
+	or a
+	ret
+; A the next point: D is the byte, turned, and E how many of its bits are left
+getpt:
+	ld a,e
+	or a
+	jr nz,gp1
+	ld d,(hl)
+	inc hl
+	ld e,8
+gp1:	ld a,e
+	sub c
+	ld e,a
+	push bc
+	ld b,c
+	ld a,d
+gp2:	rlca
+	djnz gp2
+	ld d,a
+	pop bc
+	and b
+	ret
 ; A byte a point: 64 of them at a time without interrupts
 vf1:	call status2
 	ld bc,4000h+VDPIND
@@ -323,7 +467,7 @@ vg3:	in a,(VDPREG)
 	out (VDPIND),a
 	djnz vg2
 	call status0
-	jr vg1
+	jp vg1
 vm8:	call status0
 	or a
 	ret
