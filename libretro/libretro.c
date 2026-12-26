@@ -31,6 +31,9 @@ static retro_input_state_t input_state_cb;
 static retro_log_printf_t logger;
 
 static struct Msx msx;
+#ifdef MSX_DEBUG
+time_t debugTime(void);
+#endif
 static bool loaded;
 static bool gameOnDisk, gameOnTape;
 static uint32_t firstDisk;  // the CRC-32 of the disk the game started with
@@ -1398,8 +1401,12 @@ static void setBiosFor(const char* path) {
 		(gameOnDisk && !msxDiskWantsMsx(firstDisk)) || (gameOnTape && msxTapeWantsMsx2(tapesCrc())) || cartForMsx2(path) || (!gameOnDisk && !gameOnTape && msxCartSetWantsMsx2(msx.cart[0].crc)) || msxWantsAudio(msx.cart[0].crc) ||
 		(!gameOnDisk && !gameOnTape && msx.cart[0].usesDisk && !optionIs(environ_cb, "arq_msx_drive", "disabled") && wantsUnit()) ||  // (an MSX has no slot for a drive and the FM unit)
 		(dot && !strcasecmp(dot, ".mx2"));
-	// The MSX2's clock starts at the player's
+	// The MSX2's clock starts at the player's, or for the debugger where every run has it
+#ifdef MSX_DEBUG
+	time_t const now = debugTime();
+#else
 	time_t const now = time(NULL);
+#endif
 	const struct tm* const t = localtime(&now);
 	if (t) {
 		int const date[7] = { t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, t->tm_wday, t->tm_hour, t->tm_min, t->tm_sec > 59 ? 59 : t->tm_sec };

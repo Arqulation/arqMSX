@@ -604,11 +604,11 @@ static uint32_t refreshCycles(uint16_t pc) {
 #define r800 (msx->t.r800)
 #define Z80_R800
 #define Z80_STEP(n) step(&msx->t, n)
-#define Z80_READ(address) msxBusRead(msx, (uint16_t) (address))
+#define Z80_READ(address) cpuRead(msx, (uint16_t) (address))
 #define Z80_FETCH(address) msxBusRead(msx, (uint16_t) (address))
-#define Z80_WRITE(address, data) msxBusWrite(msx, (uint16_t) (address), (uint8_t) (data))
-#define Z80_IN(address) msxPortRead(msx, (uint8_t) (address))
-#define Z80_OUT(address, data) msxPortWrite(msx, (uint8_t) (address), (uint8_t) (data))
+#define Z80_WRITE(address, data) cpuWrite(msx, (uint16_t) (address), (uint8_t) (data))
+#define Z80_IN(address) cpuIn(msx, (uint8_t) (address))
+#define Z80_OUT(address, data) cpuOut(msx, (uint8_t) (address), (uint8_t) (data))
 #define R800_ACCESS(address, fresh) accessCycles(address, fresh)
 #define R800_IO(address) portCycles((uint8_t) (address))
 #define R800_REFRESHES(pc) refreshCycles(pc)
@@ -631,6 +631,7 @@ void turboRun(struct Msx* o) {
 			t->cpu.ei = 0;
 			continue;
 		}
+		debugInstruction(o);
 		z80Instruction();
 	}
 }

@@ -94,6 +94,7 @@ This makes `arq_msx_libretro.so`. `-DARQ_MSX_APP=ON` builds the app too.
   (`tests/msxrun.c` lists what it can do).
 - `cartguess` checks the guess for unknown cartridges against the known ones.
 - `coretest` drives the libretro core and checks that save states replay exactly.
+- `msxdebug` is a debugger for MSX programs and runs scripts ([docs/DEBUGGER.md](docs/DEBUGGER.md)).
 
 ## Licence
 

@@ -29,6 +29,39 @@ static inline void msxBusWrite(struct Msx* o, uint16_t address, uint8_t v) {
 	}
 }
 
+// What the processors do on the bus. The debugger (debug/msxdebug.c), and only it, is built with MSX_DEBUG and told
+// of each access, and before each instruction
+#ifdef MSX_DEBUG
+enum { DEBUG_READ, DEBUG_WRITE, DEBUG_IN, DEBUG_OUT };
+void debugInstruction(struct Msx*);
+void debugAccess(struct Msx*, int what, uint16_t address, uint8_t v);
+#else
+#define debugInstruction(o) ((void) 0)
+#define debugAccess(o, what, address, v) ((void) 0)
+#endif
+
+static inline uint8_t cpuRead(struct Msx* o, uint16_t address) {
+	uint8_t const v = msxBusRead(o, address);
+	debugAccess(o, DEBUG_READ, address, v);
+	return v;
+}
+
+static inline void cpuWrite(struct Msx* o, uint16_t address, uint8_t v) {
+	debugAccess(o, DEBUG_WRITE, address, v);
+	msxBusWrite(o, address, v);
+}
+
+static inline uint8_t cpuIn(struct Msx* o, uint8_t port) {
+	uint8_t const v = msxPortRead(o, port);
+	debugAccess(o, DEBUG_IN, port, v);
+	return v;
+}
+
+static inline void cpuOut(struct Msx* o, uint8_t port, uint8_t v) {
+	debugAccess(o, DEBUG_OUT, port, v);
+	msxPortWrite(o, port, v);
+}
+
 void turboPower(struct Msx*);
 void turboReset(struct Msx*);
 void turboLoaded(struct Msx*, int32_t frame);

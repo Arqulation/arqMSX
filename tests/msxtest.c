@@ -6,6 +6,7 @@
 // with the opcode wait (Zilog's counts and one for each opcode byte fetched), the interrupt's, the slots,
 // the 8255, the keyboard and joysticks, each mapper's banks, and save states filled with random bytes.
 #include "../src/msx/msx.c"
+#include "../debug/z80dis.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -1700,6 +1701,56 @@ static void gun(void) {
 	CHECK(!msxLight(&o));
 }
 
+// The debugger's disassembler: each instruction as long as the processor has it, and some of them as text
+static void disassembler(void) {
+	static const uint8_t prefixes[7][2] = { { 0 }, { 0xCB }, { 0xED }, { 0xDD }, { 0xFD }, { 0xDD, 0xCB }, { 0xFD, 0xCB } };
+	char text[64];
+	for (int kind = 0; kind < 7; kind++) {
+		for (int code = 0; code < 256; code++) {
+			uint8_t b[4] = { 0 };
+			int at = 0;
+			for (int i = 0; i < 2 && prefixes[kind][i]; i++) {
+				b[at++] = prefixes[kind][i];
+			}
+			b[kind >= 5 ? 3 : at] = (uint8_t) code;
+			int const size = z80Disassemble(b, 0x100, text, sizeof(text));
+			bool const prefix = kind < 5 && (kind == 0 || kind > 2) && (code == 0xCB || code == 0xDD || code == 0xED || code == 0xFD);
+			if (prefix || !strncmp(text, "jp", 2) || !strncmp(text, "call", 4) || !strncmp(text, "r", 1) || !strncmp(text, "mul", 3)) {
+				if (prefix || strncmp(text, "r", 1) || !strncmp(text, "ret", 3) || !strncmp(text, "rst", 3)) {
+					continue;  // (it goes elsewhere, or isn't a Z80's)
+				}
+			}
+			fresh();
+			memcpy(o.m.ram + MSX_RAM_AT(0x100), b, 4);
+			o.m.cpu.pc = 0x100, o.m.cpu.sp = 0xE000;
+			o.m.cpu.hl.word = o.m.cpu.ix.word = o.m.cpu.iy.word = 0x2000, o.m.cpu.de.word = 0x3000;
+			o.m.cpu.bc.word = text[0] == 'i' || text[0] == 'o' ? 0x0100 : 1;
+			z80Instruction();
+			if (o.m.cpu.pc - 0x100 != size) {
+				printf("%02X %02X %02X %02X: %s is %d long, not %d\n", b[0], b[1], b[2], b[3], text, o.m.cpu.pc - 0x100, size);
+				failures++;
+			}
+		}
+	}
+	static const struct { uint8_t b[4]; const char* text; } known[] = {
+		{ { 0x3E, 0x12 }, "ld a,12h" }, { { 0x21, 0x34, 0x12 }, "ld hl,1234h" }, { { 0x18, 0xFE }, "jr 0100h" }, { { 0x20, 0x02 }, "jr nz,0104h" },
+		{ { 0xDD, 0x36, 0xFF, 0x12 }, "ld (ix-01h),12h" }, { { 0xFD, 0x66, 0x05 }, "ld h,(iy+05h)" }, { { 0xDD, 0x26, 0x12 }, "ld ixh,12h" },
+		{ { 0xDD, 0x75, 0x01 }, "ld (ix+01h),l" }, { { 0xDD, 0x7C }, "ld a,ixh" }, { { 0xDD, 0xE9 }, "jp (ix)" }, { { 0xDD, 0xEB }, "ex de,hl" },
+		{ { 0xDD, 0xCB, 0x02, 0x46 }, "bit 0,(ix+02h)" }, { { 0xFD, 0xCB, 0x02, 0xC0 }, "set 0,(iy+02h),b" }, { { 0xCB, 0x37 }, "sll a" },
+		{ { 0xED, 0xB0 }, "ldir" }, { { 0xED, 0xA3 }, "outi" }, { { 0xED, 0xBB }, "otdr" }, { { 0xED, 0xAA }, "ind" }, { { 0xED, 0xB1 }, "cpir" },
+		{ { 0xED, 0x5B, 0x34, 0x12 }, "ld de,(1234h)" }, { { 0xED, 0x73, 0x34, 0x12 }, "ld (1234h),sp" }, { { 0xED, 0x5E }, "im 2" },
+		{ { 0xED, 0x4D }, "reti" }, { { 0xED, 0x79 }, "out (c),a" }, { { 0xED, 0x57 }, "ld a,i" }, { { 0xD3, 0x98 }, "out (98h),a" },
+		{ { 0xED, 0xC1 }, "mulub a,b" }, { { 0xED, 0xC3 }, "muluw hl,bc" }, { { 0xF5 }, "push af" }, { { 0x08 }, "ex af,af'" }, { { 0xFE, 0x0D }, "cp 0Dh" },
+	};
+	for (unsigned i = 0; i < sizeof(known) / sizeof(*known); i++) {
+		z80Disassemble(known[i].b, 0x100, text, sizeof(text));
+		if (strcmp(text, known[i].text)) {
+			printf("%s, not %s\n", text, known[i].text);
+			failures++;
+		}
+	}
+}
+
 int main(void) {
 	devices();
 	cbios();
@@ -1710,6 +1761,7 @@ int main(void) {
 	hard();
 	gun();
 	msx2();
+	disassembler();
 	timing();
 	ports();
 	mappers();

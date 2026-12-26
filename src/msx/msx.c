@@ -955,12 +955,12 @@ void msxPortWrite(struct Msx* o, uint8_t port, uint8_t v) {
 #define z80 (msx->m.cpu)
 #define Z80_CLOCKS (msx->z80Clocks)
 #define Z80_STEP(n) (msx->m.clock += (int32_t) (n) * Z80_CLOCKS)
-#define Z80_READ(address) msxBusRead(msx, (uint16_t) (address))
+#define Z80_READ(address) cpuRead(msx, (uint16_t) (address))
 // Every opcode fetch waits a clock (the MSX standard's one wait in the M1 cycle)
 #define Z80_FETCH(address) (msx->m.clock += Z80_CLOCKS, msxBusRead(msx, (uint16_t) (address)))
-#define Z80_WRITE(address, data) msxBusWrite(msx, (uint16_t) (address), (uint8_t) (data))
-#define Z80_IN(address) msxPortRead(msx, (uint8_t) (address))
-#define Z80_OUT(address, data) msxPortWrite(msx, (uint8_t) (address), (uint8_t) (data))
+#define Z80_WRITE(address, data) cpuWrite(msx, (uint16_t) (address), (uint8_t) (data))
+#define Z80_IN(address) cpuIn(msx, (uint8_t) (address))
+#define Z80_OUT(address, data) cpuOut(msx, (uint8_t) (address), (uint8_t) (data))
 #include "z80.inc"
 
 void msxRunFrame(struct Msx* o) {
@@ -1029,6 +1029,7 @@ void msxRunFrame(struct Msx* o) {
 				}
 				m->clock += Z80_CLOCKS;
 			}
+			debugInstruction(o);
 			z80Instruction();
 		}
 		vdpRunTo(o, m->clock < frame ? m->clock : frame);

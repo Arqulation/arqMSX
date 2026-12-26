@@ -1,0 +1,63 @@
+-- The debugger on a program of its own, in the RAM of a machine with no game: C-BIOS, so no other files
+c 60
+expect frame == .60
+regs
+slots
+-- ld b,3 / ld hl,D000 / loop: ld (hl),b / inc hl / call sub / djnz loop / out (A0),a / halt loop
+e C000 06 3 21 0 D0 70 23 cd 20 c0 10 f9 d3 a0 18 fe
+-- sub: ld a,(D100) / inc a / ld (D100),a / ret
+e C020 3a 0 d1 3c 32 0 d1 c9
+e D100 0
+set pc C000
+set sp F000
+set iff 0
+d C000 9
+expect [C000] == 6 && {C003} == D000
+s 2
+expect pc == C005 && hl == D000 && b == 3
+n
+n
+n
+expect pc == C00A && a == 1 && [D000] == 3
+-- into the routine and out of it
+s 5
+expect pc == C023 && sp == EFFE
+out
+expect pc == C00A && a == 2
+b C020 if b == 1
+bl
+c 5
+expect pc == C020 && b == 1 && [D100] == 2
+back 4
+bd all
+w D001:D0FF
+w D100 if value == 3
+c 5
+expect addr == D100 && value == 3 && pc == C027
+bd all
+out A0
+do 4 set d 55; c 1
+c 5
+expect d == 55
+bd all
+-- if and repeat
+set bc 0
+repeat 3 set b b + 1; set c c + 2
+expect bc == 306
+if b == 3 set b 7; set c 1
+if b == 3 set b 8
+expect bc == 701
+-- a key and typing. loop: ld a,8 / out (AA),a / in a,(A9) / ld (D200),a / jr loop
+e C100 3e 8 d3 aa db a9 32 0 d2 18 f5
+set pc C100
+c 1
+expect [D200] == FF
+key space 4
+c 3
+expect [D200] == FE
+c 4
+expect [D200] == FF
+type " "
+c 3
+expect [D200] == FE
+q
