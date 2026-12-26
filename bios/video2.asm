@@ -453,8 +453,7 @@ clrspr2:
 	ld de,-512
 	add hl,de
 	ld bc,512
-	ld a,(FORCLR)
-	and 0Fh
+	ld a,(FORCLR)		; (all of it: FFh puts those that aren't used 32 points to the left)
 	call filvrm
 	ld hl,(ATRBAS)
 	call setwrt
