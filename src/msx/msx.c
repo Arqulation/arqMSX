@@ -1428,6 +1428,17 @@ void msxUnload(struct Msx* o) {
 	}
 }
 
+// C-BIOS knows of no 50 Hz: where it clears the VDP's later registers at the start (FFE7h to FFF6h), one from Europe sets
+// register 9's bit in the same number of bytes
+static void cbiosRate(struct Msx* o) {
+	static const uint8_t clear[14] = { 0x3E, 0x00, 0x21, 0xE7, 0xFF, 0x77, 0x11, 0xE8, 0xFF, 0x01, 0x0F, 0x00, 0xED, 0xB0 };
+	static const uint8_t with50[14] = { 0x21, 0xF6, 0xFF, 0xAF, 0x06, 0x0E, 0x77, 0x2B, 0x10, 0xFC, 0x36, 0x02, 0x2B, 0x77 };
+	uint8_t* const at = o->bios + 0xF89;
+	if (!memcmp(at, clear, sizeof(clear)) || !memcmp(at, with50, sizeof(with50))) {
+		memcpy(at, o->pal ? with50 : clear, sizeof(clear));
+	}
+}
+
 void msxReset(struct Msx* o) {
 	struct MsxMachine* const m = &o->m;
 	msx = o;
@@ -1438,6 +1449,7 @@ void msxReset(struct Msx* o) {
 	if (o->msx2) {
 		// (Its BIOS sets the VDP to 50 or 60 Hz by bit 7 of this byte, which is what tells the regions' machines apart)
 		o->bios[0x2B] = (uint8_t) ((o->bios[0x2B] & 0x7F) | (o->pal ? 0x80 : 0));
+		cbiosRate(o);
 		msxVdp2Power(o);
 		o->m2.vdp.v9958 = o->plus;
 		o->m2.subslots = 0;
