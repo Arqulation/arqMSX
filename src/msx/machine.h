@@ -137,6 +137,14 @@ static inline uint8_t unitVector(const struct Msx* o) {
 	return !msxHasUnit(o) ? 0xFF : o->u.ready ? o->u.vector : o->u.otherVector;
 }
 
+// The RS-232C interface (serial.c), at ports 80 to 87: when it's to be looked at next, its ports, and the frame over
+void serialPower(struct Msx*);
+void serialLoaded(struct Msx*);
+int32_t serialDue(struct Msx*);
+uint8_t serialIn(struct Msx*, uint8_t port);
+void serialOut(struct Msx*, uint8_t port, uint8_t v);
+void serialFrame(struct Msx*, int32_t frame);
+
 // The Graphics9000 (gfx.c), the same way: up to a clock of this frame, and when it's to be looked at next
 void gfxPower(struct Msx*);
 void gfxLoaded(struct Msx*, int32_t frame);
@@ -182,7 +190,7 @@ uint8_t portLines(struct Msx*, int n);
 
 // The interrupts beside the VDP's
 static inline bool otherIrq(const struct Msx* o) {
-	return (o->turbo && turboIrq(o)) || audioIrq(o) || moonIrq(o) || gfxIrq(o) || o->u.irq;
+	return (o->turbo && turboIrq(o)) || audioIrq(o) || moonIrq(o) || gfxIrq(o) || o->u.irq || o->s.irq;
 }
 
 #endif

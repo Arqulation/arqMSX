@@ -91,6 +91,8 @@ the controller.
 - [x] The pause key: the keyboard's, or a pad button given it
 - [x] MIDI out, the FS-A1GT's and Philips's Music Module's, given to a frontend that has a MIDI output (RetroArch)
 - [x] MIDI out in the app, on Linux
+- [x] RS-232C, with a modem that calls over the network. (The makers' own modems, with their chips, aren't there:
+      F79F7C07, 97937A6D and the disks that came with them want those)
 - [x] A debugger, which runs scripts too: breakpoints, watches on memory and ports, and the last instructions
       (msxdebug, docs/DEBUGGER.md)
 - [ ] MIDI out in the app on Android, and the FS-A1GT's own software. (The PCM's recording needs a microphone: three disks in the set

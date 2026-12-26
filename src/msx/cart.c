@@ -25,7 +25,7 @@ static const struct Known known[] = {
 static const char* const typeNames[CART_TYPES] = {
 	"none", "plain", "ascii8", "ascii16", "ascii8_sram", "ascii16_sram", "konami", "konami_scc", "konami_sram", "konami_dac",
 	"fixed15", "bank4045", "halves", "bank8000", "bank8000_2", "bank0000", "multi_25", "multi_80", "multi_90", "multi_126", "write_once",
-	"swapped", "scrambled", "fmpac", "ascii16x", "flash_scc", "ide", "sound", "office", "fm_unit",
+	"swapped", "scrambled", "fmpac", "ascii16x", "flash_scc", "ide", "sound", "office", "fm_unit", "rs232c",
 };
 
 const char* cartTypeName(enum CartType type) {
@@ -183,6 +183,7 @@ static bool sizeFits(enum CartType type, uint32_t size) {
 	case CART_IDE: return size == 0x10000 || size == 0x20000;
 	case CART_OFFICE: return size == 0x100000;
 	case CART_UNIT: return size == 0x4000 || size == 0x8000;
+	case CART_SERIAL: return size == 0x2000 || size == 0x4000;
 	default: return size >= 0x8000 && size <= 256 * 0x4000;
 	}
 }
@@ -490,6 +491,8 @@ const uint8_t* cartBlock(const struct Cart* c, const struct CartState* s, unsign
 		return !middle || (block == 3 && (s->bank[3] & 0x80)) ? NULL : rom8(c, s->bank[n] & 0x7F);
 	case CART_UNIT:  // (the 8 KB with the registers in are read the slow way)
 		return block == 0 || block == 2 ? c->rom + ((block * 0x2000u) & (c->size - 1)) : NULL;
+	case CART_SERIAL:
+		return block == 2 || block == 3 ? c->rom + (((block & 1) * 0x2000u) & (c->size - 1)) : NULL;
 	case CART_FMPAC:  // (these too)
 		return block != 2 || pacRam(s) ? NULL : rom16(c, s->bank[0], block);
 	case CART_SOUND:

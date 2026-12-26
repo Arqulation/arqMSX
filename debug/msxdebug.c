@@ -1260,6 +1260,8 @@ int main(int argc, char** argv) {
 		default: return usage();
 		}
 	}
+	// (What it has said is there even if it's killed)
+	setvbuf(stdout, NULL, _IOLBF, 0);
 	(void) addSource(stdin, NULL, 1);
 	if (script) {
 		FILE* const f = fopen(script, "r");
@@ -1304,9 +1306,17 @@ int main(int argc, char** argv) {
 		run = RUN_STEPS, runSteps = 1, runFrame = ~0u;
 	}
 	for (;; frame++) {
+		uint64_t const before = instructions;
 		retro_run();
 		if (*savePath) {
 			saveState();
+		}
+		// Halted all through the frame there was no instruction to stop before
+		if (o && instructions == before && (interrupted || run != RUN_ON || frame + 1 >= runFrame)) {
+			interrupted = 0;
+			snprintf(reason, sizeof(reason), "the processor is halted");
+			then = NULL;
+			prompt();
 		}
 	}
 }

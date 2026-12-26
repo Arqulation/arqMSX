@@ -5,6 +5,7 @@
 #include "libretro.h"
 #include "files.h"
 #include "keys.h"
+#include "modem.h"
 #include "options.h"
 #include "osk.h"
 #include "patch.h"
@@ -215,6 +216,11 @@ static struct retro_core_option_v2_definition optionDefinitions[] = {
 		"Holds Ctrl as a game on disk starts, which frees the memory kept for a second drive. Auto: for games known "
 		"to need it. On: for another that asks for Ctrl at power on or reset, or runs out of memory. Applies on Restart.",
 		NULL, "media", { { "auto", "Auto" }, { "enabled", "On" }, { "disabled", "Off" }, { NULL, NULL } }, "auto" },
+	{ "arq_msx_modem", "RS-232C Modem", NULL,
+		"An RS-232C interface in a free slot with a modem on it, to call bulletin boards over the network from a terminal "
+		"program: ATDT and the board's address, with :port if it has one. The interface needs its ROM, RS232.ROM, in the "
+		"system folder. While this is on, a program on the MSX can connect to any address. Applies on Restart.",
+		NULL, "link", SWITCH_VALUES, "disabled" },
 	{ "arq_msx_sprite_limit", "Sprite Limit", NULL,
 		"The video chip shows at most 4 sprites on a line, or 8 in most MSX2 games, so crowded scenes flicker. None draws "
 		"them all, against the hardware: a few games hide things with the limit, and those will show.",
@@ -243,6 +249,7 @@ static struct retro_core_option_v2_category categories[] = {
 	{ "input", "Input", "What controller 1 is." },
 	{ "input_keys", "Input: Keys", "The keys controller 1's other buttons press." },
 	{ "input_guns", "Input: Light Guns and Mice", "How a light gun is aimed." },
+	{ "link", "Link", "A modem to call bulletin boards with." },
 	{ "media", "Media and Saves", "The cartridge in the slot, tapes and the floppy drive." },
 	{ "advanced", "Advanced", "Switches to mute sound channels, for ripping music." },
 	{ NULL, NULL, NULL },
@@ -918,6 +925,9 @@ static void midiSilence(void) {
 	midiUsed = 0;
 }
 
+static void modemBefore(void);
+static void modemAfter(void);
+
 void retro_run(void) {
 	input_poll_cb();
 	bool updated = false;
@@ -929,7 +939,14 @@ void retro_run(void) {
 		cheatsApply();
 	}
 	bool const pal = msx.pal;
+	bool const serial = msxHasSerial(&msx);
+	if (serial) {
+		modemBefore();
+	}
 	msxRunFrame(&msx);
+	if (serial) {
+		modemAfter();
+	}
 	for (int i = 1; i < FAST_FRAMES && msx.fastTape && msxTapeRuns(&msx); i++) {
 		msxRunFrame(&msx);
 	}
@@ -1251,6 +1268,48 @@ static void insertUnit(bool in) {
 	}
 }
 
+// The RS-232C interface, the same way
+static void insertSerial(bool in) {
+	static const char* const names[] = { "RS232.ROM", "rs232.rom" };
+	if (msxHasSerial(&msx)) {
+		if (!in) {
+			cartUnload(&msx.cart[msx.cart[1].type == CART_SERIAL]);
+			modemReset();
+		}
+		return;
+	}
+	modemReset();
+	int const slot = msx.cart[1].type == CART_NONE && (!msx.disk || msx.msx2) ? 1 : msx.cart[0].type == CART_NONE ? 0 : -1;
+	for (size_t i = 0; in && slot >= 0 && i < sizeof(names) / sizeof(*names); i++) {
+		size_t size = 0;
+		uint8_t* const rom = arqSystemFile(environ_cb, names[i], &size);
+		// (Some copies have a little after its 16 KB)
+		size = size > 0x4000 && size < 0x5000 ? 0x4000 : size;
+		bool const good = rom && size > 2 && rom[0] == 'A' && rom[1] == 'B' && msxInsert(&msx, slot, rom, size, CART_SERIAL);
+		free(rom);
+		if (good) {
+			return;
+		}
+		cartUnload(&msx.cart[slot]);
+	}
+	if (in && logger) {
+		logger(RETRO_LOG_WARN, slot < 0 ? "arqMSX: no slot is free for the RS-232C interface\n" : "arqMSX: no RS232.ROM in the system folder, so there's no modem\n");
+	}
+}
+
+// The modem's bytes for this frame, before it, and the ones it sent, after
+static void modemBefore(void) {
+	msx.serialInCount += (unsigned) modemReceive(msx.serialIn + msx.serialInCount, MSX_SERIAL - msx.serialInCount);
+	msx.serialCarrier = modemCarrier();
+}
+
+static void modemAfter(void) {
+	for (unsigned i = 0; i < msx.serialOutCount; i++) {
+		modemSend(msx.serialOut[i]);
+	}
+	modemFrame(msxFps(msx.pal), msxSerialReady(&msx));
+}
+
 // The slot whose cartridge has a battery: the game's, else the FM-PAC's
 static int savingSlot(void) {
 	return msx.cart[0].sramSize ? 0 : 1;
@@ -1490,6 +1549,7 @@ static void setMachine(const char* path) {
 	bool const in = sound && !strcmp(sound, "enabled") ? true : sound && !strcmp(sound, "disabled") ? false : gameOnDisk && msxWantsSoundCart(firstDisk);
 	msxSoundCart(&msx, !in || (!gameOnDisk && msx.cart[1].type != CART_NONE && msx.cart[1].type != CART_SOUND) ? -1 : gameOnDisk || gameOnTape ? 0 : 1);
 	insertUnit(wantsUnit());
+	insertSerial(optionIs(environ_cb, "arq_msx_modem", "enabled"));
 }
 
 // The game, from memory, a file or the first cartridge in an archive
@@ -1801,6 +1861,7 @@ bool retro_load_game_special(unsigned type, const struct retro_game_info* info, 
 }
 
 void retro_unload_game(void) {
+	modemReset();
 	midiSilence();
 	disksClose();
 	tapesClose();

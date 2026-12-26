@@ -60,4 +60,11 @@ expect [D200] == FF
 type " "
 c 3
 expect [D200] == FE
+-- halted for good, it still stops
+e C200 f3 76
+set pc C200
+c 3
+c 3
+expect pc == C202 && iff == 0
+s
 q

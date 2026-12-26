@@ -29,7 +29,7 @@ if(NOT EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/arqulators/CMakeLists.txt)
 endif()
 add_subdirectory(arqulators)
 
-set(ARQ_MSX_SOURCES src/msx/msx.c src/msx/turbo.c src/msx/audio.c src/msx/moon.c src/msx/unit.c src/msx/gfx.c src/msx/port.c src/msx/tape.c src/msx/cart.c src/msx/flash.c src/msx/ide.c)
+set(ARQ_MSX_SOURCES src/msx/msx.c src/msx/turbo.c src/msx/audio.c src/msx/moon.c src/msx/unit.c src/msx/serial.c src/msx/gfx.c src/msx/port.c src/msx/tape.c src/msx/cart.c src/msx/flash.c src/msx/ide.c)
 set(ARQ_MSX_PARTS arqulators-z80 arqulators-tms9918 arqulators-v9938 arqulators-v9990 arqulators-ay8910 arqulators-opl arqulators-opl4 arqulators-opll arqulators-opm arqulators-scc arqulators-floppy arqulators-tape arqulators-common m)
 add_library(arq_msx STATIC ${ARQ_MSX_SOURCES})
 target_include_directories(arq_msx PUBLIC src)
@@ -49,36 +49,43 @@ target_link_libraries(cartguess arq_msx)
 
 # The machine's own parts on programs made in the test
 enable_testing()
-add_executable(msxtest tests/msxtest.c src/msx/turbo.c src/msx/audio.c src/msx/moon.c src/msx/unit.c src/msx/gfx.c src/msx/port.c src/msx/tape.c src/msx/cart.c src/msx/flash.c src/msx/ide.c)
+add_executable(msxtest tests/msxtest.c src/msx/turbo.c src/msx/audio.c src/msx/moon.c src/msx/unit.c src/msx/serial.c src/msx/gfx.c src/msx/port.c src/msx/tape.c src/msx/cart.c src/msx/flash.c src/msx/ide.c)
 target_include_directories(msxtest PRIVATE src)
 target_link_libraries(msxtest arqulators-z80 arqulators-tms9918 arqulators-v9938 arqulators-v9990 arqulators-ay8910 arqulators-opl arqulators-opl4 arqulators-opll arqulators-opm arqulators-scc arqulators-floppy arqulators-tape arqulators-common m)
 add_test(NAME msx COMMAND msxtest)
 
 # The libretro core, with Arqulators' libretro pieces (core options, files) and RetroArch's archive reading
 # for games in a .zip or .7z
-add_library(arq_msx_libretro SHARED libretro/libretro.c libretro/tapes.c)
+add_library(arq_msx_libretro SHARED libretro/libretro.c libretro/tapes.c libretro/modem.c)
 if(ANDROID)
 	set_target_properties(arq_msx_libretro PROPERTIES OUTPUT_NAME arq_msx_libretro_android)
 endif()
-target_link_libraries(arq_msx_libretro arq_msx arqulators-disks arqulators-libretro arqulators-archive ZLIB::ZLIB m)
+set(THREADS_PREFER_PTHREAD_FLAG ON)
+find_package(Threads REQUIRED)
+target_link_libraries(arq_msx_libretro arq_msx Threads::Threads ${CMAKE_DL_LIBS} arqulators-disks arqulators-libretro arqulators-archive ZLIB::ZLIB m)
 set_target_properties(arq_msx_libretro PROPERTIES PREFIX "")
 target_link_options(arq_msx_libretro PRIVATE -Wl,--version-script=${ARQULATORS_LINK_SCRIPT} -Wl,--no-undefined)
 
 # The debugger: the core again, with its processors telling of what they do
 if(NOT ANDROID)
-	add_executable(msxdebug debug/msxdebug.c libretro/libretro.c libretro/tapes.c ${ARQ_MSX_SOURCES})
+	add_executable(msxdebug debug/msxdebug.c libretro/libretro.c libretro/tapes.c libretro/modem.c ${ARQ_MSX_SOURCES})
 	target_compile_definitions(msxdebug PRIVATE MSX_DEBUG)
 	target_include_directories(msxdebug PRIVATE src libretro)
-	target_link_libraries(msxdebug ${ARQ_MSX_PARTS} arqulators-disks arqulators-libretro arqulators-archive ZLIB::ZLIB)
+	target_link_libraries(msxdebug ${ARQ_MSX_PARTS} arqulators-disks arqulators-libretro arqulators-archive ZLIB::ZLIB Threads::Threads ${CMAKE_DL_LIBS})
 	add_test(NAME debugger COMMAND msxdebug -x ${CMAKE_CURRENT_SOURCE_DIR}/tests/debugger.txt)
 endif()
+
+# The modem, with a server of the test's own at the other end
+add_executable(modemtest tests/modemtest.c libretro/modem.c)
+target_link_libraries(modemtest Threads::Threads ${CMAKE_DL_LIBS})
+add_test(NAME modem COMMAND modemtest)
 
 # arq_msx, the standalone app: Arqulators' (arqulators/app) with the core linked in, named by app.cmake
 option(ARQ_MSX_APP "Build arq_msx, the standalone SDL2 app" OFF)
 if(ARQ_MSX_APP)
 	arqulators_app(arq_msx-app DESCRIPTOR ${CMAKE_CURRENT_SOURCE_DIR}/app.cmake
-		SOURCES libretro/libretro.c libretro/tapes.c app/hooks.c INCLUDES ${CMAKE_CURRENT_SOURCE_DIR}/libretro
-		LIBS arq_msx arqulators-disks arqulators-libretro)
+		SOURCES libretro/libretro.c libretro/tapes.c libretro/modem.c app/hooks.c INCLUDES ${CMAKE_CURRENT_SOURCE_DIR}/libretro
+		LIBS arq_msx Threads::Threads ${CMAKE_DL_LIBS} arqulators-disks arqulators-libretro)
 endif()
 
 # Drives the libretro core like a frontend and checks save states replay exactly

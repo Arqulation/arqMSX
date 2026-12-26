@@ -192,6 +192,10 @@ bool msxHasUnit(const struct Msx* o) {
 	return o->cart[0].type == CART_UNIT || o->cart[1].type == CART_UNIT;
 }
 
+bool msxHasSerial(const struct Msx* o) {
+	return o->cart[0].type == CART_SERIAL || o->cart[1].type == CART_SERIAL;
+}
+
 static inline bool hasMusic(const struct Msx* o) {
 	return (o->music && o->msx2) || msxHasFmPac(o);
 }
@@ -746,6 +750,9 @@ uint8_t msxPortRead(struct Msx* o, uint8_t port) {
 	if (gfxPort(o, port)) {
 		return gfxIn(o, port);
 	}
+	if ((port & 0xF8) == 0x80 && msxHasSerial(o)) {
+		return serialIn(o, port);
+	}
 	if (o->audio && (port & 0xFE) == 0x04) {
 		// The MIDI on Philips' cartridge, a 6850, which programs know it by: ready to send, and nothing has come
 		return port & 1 ? 0x00 : 0x02;
@@ -882,6 +889,11 @@ void msxPortWrite(struct Msx* o, uint8_t port, uint8_t v) {
 		}
 	}
 	switch (port) {
+	case 0x80: case 0x81: case 0x82: case 0x83: case 0x84: case 0x85: case 0x86: case 0x87:
+		if (msxHasSerial(o)) {
+			serialOut(o, port, v);
+		}
+		break;
 	case 0x01:
 		if (o->audio) {
 			msxMidiOut(o, m->clock, v);
@@ -970,6 +982,7 @@ void msxRunFrame(struct Msx* o) {
 	o->soundFrames = 0;
 	o->midiCount = 0;
 	o->paperCount = 0;
+	o->serialOutCount = 0;
 	o->frameClocks = frame;
 	o->z80Clocks = MSX_CPU - (o->tape && !(m->portC & 0x10) ? 0 : o->faster);  // (bit 4 clear has the tape turn)
 	if (o->turbo) {
@@ -994,6 +1007,10 @@ void msxRunFrame(struct Msx* o) {
 		}
 		if (msxHasUnit(o)) {
 			int32_t const next = unitDue(o);
+			o->runUntil = next < o->runUntil ? next : o->runUntil;
+		}
+		if (msxHasSerial(o)) {
+			int32_t const next = serialDue(o);
 			o->runUntil = next < o->runUntil ? next : o->runUntil;
 		}
 		if (o->gfx) {
@@ -1050,6 +1067,9 @@ void msxRunFrame(struct Msx* o) {
 	}
 	if (o->tape) {
 		tapeFrame(o, frame);
+	}
+	if (msxHasSerial(o)) {
+		serialFrame(o, frame);
 	}
 	portFrame(o, frame);
 	m->clock -= frame;
@@ -1417,6 +1437,7 @@ void msxReset(struct Msx* o) {
 	audioPower(o);
 	moonPower(o);
 	unitPower(o);
+	serialPower(o);
 	gfxPower(o);
 	tapePower(o);
 	cartReset(&o->cart[0], &m->cart[0]);
@@ -1514,8 +1535,12 @@ static size_t unitAt(const struct Msx* o) {
 	return gfxAt(o) + (o->gfx ? sizeof(struct MsxGfx) + GFX_PICTURES : 0);
 }
 
-static size_t tapeAt(const struct Msx* o) {
+static size_t serialAt(const struct Msx* o) {
 	return unitAt(o) + (msxHasUnit(o) ? sizeof(struct MsxUnit) : 0);
+}
+
+static size_t tapeAt(const struct Msx* o) {
+	return serialAt(o) + (msxHasSerial(o) ? sizeof(struct MsxSerial) : 0);
 }
 
 static size_t soundRamAt(const struct Msx* o) {
@@ -1585,6 +1610,9 @@ void msxSaveState(const struct Msx* o, uint8_t* out) {
 	}
 	if (msxHasUnit(o)) {
 		memcpy(out + unitAt(o), &o->u, sizeof(o->u));
+	}
+	if (msxHasSerial(o)) {
+		memcpy(out + serialAt(o), &o->s, sizeof(o->s));
 	}
 	if (o->tape) {
 		memcpy(out + tapeAt(o), &o->c, sizeof(o->c));
@@ -1717,6 +1745,10 @@ bool msxLoadState(struct Msx* o, const uint8_t* in, size_t size) {
 	if (msxHasUnit(o)) {
 		memcpy(&o->u, in + unitAt(o), sizeof(o->u));
 		unitLoaded(o);
+	}
+	if (msxHasSerial(o)) {
+		memcpy(&o->s, in + serialAt(o), sizeof(o->s));
+		serialLoaded(o);
 	}
 	if (o->tape) {
 		memcpy(&o->c, in + tapeAt(o), sizeof(o->c));

@@ -39,6 +39,7 @@ enum CartType {
 	CART_SOUND,           // no ROM: Konami's sound cartridge, 128 KB of RAM and the SCC-I
 	CART_OFFICE,         // Sony's and HAL's for Japanese writing: 8 KB banks, two more of 2 KB, and 16 KB on a battery at 0000
 	CART_UNIT,            // Yamaha's FM Sound Synthesizer Unit, SFG-01 or SFG-05: its ROM at 0000, 16 KB of it in both pages (unit.c)
+	CART_SERIAL,          // an RS-232C interface's, 16 KB or less at 4000 (serial.c). Only by being told
 	CART_TYPES,
 };
 

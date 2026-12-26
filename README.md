@@ -57,6 +57,17 @@ programs need it. It's put in for those known to, or by the Yamaha FM Unit optio
 few of them wait in BASIC for their command: `CALL FMVOICE`, `CALL RX` or `CALL MR`. The music keyboard that plugs into it isn't
 there, and nothing comes in by MIDI.
 
+## Calling a bulletin board
+
+With RS-232C Modem on, an RS-232C interface is in a free slot, with a modem whose telephone line is the network. It needs
+the interface's ROM, `RS232.ROM`, in the system folder. From BASIC, `CALL COMINI("0:8N1XHNNN",1200,1200,0)` and
+`CALL COMTERM` start the ROM's own terminal; a terminal program does as well. There:
+
+- `ATDT board.example.org` calls a board, `ATDT board.example.org:2300` one that isn't at Telnet's port.
+- `+++`, with a second of nothing before and after it, goes back to the modem; `ATH` then hangs up and `ATO` goes on.
+
+Nobody can call in. A program on the MSX can connect to any address while it's on, so it's off to start with.
+
 ## Graphics9000 and Moonsound
 
 Both cartridges are in for the programs known to use them, or by their options. The Graphics9000 has Yamaha's V9990, with

@@ -574,6 +574,82 @@ static void office(void) {
 	cartUnload(&o.cart[0]);
 }
 
+// The RS-232C interface: its ROM, the speed of bytes both ways, its interrupt and mask, a byte lost, its timer, and states
+static void serial(void) {
+	static uint8_t rom[0x4000] = { 'A', 'B', [0x3FFF] = 7 };
+	fresh();
+	CHECK(msxPortRead(&o, 0x81) == 0xFF && msxPortRead(&o, 0x82) == 0xFF);
+	CHECK(msxInsert(&o, 1, rom, sizeof(rom), CART_SERIAL) && msxHasSerial(&o));
+	msxPower(&o);
+	msxPortWrite(&o, 0xA8, 0xFA);
+	CHECK(msxBusRead(&o, 0x4000) == 'A' && msxBusRead(&o, 0x7FFF) == 7 && msxBusRead(&o, 0) == 0xFF);
+	CHECK(msxPortRead(&o, 0x82) == 0x3F);
+	o.serialCarrier = true;
+	CHECK(msxPortRead(&o, 0x82) == 0x3E);
+	// 1200 bits a second both ways, reset from whatever it was in, 8 bits, no parity, one stop bit
+	static const uint8_t setup[][2] = { { 0x87, 0x16 }, { 0x84, 96 }, { 0x87, 0x76 }, { 0x85, 96 }, { 0x85, 0 }, { 0x81, 0 }, { 0x81, 0 }, { 0x81, 0 }, { 0x81, 0x40 },
+		{ 0x81, 0x4E }, { 0x81, 0x27 } };
+	for (unsigned i = 0; i < sizeof(setup) / sizeof(*setup); i++) {
+		msxPortWrite(&o, setup[i][0], setup[i][1]);
+	}
+	CHECK(msxSerialReady(&o) && msxPortRead(&o, 0x81) == 0x85);
+	o.m.cpu.halt = 1, o.m.cpu.iff1 = 0;
+	msxRunFrame(&o);
+	// 120 bytes a second: two a frame, and what's written while one goes waits
+	msxPortWrite(&o, 0x80, 'a');
+	CHECK(msxPortRead(&o, 0x81) == 0x81);
+	msxPortWrite(&o, 0x80, 'b');
+	CHECK(msxPortRead(&o, 0x81) == 0x80);
+	int sent = (int) o.serialOutCount;
+	CHECK(sent == 1 && o.serialOut[0] == 'a');
+	msxRunFrame(&o);
+	CHECK(o.serialOutCount == 1 && o.serialOut[0] == 'b' && (msxPortRead(&o, 0x81) & 1));
+	for (int i = 0; i < 60; i++) {
+		o.serialIn[o.serialInCount++] = (uint8_t) (i + 1);
+	}
+	msxPortWrite(&o, 0x82, 0xFE);
+	int got = 0;
+	uint8_t* const state = malloc(msxStateSize(&o));
+	for (int i = 0; i < 30; i++) {
+		CHECK(!o.s.irq);
+		int32_t const at = o.m.clock;
+		msxRunFrame(&o);
+		CHECK(o.s.irq && at >= 0);
+		got = msxPortRead(&o, 0x80);
+		CHECK(!o.s.irq);
+		if (i == 10) {
+			msxSaveState(&o, state);
+			struct MsxSerial const kept = o.s;
+			memset(&o.s, 0x55, sizeof(o.s));
+			CHECK(msxLoadState(&o, state, msxStateSize(&o)) && !memcmp(&kept, &o.s, sizeof(kept)));
+		}
+	}
+	free(state);
+	// (Read once a frame of two bytes, half of them were lost, and it says so)
+	CHECK(got >= 58 && got <= 60 && (msxPortRead(&o, 0x81) & 0x10));
+	msxPortWrite(&o, 0x81, 0x37);
+	CHECK(!(msxPortRead(&o, 0x81) & 0x10));
+	// With RTS off, or masked, nothing
+	msxPortWrite(&o, 0x81, 0x07);
+	o.serialInAt = 0, o.serialInCount = 5;
+	msxRunFrame(&o), msxRunFrame(&o);
+	CHECK(o.serialInCount == 5 && !(msxPortRead(&o, 0x81) & 2));
+	msxPortWrite(&o, 0x82, 0xFF), msxPortWrite(&o, 0x81, 0x27);
+	msxRunFrame(&o);
+	CHECK(!o.s.irq && (msxPortRead(&o, 0x81) & 2));
+	// The timer: 10 ms from being set, and its count read
+	msxPortWrite(&o, 0x87, 0xB0), msxPortWrite(&o, 0x86, 0), msxPortWrite(&o, 0x86, 0x48);
+	CHECK(!(msxPortRead(&o, 0x82) & 0x40));
+	o.m.clock += (int32_t) (MSX_CRYSTAL / 200);
+	msxPortWrite(&o, 0x87, 0x80);
+	int count = msxPortRead(&o, 0x86);
+	count |= msxPortRead(&o, 0x86) << 8;
+	CHECK(count > 0x2380 && count < 0x2480 && !(msxPortRead(&o, 0x82) & 0x40));
+	o.m.clock += (int32_t) (MSX_CRYSTAL / 190);
+	CHECK(msxPortRead(&o, 0x82) & 0x40);
+	msxUnload(&o);
+}
+
 // Yamaha's FM unit: its ROM in both pages, a voice on the side it's sent to, a timer's interrupt and MIDI's by their vectors,
 // a byte each 320 microseconds, states, and nothing of it without the cartridge
 static void unit(void) {
@@ -1771,6 +1847,7 @@ int main(void) {
 	fmPac();
 	moon();
 	unit();
+	serial();
 	office();
 	gfx();
 	printer();

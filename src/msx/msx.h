@@ -215,6 +215,22 @@ struct MsxUnit {
 	uint8_t full, ready, irq, used;  // (ready: it's the YM2148 that interrupts)
 };
 
+// An RS-232C interface, saved after that with one in a slot (serial.c): the frame's start in clocks since power; when the byte
+// being sent has gone and the one coming is there (0: none); its 8251, the byte waiting there to be sent and the one that
+// has come; its 8253, whose counters are as the turbo R's; and the mask of its interrupt
+enum { MSX_SERIAL = 4096 };  // (more than goes either way in a frame)
+struct MsxSerial {
+	int64_t base, sentAt, comesAt;
+	uint8_t moded, sync, mode, command;  // whether its mode is set, and the synchronizing characters still to come
+	uint8_t data, full, received, coming, come, overrun, mask, irq;
+	struct {
+		int64_t from;
+		uint32_t count;
+		uint16_t latch;
+		uint8_t mode, bytes, latched, readHigh, writeHigh, low;
+	} counter[3];
+};
+
 // The cassette, saved after that: where it is, the clock it has got to and those until its next pulse; what it gives;
 // the times it was listened to in this frame and the last; and the frames BASIC has waited for a command
 struct MsxTape {
@@ -254,6 +270,7 @@ struct Msx {
 	struct MsxAudio a;
 	struct MsxTape c;
 	struct MsxUnit u;
+	struct MsxSerial s;
 	struct MsxDisk d;
 	// MSX-MUSIC's ROM, in slot 3: an MSX2 has it, with music set
 	uint8_t musicRom[0x4000];
@@ -314,6 +331,10 @@ struct Msx {
 	uint8_t printer;
 	uint8_t paper[MSX_PAPER];
 	unsigned paperCount;
+	// What's to come in by RS-232C and what the last frame sent, and whether there's a carrier; not part of a state
+	uint8_t serialIn[MSX_SERIAL], serialOut[MSX_SERIAL];
+	unsigned serialInAt, serialInCount, serialOutCount;
+	bool serialCarrier;
 	bool pauseKey;               // the turbo R's, which isn't among them: each press stops it or lets it go on
 	uint16_t muted;
 	// How loud each part of the sound is, in 256ths more or less than it is on the computer, and where: -256 the left, 0 the
@@ -386,6 +407,9 @@ bool msxWantsGfx(uint32_t crc);  // the Graphics9000
 bool msxWantsSlot2(uint32_t crc);
 // Whether one wants more than 64 KB, which an MSX2 has
 bool msxTapeWantsMsx2(uint32_t crc);
+// An RS-232C interface is in a slot (a cartridge inserted as CART_SERIAL); and whether its program is ready to talk (DTR)
+bool msxHasSerial(const struct Msx*);
+bool msxSerialReady(const struct Msx*);
 // Whether an MSX cartridge's RetroAchievements set was made on an MSX2 and looks for its BIOS's variables; the game
 // itself runs on either
 bool msxCartSetWantsMsx2(uint32_t crc);
