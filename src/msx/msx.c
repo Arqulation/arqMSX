@@ -1148,14 +1148,23 @@ void msxSetCbios(struct Msx* o) {
 	turboOff(o);
 }
 
-void msxSetOpenBios(struct Msx* o) {
+// The letters, the date, the picture's rate and the keyboard that it says it has: all 0 in Japan
+static void openBiosFrom(struct Msx* o, bool japanese) {
+	if (japanese) {
+		o->bios[0x2B] = o->bios[0x2C] = 0;
+	}
+}
+
+void msxSetOpenBios(struct Msx* o, bool japanese) {
 	setRom(o->bios, sizeof(o->bios), openBios, sizeof(openBios), 0xFF);
+	openBiosFrom(o, japanese);
 	o->msx2 = o->plus = false, o->cbios = true;
 	turboOff(o);
 }
 
-void msx2SetOpenBios(struct Msx* o) {
+void msx2SetOpenBios(struct Msx* o, bool japanese) {
 	setRom(o->bios, sizeof(o->bios), openBios2, sizeof(openBios2), 0xFF);
+	openBiosFrom(o, japanese);
 	setRom(o->subBios, 0x4000, openSub, sizeof(openSub), 0xFF);
 	o->msx2 = o->cbios = true, o->plus = false;
 	turboOff(o);

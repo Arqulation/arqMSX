@@ -123,7 +123,7 @@ GXPOS	equ 0FCB3h
 GYPOS	equ 0FCB5h
 RG8SAV	equ 0FFE7h
 MINROM	equ 0FFF7h
-BLK	equ 0F562h		; a command: SX, SY, DX, DY, NX, NY, the colour, the direction and itself
+BLK	equ LINWRK		; a command: SX, SY, DX, DY, NX, NY, the colour, the direction and itself
 ; Ports
 VDPPAL	equ 9Ah
 VDPIND	equ 9Bh
