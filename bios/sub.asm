@@ -1,0 +1,505 @@
+; arqMSX's open BIOS: an MSX2's sub-ROM
+; Copyright (c) 2026 Magnominus. SPDX-License-Identifier: GPL-2.0-or-later
+; Its entries are those of the MSX2 Technical Handbook's appendix 1, and of its appendix 3 the ones without a disk
+	include "work.asm"
+
+	org 0
+	db "CD"
+	dw 0,0,0,0,0
+	jp rdslt		; 000C: these are the main ROM's
+	db 0,0,0,0,0
+	jp wrslt		; 0014
+	db 0,0,0,0,0
+	jp calslt		; 001C
+	db 0,0,0,0,0
+	jp enaslt		; 0024
+	ds 38h-$,0
+; An interrupt while this ROM is in is the main ROM's all the same
+	push af
+	push iy
+	push ix
+	ex af,af'
+	push af
+	exx
+	push hl
+	push de
+	push bc
+	exx
+	ex af,af'
+	ld iy,(EXPTBL-1)
+	ld ix,0038h
+	call calslt
+	ex af,af'
+	exx
+	pop bc
+	pop de
+	pop hl
+	exx
+	pop af
+	ex af,af'
+	pop ix
+	pop iy
+	pop af
+	ei
+	ret
+	ds 89h-$,0C9h
+	jp grpbig		; 0089
+	ds 0C9h-$,0C9h
+	jp nvbxln		; 00C9
+	db 0
+	jp nvbxfl
+	db 0
+	jp chgmod		; 00D1
+	db 0
+	jp initxt
+	db 0
+	jp init32
+	db 0
+	jp inigrp
+	db 0
+	jp inimlt		; 00E1
+	db 0
+	jp settxt
+	db 0
+	jp sett32
+	db 0
+	jp setgrp
+	db 0
+	jp setmlt		; 00F1
+	db 0
+	jp clrspr
+	db 0
+	jp calpat
+	db 0
+	jp calatr
+	db 0
+	jp gspsiz		; 0101
+	db 0
+	jp letterat
+	db 0
+	jp nwrvrm
+	db 0
+	jp nrdvrm
+	db 0
+	jp chgclr		; 0111
+	db 0
+	jp clsany
+	db 0
+	ds 11Dh-$,0C9h
+	jp dspfnk
+	db 0
+	ds 12Dh-$,0C9h
+	jp wrtvdp
+	db 0
+	jp vdpsta		; 0131
+	db 0
+	ds 13Dh-$,0C9h
+	jp setpag
+	db 0
+	jp iniplt		; 0141
+	db 0
+	jp rstplt
+	db 0
+	jp getplt
+	db 0
+	jp setplt
+	db 0
+	ds 17Dh-$,0C9h
+	jp beep
+	db 0
+	jp prompt		; 0181
+	db 0
+	ds 191h-$,0C9h
+	jp bltvv
+	db 0
+	jp bltvm
+	db 0
+	jp bltmv
+	db 0
+	jp nodisk
+	db 0
+	jp nodisk
+	db 0
+	jp nodisk
+	db 0
+	jp nodisk
+	db 0
+	jp newpad		; 01AD
+	db 0
+	ds 1B5h-$,0C9h
+	jp chgmdp
+	db 0
+	ds 1F5h-$,0C9h
+	jp redclk
+	db 0
+	jp wrtclk
+	db 0
+
+	include "slots.asm"
+	include "video.asm"
+	include "video2.asm"
+	include "points2.asm"
+
+; --- What the main ROM does
+
+fnksb:	ld ix,00C9h
+	jr inmain
+dspfnk:	ld ix,00CFh
+	jr inmain
+beep:	ld ix,00C0h
+	jr inmain
+convert:
+	push ix
+	push iy
+	exx
+	push hl
+	push de
+	push bc
+	exx
+	ld ix,00ABh
+	ld iy,(EXPTBL-1)
+	call calslt
+	ei
+	exx
+	pop bc
+	pop de
+	pop hl
+	exx
+	pop iy
+	pop ix
+	ret
+prompt:	ld hl,(CSRY)
+	dec h
+	jr z,pm1
+	ld a,13
+	call putmain
+	ld a,10
+	call putmain
+pm1:	ld a,'O'
+	call putmain
+	ld a,'k'
+	call putmain
+	ld a,13
+	call putmain
+	ld a,10
+putmain:
+	ld ix,00A2h
+inmain:	ld iy,(EXPTBL-1)
+	call calslt
+	ei
+	ret
+
+chgmdp:
+	call chgmod
+	jp iniplt
+
+; --- Copies. HL is where the numbers are, in the order of the chip's registers
+
+bltvv:
+	ld de,BLK
+	ld bc,14
+	call toblk
+	ld a,(BLK+14)
+	and 0Fh
+	or 90h
+	ld (BLK+14),a
+	ld hl,BLK
+	call command
+	or a
+	ret
+; What's at HL to BLK, when it isn't there already
+toblk:
+	or a
+	push hl
+	sbc hl,de
+	pop hl
+	ret z
+	ld bc,15
+	ldir
+	ret
+
+; How many points of a screen are in a byte, as a shift in C, and what's one of them in B
+perbyte:
+	ld a,(SCRMOD)
+	ld bc,0F02h
+	cp 8
+	jr nz,pr1
+	ld bc,0FF08h
+	ret
+pr1:	cp 6
+	ld bc,0F04h
+	ret nz
+	ld bc,0302h
+	ret
+
+; A picture in memory, its width and height first, to the screen
+bltvm:
+	ld de,BLK
+	call toblk
+	ld hl,(BLK)
+	ld e,(hl)
+	inc hl
+	ld d,(hl)
+	inc hl
+	ld (BLK+8),de
+	ld c,(hl)
+	inc hl
+	ld b,(hl)
+	inc hl
+	ld (BLK+10),bc
+	ld a,d
+	or e
+	scf
+	ret z
+	ld a,b
+	or c
+	scf
+	ret z
+	push hl
+	call perbyte
+	ld a,(BLK+14)
+	and 0Fh
+	or 0B0h
+	ld (BLK+14),a
+	pop hl
+; The first point goes with the command, and the others each when the chip asks
+	push bc
+	call unpack
+	ld (BLK+12),a
+	pop bc
+	push hl
+	push bc
+	push de
+	ld hl,BLK
+	call command
+	ld b,0ACh		; register 44 again and again
+	ld c,17
+	call wrtvdp
+	pop de
+	pop bc
+	pop hl
+vm1:	ld a,2
+	call vdpsta
+	bit 0,a
+	jr z,vm9
+	rlca
+	jr nc,vm1
+	ld a,d			; (D is the byte, turned, and E how many of its bits are left)
+	push bc
+	call unpackon
+	pop bc
+	out (VDPIND),a
+	jr vm1
+vm9:	or a
+	ret
+; A the first point of the byte at HL, for perbyte's B and C
+unpack:
+	ld e,0
+unpackon:
+	ld a,e
+	or a
+	jr nz,uk1
+	ld d,(hl)
+	inc hl
+	ld e,8
+uk1:	ld a,e
+	sub c
+	ld e,a
+	push bc
+	ld a,d
+	ld b,c
+uk2:	rlca
+	djnz uk2
+	ld d,a
+	pop bc
+	and b
+	ret
+
+; From the screen to memory
+bltmv:
+	ld de,BLK
+	call toblk
+	ld hl,(BLK+4)
+	ld de,(BLK+8)
+	ld (hl),e
+	inc hl
+	ld (hl),d
+	inc hl
+	ld de,(BLK+10)
+	ld (hl),e
+	inc hl
+	ld (hl),d
+	inc hl
+	push hl
+	call perbyte
+	push bc
+	ld a,0A0h
+	ld (BLK+14),a
+	ld a,7
+	call vdpsta		; (what's left from before)
+	ld hl,BLK
+	call command
+	pop bc
+	pop hl
+	ld de,8			; D the byte, and E the bits it's short of
+vb1:	ld a,2
+	call vdpsta
+	rlca
+	jr c,vb2
+	bit 1,a
+	jr nz,vb1
+	jr vb9
+vb2:	ld a,7
+	call vdpsta
+	and b
+	push bc
+	push af
+	ld b,c
+	ld a,d
+vb3:	add a,a
+	djnz vb3
+	ld d,a
+	pop af
+	or d
+	ld d,a
+	pop bc
+	ld a,c
+	cp 8
+	jr nz,vb4
+	ld d,a
+vb4:	ld a,e
+	sub c
+	ld e,a
+	jr nz,vb1
+	ld (hl),d
+	inc hl
+	ld de,8
+	jr vb1
+vb9:	ld a,e
+	cp 8
+	ret z
+	ld b,e			; the last byte's points are on its left
+	ld a,d
+vb10:	add a,a
+	djnz vb10
+	ld (hl),a
+	or a
+	ret
+nodisk:	scf
+	ret
+
+; --- The mouse and the light pen
+
+newpad:
+	sub 12
+	jr c,np9		; no light pen
+	ld b,10h		; what's written to the ports for the first
+	ld c,0
+	cp 4
+	jr c,np1
+	sub 4
+	ld bc,6040h
+np1:	or a
+	jr z,mouse
+	dec a
+	ld hl,XSAVE
+	jr z,np2
+	ld hl,YSAVE
+	dec a
+	jr nz,np9
+np2:	ld a,(hl)
+	ret
+np9:	xor a
+	ret
+; Its two numbers, a half of each at a time as pin 8 goes up and down
+mouse:
+	di
+	ld a,15
+	out (PSGADR),a
+	in a,(PSGRD)
+	and 80h
+	or 0Fh
+	or c
+	ld c,a			; pin 8 down, and up with B's bit
+	ld a,b
+	and 30h
+	ld b,a
+	call half
+	push af
+	call halfdown
+	pop de
+	call join
+	neg
+	ld (XSAVE),a
+	call half
+	push af
+	call halfdown
+	pop de
+	call join
+	neg
+	ld (YSAVE),a
+	ei
+	ld a,0FFh
+	ret
+; D's low half on the left and A's on the right
+join:
+	and 0Fh
+	ld e,a
+	ld a,d
+	add a,a
+	add a,a
+	add a,a
+	add a,a
+	or e
+	ret
+half:	ld a,15
+	out (PSGADR),a
+	ld a,c
+	or b
+	jr hf1
+halfdown:
+	ld a,15
+	out (PSGADR),a
+	ld a,c
+hf1:	out (PSGWR),a
+	push bc
+	ld b,25
+hf2:	djnz hf2
+	pop bc
+	ld a,14
+	out (PSGADR),a
+	in a,(PSGRD)
+	and 0Fh
+	ret
+
+; --- The clock
+
+; Its register C, whose bits 4 and 5 are the block
+redclk:
+	call clkat
+	in a,(CLKDAT)
+	and 0Fh
+	ret
+wrtclk:
+	push af
+	call clkat
+	pop af
+	out (CLKDAT),a
+	ret
+clkat:
+	ld a,13
+	out (CLKADR),a
+	ld a,c
+	rrca
+	rrca
+	rrca
+	rrca
+	and 3
+	or 8
+	out (CLKDAT),a
+	ld a,c
+	and 0Fh
+	out (CLKADR),a
+	ret
+	ds 3FFFh-$,0FFh
+	db 0FFh

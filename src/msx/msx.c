@@ -1154,6 +1154,13 @@ void msxSetOpenBios(struct Msx* o) {
 	turboOff(o);
 }
 
+void msx2SetOpenBios(struct Msx* o) {
+	setRom(o->bios, sizeof(o->bios), openBios2, sizeof(openBios2), 0xFF);
+	setRom(o->subBios, 0x4000, openSub, sizeof(openSub), 0xFF);
+	o->msx2 = o->cbios = true, o->plus = false;
+	turboOff(o);
+}
+
 bool msxSetKanjiBasic(struct Msx* o, const uint8_t* rom, size_t size) {
 	o->hasKanjiBasic = rom && size == sizeof(o->kanjiBasic) && rom[0] == 'A' && rom[1] == 'B';
 	if (o->hasKanjiBasic) {

@@ -1,21 +1,25 @@
 #!/bin/sh
 # Copyright (c) 2026 Magnominus
 # SPDX-License-Identifier: GPL-2.0-or-later
-# Makes the BIOS, and src/msx/openbios.inc of it, which the core is built with. bios/build.sh ROM keeps the ROM too
+# Makes the BIOS, and src/msx/openbios.inc of it, which the core is built with. bios/build.sh FOLDER keeps the ROMs there
+# too: an MSX's main ROM, and an MSX2's main ROM and sub-ROM
 set -e
 cd "$(dirname "$0")"
-rom=${1:-$(mktemp)}
+to=${1:-$(mktemp -d)}
 python3 font.py > font.asm
-python3 ../tools/z80asm.py main.asm "$rom"
-python3 - "$rom" > ../src/msx/openbios.inc <<'P'
+python3 ../tools/z80asm.py main.asm "$to/open1.rom" MSX2=0
+python3 ../tools/z80asm.py main.asm "$to/open2.rom" MSX2=1
+python3 ../tools/z80asm.py sub.asm "$to/open2sub.rom" MSX2=1
+python3 - "$to" > ../src/msx/openbios.inc <<'P'
 import sys
-data = open(sys.argv[1], "rb").read()
-assert len(data) == 0x8000
-data = data.rstrip(b"\xff")
 print("// Made by bios/build.sh")
-print(f"static const uint8_t openBios[{len(data)}] = {{")
-for i in range(0, len(data), 32):
-    print("\t" + ",".join(str(b) for b in data[i:i + 32]) + ",")
-print("};")
+for name, rom, size in ("openBios", "open1", 0x8000), ("openBios2", "open2", 0x8000), ("openSub", "open2sub", 0x4000):
+    data = open(f"{sys.argv[1]}/{rom}.rom", "rb").read()
+    assert len(data) == size
+    data = data.rstrip(b"\xff")
+    print(f"static const uint8_t {name}[{len(data)}] = {{")
+    for i in range(0, len(data), 32):
+        print("\t" + ",".join(str(b) for b in data[i:i + 32]) + ",")
+    print("};")
 P
-[ -n "$1" ] || rm -f "$rom"
+[ -n "$1" ] || rm -r "$to"

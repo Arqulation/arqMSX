@@ -1,0 +1,210 @@
+; arqMSX's open BIOS: what an MSX2's main ROM has more than an MSX's
+; Copyright (c) 2026 Magnominus. SPDX-License-Identifier: GPL-2.0-or-later
+
+	include "video2.asm"
+	include "points2.asm"
+
+; --- The sub-ROM
+
+; IX is where in it; for SUBROM what IX was is on the stack
+subrom:
+	call extrom
+	pop ix
+	ret
+extrom:
+	push iy
+	ex af,af'
+	push af
+	exx
+	push hl
+	push de
+	push bc
+	exx
+	ex af,af'
+	ld iy,(EXBRSA-1)
+	call calslt
+	ei
+	ex af,af'
+	exx
+	pop bc
+	pop de
+	pop hl
+	exx
+	pop af
+	ex af,af'
+	pop iy
+	ret
+; Carry on screens 5 to 8
+chknew:
+	ld a,(SCRMOD)
+	cp 5
+	ccf
+	ret
+
+; --- The points of screens 5 to 8 behind the entries that screens 2 to 4 have
+
+scalxy2:
+	call chknew
+	jp c,scalbig
+	jp scalxy
+mapxyc2:
+	call chknew
+	jp c,mapbig
+	jp mapxyc
+setc2:
+	call chknew
+	jp c,setbig
+	jp setc
+readc2:
+	call chknew
+	jp c,readbig
+	jp readc
+nsetcx2:
+	call chknew
+	jp c,nsetbig
+	jp nsetcx
+rightc2:
+	call chknew
+	jp c,rightbig
+	jp rightc
+leftc2:
+	call chknew
+	jp c,leftbig
+	jp leftc
+upc2:
+	call chknew
+	jp c,upbig
+	jp upc
+tupc2:
+	call chknew
+	jp c,tupbig
+	jp tupc
+downc2:
+	call chknew
+	jp c,downbig
+	jp downc
+tdownc2:
+	call chknew
+	jp c,tdownbig
+	jp tdownc
+; (these two have something in A)
+grpprt2:
+	push af
+	call chknew
+	jr c,gr2
+	pop af
+	jp grpprt
+gr2:	pop af
+	jp grpbig
+setatr2:
+	push af
+	call chknew
+	jr c,sa2
+	pop af
+	jp setatr
+sa2:	pop af
+	ld (ATRBYT),a
+	or a
+	ret
+
+; The mouse and the light pen are the sub-ROM's
+gtpad2:
+	cp 8
+	jp c,gtpad
+	push ix
+	ld ix,01ADh
+	jp subrom
+
+; Where the character at column H, line L is with 80 columns
+wideadr:
+	ld b,a
+	ld a,80
+	sub b
+	inc a
+	srl a
+	add a,h
+	dec a
+	ld e,a			; the column on the screen
+	ld d,0
+	ld h,d
+	dec l
+	push de
+	add hl,hl
+	add hl,hl
+	add hl,hl
+	add hl,hl		; by 16
+	ld d,h
+	ld e,l
+	add hl,hl
+	add hl,hl		; by 64
+	add hl,de
+	pop de
+	add hl,de
+	ld de,(NAMBAS)
+	add hl,de
+	pop bc
+	pop de
+	ret
+
+; --- Power on
+
+cold2:
+	ld a,(EXPTBL)
+	ld (MINROM),a
+	call firstslot
+c21:	ld hl,0			; the sub-ROM starts with CD
+	push bc
+	call slotword
+	pop bc
+	ld hl,4443h
+	or a
+	sbc hl,de
+	jr z,c22
+	call nextslot
+	jr nz,c21
+	ld c,0
+c22:	ld a,c
+	ld (EXBRSA),a
+	ld a,6			; 128 KB of video memory
+	ld (MODE),a
+	ld hl,vdpstart
+	ld c,8
+c23:	push hl
+	ld b,(hl)
+	push bc
+	call wrtvdp
+	pop bc
+	pop hl
+	inc hl
+	inc c
+	ld a,c
+	cp 24
+	jr nz,c23
+; Where the picture is, as it's set in the clock's memory: across, then down
+	ld hl,0
+	ld c,20h
+	call clockat
+	cp 0Ah			; (what's there when it's been written)
+	jr nz,c24
+	ld c,21h
+	call clockat
+	ld l,a
+	inc c
+	call clockat
+	add a,a
+	add a,a
+	add a,a
+	add a,a
+	or l
+	ld b,a
+	ld c,18
+	call wrtvdp
+c24:	xor a
+	ld (SCRMOD),a
+	jp iniplt
+clockat:
+	push ix
+	ld ix,01F5h
+	jp subrom
+; Registers 8 to 23
+vdpstart: db 8,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0

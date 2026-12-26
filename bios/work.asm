@@ -111,7 +111,24 @@ HPHYD	equ 0FFA7h
 HFORM	equ 0FFACh
 HLPTO	equ 0FFB6h
 HLPTS	equ 0FFBBh
+; What an MSX2 has more
+DPPAGE	equ 0FAF5h
+ACPAGE	equ 0FAF6h
+EXBRSA	equ 0FAF8h
+MODE	equ 0FAFCh
+XSAVE	equ 0FAFEh
+YSAVE	equ 0FB00h
+LOGOPR	equ 0FB02h
+GXPOS	equ 0FCB3h
+GYPOS	equ 0FCB5h
+RG8SAV	equ 0FFE7h
+MINROM	equ 0FFF7h
+BLK	equ 0F562h		; a command: SX, SY, DX, DY, NX, NY, the colour, the direction and itself
 ; Ports
+VDPPAL	equ 9Ah
+VDPIND	equ 9Bh
+CLKADR	equ 0B4h
+CLKDAT	equ 0B5h
 VDPDAT	equ 98h
 VDPREG	equ 99h
 PSGADR	equ 0A0h

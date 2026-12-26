@@ -1,0 +1,508 @@
+; arqMSX's open BIOS: the video chip and screens 0 to 3, for the main ROM and an MSX2's sub-ROM
+; Copyright (c) 2026 Magnominus. SPDX-License-Identifier: GPL-2.0-or-later
+
+; --- The video chip
+
+wrtvdp:
+	ld a,b
+	di
+	out (VDPREG),a
+	ld a,c
+	or 80h
+	out (VDPREG),a
+	ei
+	if MSX2
+	jp keepreg
+	else
+	push hl
+	ld a,b
+	ld b,0
+	ld hl,RG0SAV
+	add hl,bc
+	ld (hl),a
+	pop hl
+	ret
+	endif
+rdvdp:
+	in a,(VDPREG)
+	ret
+	if MSX2
+setrd	equ setrd2
+setwrt	equ setwrt2
+	else
+setrd:
+	ld a,l
+	di
+	out (VDPREG),a
+	ld a,h
+	and 3Fh
+	out (VDPREG),a
+	ei
+	ret
+setwrt:
+	ld a,l
+	di
+	out (VDPREG),a
+	ld a,h
+	and 3Fh
+	or 40h
+	out (VDPREG),a
+	ei
+	ret
+	endif
+rdvrm:
+	call setrd
+	ex (sp),hl
+	ex (sp),hl
+	in a,(VDPDAT)
+	ret
+wrtvrm:
+	push af
+	call setwrt
+	ex (sp),hl
+	ex (sp),hl
+	pop af
+	out (VDPDAT),a
+	ret
+filvrm:
+	push af
+	call setwrt
+	ld a,c
+	or a
+	jr z,fv1
+	inc b
+fv1:	ld c,b
+	ld b,a
+	pop af
+fv2:	out (VDPDAT),a
+	nop
+	djnz fv2
+	dec c
+	jr nz,fv2
+	ret
+ldirmv:
+	call setrd
+	ex (sp),hl
+	ex (sp),hl
+lm1:	in a,(VDPDAT)
+	ld (de),a
+	inc de
+	dec bc
+	ld a,b
+	or c
+	jr nz,lm1
+	ret
+ldirvm:
+	ex de,hl
+	call setwrt
+lv1:	ld a,(de)
+	out (VDPDAT),a
+	inc de
+	dec bc
+	ld a,b
+	or c
+	jr nz,lv1
+	ret
+
+disscr:
+	ld a,(RG1SAV)
+	and 0BFh
+	jr en1
+enascr:
+	ld a,(RG1SAV)
+	or 40h
+en1:	ld b,a
+	ld c,1
+	jp wrtvdp
+
+; The mode's bits: register 0's in D, 1's in E
+setmode:
+	if MSX2
+	push hl
+	call plain
+	pop hl
+setmode1:
+	endif
+	ld a,(RG0SAV)
+	and 0F1h
+	or d
+	ld b,a
+	ld c,0
+	push de
+	call wrtvdp
+	pop de
+	ld a,(RG1SAV)
+	and 0E7h
+	or e
+	ld b,a
+	ld c,1
+	jp wrtvdp
+
+; The five tables at HL (names, colours, patterns, sprites' attributes and patterns) to registers 2 to 6
+settabs:
+	ld de,tabshift
+	ld c,2
+st1:	ld a,(hl)
+	inc hl
+	push hl
+	ld h,(hl)
+	ld l,a
+	ld a,(de)
+	inc de
+	ld b,a
+	xor a
+st2:	add hl,hl
+	rla
+	djnz st2
+	ld b,a
+	pop hl
+	inc hl
+	call wrtvdp
+	inc c
+	ld a,c
+	cp 7
+	jr nz,st1
+	ret
+tabshift: db 6,10,5,9,5
+
+settxt:
+	if MSX2
+	ld a,(LINL40)
+	cp 41
+	jp nc,settxt80
+	endif
+	ld de,0010h
+	call setmode
+	ld hl,TXTNAM
+	jr settabs
+sett32:
+	ld de,0
+	call setmode
+	ld hl,T32NAM
+	jr settabs
+setgrp:
+	ld de,0200h
+	call setmode
+	ld hl,GRPNAM
+	call settabs
+	ld a,(RG0SAV+3)
+	or 7Fh
+	ld b,a
+	ld c,3
+	call wrtvdp
+	ld a,(RG0SAV+4)
+	or 3
+	ld b,a
+	ld c,4
+	jp wrtvdp
+setmlt:
+	ld de,0008h
+	call setmode
+	ld hl,MLTNAM
+	jp settabs
+
+; The tables in use, from those at HL
+usetabs:
+	ld e,(hl)
+	inc hl
+	ld d,(hl)
+	inc hl
+	ld (NAMBAS),de
+	inc hl
+	inc hl
+	ld e,(hl)
+	inc hl
+	ld d,(hl)
+	inc hl
+	ld (CGPBAS),de
+	ld e,(hl)
+	inc hl
+	ld d,(hl)
+	inc hl
+	ld (ATRBAS),de
+	ld e,(hl)
+	inc hl
+	ld d,(hl)
+	ld (PATBAS),de
+	ret
+
+initxt:
+	call disscr
+	xor a
+	ld (SCRMOD),a
+	ld (OLDSCR),a
+	ld a,(LINL40)
+	ld (LINLEN),a
+	if MSX2
+	cp 41
+	jp nc,wide
+	endif
+	ld hl,(TXTNAM)
+	ld (NAMBAS),hl
+	ld hl,(TXTNAM+4)
+	ld (CGPBAS),hl
+	call chgclr
+	call putfont
+	call clstext
+	call settxt
+	jp enascr
+init32:
+	call disscr
+	ld a,1
+	ld (SCRMOD),a
+	ld (OLDSCR),a
+	ld a,(LINL32)
+	ld (LINLEN),a
+	ld hl,T32NAM
+	call usetabs
+	call chgclr
+	call clrspr		; (first: the font may be where the sprites' patterns are)
+	call putfont
+	call clstext
+	call sett32
+	jp enascr
+inigrp:
+	call disscr
+	ld a,2
+	ld (SCRMOD),a
+	ld hl,GRPNAM
+	call usetabs
+	ld hl,(GRPNAM)
+	call setwrt
+	ld b,3
+	xor a
+ig1:	out (VDPDAT),a
+	inc a
+	nop
+	jr nz,ig1
+	djnz ig1
+	call clsgrp
+	call clrspr
+	call chgclr
+	call setgrp
+	jp enascr
+inimlt:
+	call disscr
+	ld a,3
+	ld (SCRMOD),a
+	ld hl,MLTNAM
+	call usetabs
+	ld hl,(MLTNAM)
+	call setwrt
+	ld de,0600h		; six times four rows of the same 32 names
+im1:	ld c,4
+im2:	ld a,e
+	ld b,32
+im3:	out (VDPDAT),a
+	inc a
+	nop
+	djnz im3
+	dec c
+	jr nz,im2
+	ld e,a
+	dec d
+	jr nz,im1
+	call clsmlt
+	call clrspr
+	call chgclr
+	call setmlt
+	jp enascr
+
+putfont:
+	ld hl,(CGPNT+1)
+	ld de,(CGPBAS)
+	ld bc,2048
+	push hl
+	ld hl,EXPTBL
+	ld a,(CGPNT)
+	cp (hl)
+	pop hl
+	jp z,ldirvm
+; From another slot, a byte at a time
+	ex de,hl
+	call setwrt
+	ex de,hl
+pf1:	push bc
+	ld a,(CGPNT)
+	call rdslt
+	ei
+	out (VDPDAT),a
+	pop bc
+	inc hl
+	dec bc
+	ld a,b
+	or c
+	jr nz,pf1
+	ret
+
+chgmod:
+	cp 1
+	jp c,initxt
+	jp z,init32
+	cp 3
+	jp c,inigrp
+	jp z,inimlt
+	if MSX2
+	jp chgmod2
+	else
+	ret
+	endif
+
+chgclr:
+	ld a,(SCRMOD)
+	if MSX2
+	cp 4
+	jp nc,chgclr2
+	endif
+	or a
+	jr z,cl0
+	dec a
+	jr nz,cl1
+	call twocolors
+	ld hl,(T32COL)
+	ld bc,32
+	call filvrm
+cl1:	ld a,(BDRCLR)
+	and 0Fh
+	jr cl2
+cl0:	call twocolors
+cl2:	ld b,a
+	ld c,7
+	jp wrtvdp
+twocolors:
+	ld a,(FORCLR)
+	add a,a
+	add a,a
+	add a,a
+	add a,a
+	ld b,a
+	ld a,(BAKCLR)
+	and 0Fh
+	or b
+	ret
+
+cls:
+	ret nz			; (as BASIC's CLS is called: Z for the end of its statement)
+	push hl
+	call clsany
+	pop hl
+	ret
+clsany:
+	ld a,(SCRMOD)
+	cp 2
+	jr c,clstext
+	jr z,clsgrp
+	if MSX2
+	cp 4
+	jr z,clsgrp
+	jp nc,cls2
+	endif
+clsmlt:
+	ld a,(BAKCLR)
+	and 0Fh
+	ld b,a
+	add a,a
+	add a,a
+	add a,a
+	add a,a
+	or b
+	ld hl,(MLTCGP)
+	ld bc,1536
+	jp filvrm
+clsgrp:
+	ld hl,(GRPCGP)
+	ld bc,6144
+	xor a
+	call filvrm
+	ld a,(BAKCLR)
+	and 0Fh
+	ld hl,(GRPCOL)
+	ld bc,6144
+	jp filvrm
+clstext:
+	ld hl,(NAMBAS)
+	ld bc,768
+	ld a,(SCRMOD)
+	or a
+	jr nz,ct1
+	ld bc,960
+	if MSX2
+	ld a,(LINLEN)
+	cp 41
+	jr c,ct1
+	ld bc,1920
+	endif
+ct1:	ld a,' '
+	call filvrm
+	ld hl,LINTTB
+	ld b,24
+ct2:	ld (hl),b
+	inc hl
+	djnz ct2
+	ld hl,0101h
+	ld (CSRY),hl
+	jp fnksb
+
+clrspr:
+	if MSX2
+	ld a,(SCRMOD)
+	cp 4
+	jp nc,clrspr2
+	endif
+	ld hl,(PATBAS)
+	ld bc,2048
+	xor a
+	call filvrm
+	ld hl,(ATRBAS)
+	call setwrt
+	ld bc,2000h
+cp1:	ld a,209
+	out (VDPDAT),a
+	push bc
+	pop bc
+	xor a
+	out (VDPDAT),a
+	ld a,(RG1SAV)
+	and 2
+	ld a,c
+	jr z,cp2
+	add a,a
+	add a,a
+cp2:	out (VDPDAT),a
+	ld a,(FORCLR)
+	inc c
+	nop
+	out (VDPDAT),a
+	djnz cp1
+	ret
+
+calpat:
+	ld l,a
+	ld h,0
+	add hl,hl
+	add hl,hl
+	add hl,hl
+	call gspsiz
+	cp 8
+	jr z,ca1
+	add hl,hl
+	add hl,hl
+ca1:	ld de,(PATBAS)
+	add hl,de
+	ret
+calatr:
+	ld l,a
+	ld h,0
+	add hl,hl
+	add hl,hl
+	ld de,(ATRBAS)
+	add hl,de
+	ret
+gspsiz:
+	ld a,(RG1SAV)
+	rrca
+	rrca
+	ld a,8
+	ret nc
+	ld a,32
+	ret

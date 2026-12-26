@@ -25,7 +25,7 @@
 	jp enaslt		; 0024
 	db 0
 	jp getypr		; 0028
-	db 11h,11h,0,0,0	; the letters, date and keyboard are the international ones; an MSX
+	db 11h,11h,MSX2,0,0	; the letters, date and keyboard are the international ones; an MSX
 	jp callf		; 0030
 	db 0,0,0,0,0
 	jp keyint		; 0038
@@ -57,7 +57,11 @@
 	jp calpat
 	jp calatr
 	jp gspsiz
+	if MSX2
+	jp grpprt2
+	else
 	jp grpprt
+	endif
 	jp gicini		; 0090
 	jp wrtpsg
 	jp rdpsg
@@ -83,7 +87,11 @@
 	jp totext
 	jp gtstck
 	jp gttrig
+	if MSX2
+	jp gtpad2
+	else
 	jp gtpad
+	endif
 	jp gtpdl
 	jp tapion
 	jp tapin
@@ -94,20 +102,68 @@
 	jp stmotr
 	jp lftq
 	jp putq
+	if MSX2
+	jp rightc2
+	else
 	jp rightc
+	endif
+	if MSX2
+	jp leftc2
+	else
 	jp leftc
+	endif
+	if MSX2
+	jp upc2
+	else
 	jp upc
+	endif
+	if MSX2
+	jp tupc2
+	else
 	jp tupc
+	endif
+	if MSX2
+	jp downc2
+	else
 	jp downc
+	endif
+	if MSX2
+	jp tdownc2
+	else
 	jp tdownc
+	endif
+	if MSX2
+	jp scalxy2
+	else
 	jp scalxy
+	endif
+	if MSX2
+	jp mapxyc2
+	else
 	jp mapxyc
+	endif
 	jp fetchc
 	jp storec
+	if MSX2
+	jp setatr2
+	else
 	jp setatr
+	endif
+	if MSX2
+	jp readc2
+	else
 	jp readc
+	endif
+	if MSX2
+	jp setc2
+	else
 	jp setc
+	endif
+	if MSX2
+	jp nsetcx2
+	else
 	jp nsetcx
+	endif
 	jp gtaspc
 	jp pntini
 	jp scanr
@@ -126,277 +182,23 @@
 	jp getvc2
 	jp kilbuf
 	jp calbas
+	if MSX2
+	jp subrom		; 015C
+	jp extrom
+	ret			; 0162
+	nop
+	nop
+	jp chknew
+	jp blankfrom
+	jp filvrm
+	jp nsetrd
+	jp nstwrt
+	jp nrdvrm
+	jp nwrvrm
+	endif
 	ds 1B6h-$,0C9h
 
-; --- Slots. A slot is E000SSPP: its primary, and its secondary with E
-
-; For slot A and address HL: B the slot, C the address's part of the slot register, E the slot's bits in it
-slbits:
-	ld b,a
-	ld a,h
-	rlca
-	rlca
-	and 3
-	ld e,a
-	ld d,0
-	push hl
-	ld hl,masks
-	add hl,de
-	ld c,(hl)
-	ld a,b
-	and 3
-	ld e,a
-	ld hl,fours
-	add hl,de
-	ld a,(hl)
-	and c
-	ld e,a
-	pop hl
-	ret
-masks:	db 3,0Ch,30h,0C0h
-fours:	db 0,55h,0AAh,0FFh
-
-; Puts L in the secondary slot register of the primary slot that H has in its top two bits, with the rest of the slot
-; register in H too, and notes it. D is the slot register as it is. The stack isn't there while it does
-subput:
-	ld a,h
-	out (SLTSEL),a
-	ld a,l
-	ld (0FFFFh),a
-	ld a,d
-	out (SLTSEL),a
-	push de
-	push hl
-	ld a,h
-	rlca
-	rlca
-	and 3
-	ld e,a
-	ld d,0
-	ld a,l
-	ld hl,SLTTBL
-	add hl,de
-	ld (hl),a
-	pop hl
-	pop de
-	ret
-
-; The secondary slot of B, for the part C of the register. HL is what subput takes to put it back
-subset:
-	ld a,b
-	rrca
-	rrca			; the primary in the top two bits, the secondary in the low two
-	ld h,a
-	push de
-	push hl
-	and 3
-	ld e,a
-	ld d,0
-	ld hl,fours
-	add hl,de
-	ld a,(hl)
-	pop hl
-	pop de
-	and c
-	ld l,a
-	in a,(SLTSEL)
-	ld d,a
-	xor h
-	and 3Fh
-	xor h
-	ld h,a
-	out (SLTSEL),a
-	ld a,(0FFFFh)
-	cpl
-	ld b,a
-	ld a,d
-	out (SLTSEL),a
-	ld a,c
-	cpl
-	and b
-	or l
-	ld l,a
-	call subput
-	ld l,b
-	ret
-; D the slot register, A as it is with E's slot in the part C
-newreg:
-	in a,(SLTSEL)
-	ld d,a
-	ld a,c
-	cpl
-	and d
-	or e
-	ret
-
-rdslt:
-	di
-	call slbits
-	bit 7,b
-	jr nz,rdsub
-rdpri:
-	call newreg
-	ld b,a
-	ld a,h
-	cp 40h
-	ld a,b
-	jp c,rdlow
-	out (SLTSEL),a
-	ld e,(hl)
-	ld a,d
-	out (SLTSEL),a
-	ld a,e
-	ret
-rdlow:
-	call RDPRIM
-	ld a,e
-	ret
-rdsub:
-	push hl
-	call subset
-	ex (sp),hl
-	call rdpri
-	ex (sp),hl
-	ld b,a
-	call subput
-	pop hl
-	ld a,b
-	ret
-
-wrslt:
-	di
-	push de
-	call slbits
-	bit 7,b
-	jr nz,wrsub
-	call newreg
-	pop bc
-	ld e,c
-	jr wrpri
-wrpri:
-	ld b,a
-	ld a,h
-	cp 40h
-	ld a,b
-	jp c,WRPRIM
-	out (SLTSEL),a
-	ld (hl),e
-	ld a,d
-	out (SLTSEL),a
-	ret
-wrsub:
-	push hl
-	call subset
-	ex (sp),hl
-	call newreg
-	ex af,af'
-	pop bc
-	pop de
-	push de
-	push bc
-	in a,(SLTSEL)
-	ld d,a
-	ex af,af'
-	call wrpri
-	ex (sp),hl
-	call subput
-	pop hl
-	pop de
-	ret
-
-enaslt:
-	di
-	call slbits
-	bit 7,b
-	jr z,enapri
-	push hl
-	call subset
-	pop hl
-enapri:
-	call newreg
-	ld b,a
-	ld a,h
-	cp 40h
-	ld a,b
-	jr c,enalow
-	out (SLTSEL),a
-	ret
-enalow:
-	ex af,af'
-	ld a,b
-	jp CLPRIM+8
-
-calslt:
-	di
-	exx
-	ex af,af'
-	push iy
-	pop af
-	push ix
-	pop hl
-	call slbits
-	bit 7,b
-	jr nz,calsub
-	call newreg
-	ld e,a
-	ld a,d
-	push af
-	ld a,e
-	exx
-	jp CLPRIM
-calsub:
-	call subset
-	push hl
-	call newreg
-	ld hl,calback
-	push hl
-	ld e,a
-	ld a,d
-	push af
-	ld a,e
-	exx
-	jp CLPRIM
-calback:
-	di
-	ex af,af'
-	exx
-	pop hl
-	in a,(SLTSEL)
-	ld d,a
-	call subput
-	exx
-	ex af,af'
-	ret
-
-callf:
-	ex (sp),hl
-	push af
-	push de
-	ld a,(hl)
-	push af
-	pop iy
-	inc hl
-	ld e,(hl)
-	inc hl
-	ld d,(hl)
-	inc hl
-	push de
-	pop ix
-	pop de
-	pop af
-	ex (sp),hl
-	jp calslt
-
-calbas:
-	ld iy,(EXPTBL-1)
-	jp calslt
-
-rslreg:
-	in a,(SLTSEL)
-	ret
-wslreg:
-	out (SLTSEL),a
-	ret
+	include "slots.asm"
 
 ; --- What BASIC has the restarts for
 
@@ -867,463 +669,7 @@ cg2:	ld hl,(GETPNT)
 	pop hl
 	ret
 
-; --- The video chip
-
-wrtvdp:
-	ld a,b
-	di
-	out (VDPREG),a
-	ld a,c
-	or 80h
-	out (VDPREG),a
-	ei
-	push hl
-	ld a,b
-	ld b,0
-	ld hl,RG0SAV
-	add hl,bc
-	ld (hl),a
-	pop hl
-	ret
-rdvdp:
-	in a,(VDPREG)
-	ret
-setrd:
-	ld a,l
-	di
-	out (VDPREG),a
-	ld a,h
-	and 3Fh
-	out (VDPREG),a
-	ei
-	ret
-setwrt:
-	ld a,l
-	di
-	out (VDPREG),a
-	ld a,h
-	and 3Fh
-	or 40h
-	out (VDPREG),a
-	ei
-	ret
-rdvrm:
-	call setrd
-	ex (sp),hl
-	ex (sp),hl
-	in a,(VDPDAT)
-	ret
-wrtvrm:
-	push af
-	call setwrt
-	ex (sp),hl
-	ex (sp),hl
-	pop af
-	out (VDPDAT),a
-	ret
-filvrm:
-	push af
-	call setwrt
-	ld a,c
-	or a
-	jr z,fv1
-	inc b
-fv1:	ld c,b
-	ld b,a
-	pop af
-fv2:	out (VDPDAT),a
-	nop
-	djnz fv2
-	dec c
-	jr nz,fv2
-	ret
-ldirmv:
-	call setrd
-	ex (sp),hl
-	ex (sp),hl
-lm1:	in a,(VDPDAT)
-	ld (de),a
-	inc de
-	dec bc
-	ld a,b
-	or c
-	jr nz,lm1
-	ret
-ldirvm:
-	ex de,hl
-	call setwrt
-lv1:	ld a,(de)
-	out (VDPDAT),a
-	inc de
-	dec bc
-	ld a,b
-	or c
-	jr nz,lv1
-	ret
-
-disscr:
-	ld a,(RG1SAV)
-	and 0BFh
-	jr en1
-enascr:
-	ld a,(RG1SAV)
-	or 40h
-en1:	ld b,a
-	ld c,1
-	jp wrtvdp
-
-; The mode's bits: register 0's in D, 1's in E
-setmode:
-	ld a,(RG0SAV)
-	and 0F1h
-	or d
-	ld b,a
-	ld c,0
-	push de
-	call wrtvdp
-	pop de
-	ld a,(RG1SAV)
-	and 0E7h
-	or e
-	ld b,a
-	ld c,1
-	jp wrtvdp
-
-; The five tables at HL (names, colours, patterns, sprites' attributes and patterns) to registers 2 to 6
-settabs:
-	ld de,tabshift
-	ld c,2
-st1:	ld a,(hl)
-	inc hl
-	push hl
-	ld h,(hl)
-	ld l,a
-	ld a,(de)
-	inc de
-	ld b,a
-	xor a
-st2:	add hl,hl
-	rla
-	djnz st2
-	ld b,a
-	pop hl
-	inc hl
-	call wrtvdp
-	inc c
-	ld a,c
-	cp 7
-	jr nz,st1
-	ret
-tabshift: db 6,10,5,9,5
-
-settxt:
-	ld de,0010h
-	call setmode
-	ld hl,TXTNAM
-	jr settabs
-sett32:
-	ld de,0
-	call setmode
-	ld hl,T32NAM
-	jr settabs
-setgrp:
-	ld de,0200h
-	call setmode
-	ld hl,GRPNAM
-	call settabs
-	ld a,(RG0SAV+3)
-	or 7Fh
-	ld b,a
-	ld c,3
-	call wrtvdp
-	ld a,(RG0SAV+4)
-	or 3
-	ld b,a
-	ld c,4
-	jp wrtvdp
-setmlt:
-	ld de,0008h
-	call setmode
-	ld hl,MLTNAM
-	jp settabs
-
-; The tables in use, from those at HL
-usetabs:
-	ld e,(hl)
-	inc hl
-	ld d,(hl)
-	inc hl
-	ld (NAMBAS),de
-	inc hl
-	inc hl
-	ld e,(hl)
-	inc hl
-	ld d,(hl)
-	inc hl
-	ld (CGPBAS),de
-	ld e,(hl)
-	inc hl
-	ld d,(hl)
-	inc hl
-	ld (ATRBAS),de
-	ld e,(hl)
-	inc hl
-	ld d,(hl)
-	ld (PATBAS),de
-	ret
-
-initxt:
-	call disscr
-	xor a
-	ld (SCRMOD),a
-	ld (OLDSCR),a
-	ld a,(LINL40)
-	ld (LINLEN),a
-	ld hl,(TXTNAM)
-	ld (NAMBAS),hl
-	ld hl,(TXTNAM+4)
-	ld (CGPBAS),hl
-	call chgclr
-	call putfont
-	call clstext
-	call settxt
-	jp enascr
-init32:
-	call disscr
-	ld a,1
-	ld (SCRMOD),a
-	ld (OLDSCR),a
-	ld a,(LINL32)
-	ld (LINLEN),a
-	ld hl,T32NAM
-	call usetabs
-	call chgclr
-	call clrspr		; (first: the font may be where the sprites' patterns are)
-	call putfont
-	call clstext
-	call sett32
-	jp enascr
-inigrp:
-	call disscr
-	ld a,2
-	ld (SCRMOD),a
-	ld hl,GRPNAM
-	call usetabs
-	ld hl,(GRPNAM)
-	call setwrt
-	ld b,3
-	xor a
-ig1:	out (VDPDAT),a
-	inc a
-	nop
-	jr nz,ig1
-	djnz ig1
-	call clsgrp
-	call clrspr
-	call chgclr
-	call setgrp
-	jp enascr
-inimlt:
-	call disscr
-	ld a,3
-	ld (SCRMOD),a
-	ld hl,MLTNAM
-	call usetabs
-	ld hl,(MLTNAM)
-	call setwrt
-	ld de,0600h		; six times four rows of the same 32 names
-im1:	ld c,4
-im2:	ld a,e
-	ld b,32
-im3:	out (VDPDAT),a
-	inc a
-	nop
-	djnz im3
-	dec c
-	jr nz,im2
-	ld e,a
-	dec d
-	jr nz,im1
-	call clsmlt
-	call clrspr
-	call chgclr
-	call setmlt
-	jp enascr
-
-putfont:
-	ld hl,(CGPNT+1)
-	ld de,(CGPBAS)
-	ld bc,2048
-	push hl
-	ld hl,EXPTBL
-	ld a,(CGPNT)
-	cp (hl)
-	pop hl
-	jp z,ldirvm
-; From another slot, a byte at a time
-	ex de,hl
-	call setwrt
-	ex de,hl
-pf1:	push bc
-	ld a,(CGPNT)
-	call rdslt
-	ei
-	out (VDPDAT),a
-	pop bc
-	inc hl
-	dec bc
-	ld a,b
-	or c
-	jr nz,pf1
-	ret
-
-chgmod:
-	cp 1
-	jp c,initxt
-	jp z,init32
-	cp 3
-	jp c,inigrp
-	jp z,inimlt
-	ret
-
-chgclr:
-	ld a,(SCRMOD)
-	or a
-	jr z,cl0
-	dec a
-	jr nz,cl1
-	call twocolors
-	ld hl,(T32COL)
-	ld bc,32
-	call filvrm
-cl1:	ld a,(BDRCLR)
-	and 0Fh
-	jr cl2
-cl0:	call twocolors
-cl2:	ld b,a
-	ld c,7
-	jp wrtvdp
-twocolors:
-	ld a,(FORCLR)
-	add a,a
-	add a,a
-	add a,a
-	add a,a
-	ld b,a
-	ld a,(BAKCLR)
-	and 0Fh
-	or b
-	ret
-
-cls:
-	ret nz			; (as BASIC's CLS is called: Z for the end of its statement)
-	push hl
-	call clsany
-	pop hl
-	ret
-clsany:
-	ld a,(SCRMOD)
-	cp 2
-	jr c,clstext
-	jr z,clsgrp
-clsmlt:
-	ld a,(BAKCLR)
-	and 0Fh
-	ld b,a
-	add a,a
-	add a,a
-	add a,a
-	add a,a
-	or b
-	ld hl,(MLTCGP)
-	ld bc,1536
-	jp filvrm
-clsgrp:
-	ld hl,(GRPCGP)
-	ld bc,6144
-	xor a
-	call filvrm
-	ld a,(BAKCLR)
-	and 0Fh
-	ld hl,(GRPCOL)
-	ld bc,6144
-	jp filvrm
-clstext:
-	ld hl,(NAMBAS)
-	ld bc,768
-	ld a,(SCRMOD)
-	or a
-	jr nz,ct1
-	ld bc,960
-ct1:	ld a,' '
-	call filvrm
-	ld hl,LINTTB
-	ld b,24
-ct2:	ld (hl),b
-	inc hl
-	djnz ct2
-	ld hl,0101h
-	ld (CSRY),hl
-	jp fnksb
-
-clrspr:
-	ld hl,(PATBAS)
-	ld bc,2048
-	xor a
-	call filvrm
-	ld hl,(ATRBAS)
-	call setwrt
-	ld bc,2000h
-cp1:	ld a,209
-	out (VDPDAT),a
-	push bc
-	pop bc
-	xor a
-	out (VDPDAT),a
-	ld a,(RG1SAV)
-	and 2
-	ld a,c
-	jr z,cp2
-	add a,a
-	add a,a
-cp2:	out (VDPDAT),a
-	ld a,(FORCLR)
-	inc c
-	nop
-	out (VDPDAT),a
-	djnz cp1
-	ret
-
-calpat:
-	ld l,a
-	ld h,0
-	add hl,hl
-	add hl,hl
-	add hl,hl
-	call gspsiz
-	cp 8
-	jr z,ca1
-	add hl,hl
-	add hl,hl
-ca1:	ld de,(PATBAS)
-	add hl,de
-	ret
-calatr:
-	ld l,a
-	ld h,0
-	add hl,hl
-	add hl,hl
-	ld de,(ATRBAS)
-	add hl,de
-	ret
-gspsiz:
-	ld a,(RG1SAV)
-	rrca
-	rrca
-	ld a,8
-	ret nc
-	ld a,32
-	ret
+	include "video.asm"
 
 ; --- Text on the screen
 
@@ -1393,6 +739,11 @@ textadr:
 	or a
 	ld c,32
 	jr nz,ta1
+	if MSX2
+	ld a,(LINLEN)
+	cp 41
+	jp nc,wideadr
+	endif
 	ld c,40
 ta1:	ld a,(LINLEN)
 	ld b,a
@@ -3640,6 +2991,9 @@ cr5:	ld (BOTTOM),hl
 	ld (CGPNT),a
 	ld hl,font
 	ld (CGPNT+1),hl
+	if MSX2
+	call cold2
+	endif
 	call initio
 	call inifnk
 	in a,(VDPREG)
@@ -3846,6 +3200,10 @@ fcerr:	ret
 	ds 1BBFh-$,0FFh		; (where MSXs have it: some programs don't ask)
 font:
 	include "font.asm"
+
+	if MSX2
+	include "main2.asm"
+	endif
 
 ; Two of BASIC's sums that cartridges use: HL times DE, and the remainder of DE by HL
 	ds 3193h-$,0FFh

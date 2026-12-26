@@ -88,7 +88,7 @@ if __name__=='__main__':
             c+=ch
         return o+[c.strip()]
     for n in range(4):
-        last=n==3; pc=0; out={}; cond=[]; rep=None; i=0; lines=src
+        last=n==3; pc=0; out={}; cond=[]; seen=set(); rep=None; i=0; lines=src
         def emit(b):
             global pc
             for v in b: out[pc&0xffff]=v&255; pc+=1
@@ -108,7 +108,9 @@ if __name__=='__main__':
             if op=='equ':
                 if lab not in fixed: sym[lab]=ev(arg,pc,last)
                 return
-            if lab: sym[lab]=pc
+            if lab:
+                if lab in seen: raise ValueError(f'{f}: {lab} is there twice')
+                seen.add(lab); sym[lab]=pc
             if not op: return
             if op=='org':
                 to=ev(arg,pc,last)
