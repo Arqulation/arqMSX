@@ -249,8 +249,6 @@ grpbig:
 	cp 32
 	jr c,gb9
 gb0:	call letterat
-	ld a,(FORCLR)
-	ld (ATRBYT),a
 	ld bc,(GRPACX)
 	ld de,(GRPACY)
 	call scalbig
@@ -265,7 +263,11 @@ gb1:	push bc
 	push hl
 	ld b,8
 gb2:	rl c
-	call c,setbig
+	ld a,(FORCLR)
+	jr c,gb4
+	ld a,(BAKCLR)
+gb4:	ld (ATRBYT),a
+	call setbig
 	call rightbig
 	djnz gb2
 	pop hl
@@ -276,7 +278,9 @@ gb2:	rl c
 	jr c,gb3
 	inc hl
 	djnz gb1
-gb3:	ld hl,(GRPACX)
+gb3:	ld a,(FORCLR)
+	ld (ATRBYT),a
+	ld hl,(GRPACX)
 	ld de,8
 	add hl,de
 	ld (GRPACX),hl

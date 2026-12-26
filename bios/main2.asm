@@ -34,64 +34,63 @@ extrom:
 	ex af,af'
 	pop iy
 	ret
-; Carry on screens 5 to 8
+; Carry on screens 0 to 4
 chknew:
 	ld a,(SCRMOD)
 	cp 5
-	ccf
 	ret
 
 ; --- The points of screens 5 to 8 behind the entries that screens 2 to 4 have
 
 scalxy2:
 	call chknew
-	jp c,scalbig
+	jp nc,scalbig
 	jp scalxy
 mapxyc2:
 	call chknew
-	jp c,mapbig
+	jp nc,mapbig
 	jp mapxyc
 setc2:
 	call chknew
-	jp c,setbig
+	jp nc,setbig
 	jp setc
 readc2:
 	call chknew
-	jp c,readbig
+	jp nc,readbig
 	jp readc
 nsetcx2:
 	call chknew
-	jp c,nsetbig
+	jp nc,nsetbig
 	jp nsetcx
 rightc2:
 	call chknew
-	jp c,rightbig
+	jp nc,rightbig
 	jp rightc
 leftc2:
 	call chknew
-	jp c,leftbig
+	jp nc,leftbig
 	jp leftc
 upc2:
 	call chknew
-	jp c,upbig
+	jp nc,upbig
 	jp upc
 tupc2:
 	call chknew
-	jp c,tupbig
+	jp nc,tupbig
 	jp tupc
 downc2:
 	call chknew
-	jp c,downbig
+	jp nc,downbig
 	jp downc
 tdownc2:
 	call chknew
-	jp c,tdownbig
+	jp nc,tdownbig
 	jp tdownc
 ; (these two have something in A)
 grpprt2:
 	push af
 	call chknew
-	jr c,gr2
+	jr nc,gr2
 	pop af
 	jp grpprt
 gr2:	pop af
@@ -99,7 +98,7 @@ gr2:	pop af
 setatr2:
 	push af
 	call chknew
-	jr c,sa2
+	jr nc,sa2
 	pop af
 	jp setatr
 sa2:	pop af
@@ -165,7 +164,7 @@ c21:	ld hl,0			; the sub-ROM starts with CD
 	ld c,0
 c22:	ld a,c
 	ld (EXBRSA),a
-	ld a,6			; 128 KB of video memory
+	ld a,4			; 128 KB of video memory
 	ld (MODE),a
 	ld hl,vdpstart
 	ld c,8

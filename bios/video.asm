@@ -67,7 +67,7 @@ wrtvrm:
 filvrm:
 	push af
 	call setwrt
-	ld a,c
+fv0:	ld a,c
 	or a
 	jr z,fv1
 	inc b
@@ -234,6 +234,8 @@ initxt:
 	ld a,(LINL40)
 	ld (LINLEN),a
 	if MSX2
+	call settxt		; (first: screens 7 and 8 have the video memory in another order)
+	ld a,(LINLEN)
 	cp 41
 	jp nc,wide
 	endif
@@ -253,6 +255,9 @@ init32:
 	ld (OLDSCR),a
 	ld a,(LINL32)
 	ld (LINLEN),a
+	if MSX2
+	call sett32
+	endif
 	ld hl,T32NAM
 	call usetabs
 	call chgclr
@@ -265,6 +270,9 @@ inigrp:
 	call disscr
 	ld a,2
 	ld (SCRMOD),a
+	if MSX2
+	call setgrp
+	endif
 	ld hl,GRPNAM
 	call usetabs
 	ld hl,(GRPNAM)
@@ -285,6 +293,9 @@ inimlt:
 	call disscr
 	ld a,3
 	ld (SCRMOD),a
+	if MSX2
+	call setmlt
+	endif
 	ld hl,MLTNAM
 	call usetabs
 	ld hl,(MLTNAM)

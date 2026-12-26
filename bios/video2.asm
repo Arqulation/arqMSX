@@ -67,6 +67,45 @@ nstwrt:
 	push bc
 	ld b,40h
 	jr sw2
+; The same in the first 16 KB only, as the main ROM's older entries have it on every screen
+setrd14:
+	push bc
+	ld b,0
+	xor a
+	jr sw3
+setwrt14:
+	push bc
+	ld b,40h
+	xor a
+	jr sw3
+rdvrm14:
+	call setrd14
+	ex (sp),hl
+	ex (sp),hl
+	in a,(VDPDAT)
+	ret
+wrtvrm14:
+	push af
+	call setwrt14
+	ex (sp),hl
+	ex (sp),hl
+	pop af
+	out (VDPDAT),a
+	ret
+; And FILVRM has it on screens 0 to 4
+fil14:
+	push af
+	ld a,(SCRMOD)
+	cp 5
+	jr nc,f14a
+	call setwrt14
+	jp fv0
+f14a:	pop af
+	jp filvrm
+bigfil:
+	push af
+	call nstwrt
+	jp fv0
 ; Register 14's bits of the page
 pagebits:
 	ld a,(SCRMOD)
@@ -183,7 +222,7 @@ settxt80:
 	call setmode
 	ld bc,0302h
 	call wrtvdp
-	ld bc,2F03h
+	ld bc,2703h
 	call wrtvdp
 	ld bc,0204h
 	jp wrtvdp
@@ -254,7 +293,7 @@ tables:	dw 1800h,2000h,0,1E00h,3800h
 	dw 0,0,0,7600h,7800h
 	dw 0,0,0,0FA00h,0F000h
 
-; The page that's shown
+; The page that's shown, and the sprites' tables in it
 setpag:
 	push bc
 	ld a,(DPPAGE)
@@ -265,6 +304,48 @@ setpag:
 	or 1Fh
 	ld b,a
 	ld c,2
+	call wrtvdp
+	ld a,(SCRMOD)
+	cp 7
+	ld a,(DPPAGE)
+	jr nc,sp1
+	and 3
+	add a,a
+	add a,a
+	add a,a
+	add a,a
+	or 0Fh			; the patterns are at 7800h of 32 KB
+	ld b,a
+	ld c,6
+	call wrtvdp
+	ld a,(DPPAGE)
+	rrca
+	and 1
+	ld b,a
+	ld a,(DPPAGE)
+	and 1
+	rrca
+	or 6Fh
+	jr sp2
+sp1:	and 1			; or F000h of 64
+	rrca
+	rrca
+	rrca
+	or 1Eh
+	ld b,a
+	ld c,6
+	call wrtvdp
+	ld a,(DPPAGE)
+	and 1
+	add a,a
+	inc a
+	ld b,a
+	ld a,0F7h
+sp2:	push af
+	ld c,11
+	call wrtvdp
+	pop bc
+	ld c,5
 	call wrtvdp
 	pop bc
 	ret
@@ -288,7 +369,11 @@ fillbyte:
 	add a,a
 	or b
 	ret
-fb1:	and 3
+fb1:	ld b,a			; (either half of a color of four bits)
+	rrca
+	rrca
+	or b
+	and 3
 	ld b,a
 	add a,a
 	add a,a
@@ -303,20 +388,12 @@ fb1:	and 3
 
 chgclr2:
 	ld a,(BDRCLR)
-	call fillbyte
 	ld b,a
 	ld a,(SCRMOD)
 	cp 8
 	jr z,cq1
 	ld a,b
 	and 0Fh
-	ld b,a
-	ld a,(FORCLR)
-	add a,a
-	add a,a
-	add a,a
-	add a,a
-	or b
 	ld b,a
 cq1:	ld c,7
 	jp wrtvdp
@@ -385,9 +462,8 @@ cq1x:	ld a,217
 	add a,a
 cq2x:	out (VDPDAT),a
 	inc c
-	push bc
-	pop bc
-	xor a
+	ld a,(FORCLR)
+	nop
 	out (VDPDAT),a
 	djnz cq1x
 	ret
@@ -507,4 +583,4 @@ setplt:
 	pop hl
 	ret
 colors:	db 0,0,0,0,11h,6,33h,7,17h,1,27h,3,51h,1,27h,6
-	db 71h,1,73h,3,61h,6,63h,6,11h,4,65h,2,55h,5,77h,7
+	db 71h,1,73h,3,61h,6,64h,6,11h,4,65h,2,55h,5,77h,7

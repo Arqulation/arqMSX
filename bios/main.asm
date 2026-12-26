@@ -34,11 +34,31 @@
 	jp disscr
 	jp enascr
 	jp wrtvdp
+	if MSX2
+	jp rdvrm14
+	else
 	jp rdvrm
+	endif
+	if MSX2
+	jp wrtvrm14
+	else
 	jp wrtvrm
+	endif
+	if MSX2
+	jp setrd14
+	else
 	jp setrd
+	endif
+	if MSX2
+	jp setwrt14
+	else
 	jp setwrt
+	endif
+	if MSX2
+	jp fil14
+	else
 	jp filvrm
+	endif
 	jp ldirmv
 	jp ldirvm
 	jp chgmod
@@ -190,7 +210,7 @@
 	nop
 	jp chknew
 	jp blankfrom
-	jp filvrm
+	jp bigfil
 	jp nsetrd
 	jp nstwrt
 	jp nrdvrm
@@ -3181,7 +3201,11 @@ wi1:	ld a,d
 	dw 1800h,2000h,0,1B00h,3800h
 	dw 0800h,0,0,1B00h,3800h
 	db 1,1,1,0
+	if MSX2
+	db 0,60h,0,0,0,0,0,0,0,0FFh
+	else
 	db 0,0E0h,0,0,0,0,0,0,0,0FFh
+	endif
 	db 15,4,4
 	jp 0
 	jp 0
