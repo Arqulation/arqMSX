@@ -136,6 +136,7 @@
 	db 0
 
 	include "slots.asm"
+	include "slotsub.asm"
 	include "video.asm"
 	include "video2.asm"
 	include "points2.asm"

@@ -379,6 +379,8 @@ bool msxSetKanjiBasic(struct Msx*, const uint8_t* rom, size_t size);
 bool msxSetMusicRom(struct Msx*, const uint8_t* rom, size_t size);
 // A floppy drive, by its interface's ROM, which says which kind it is. NULL takes it away. An MSX has it in slot 2's place. False when the ROM is another kind's.
 bool msxSetDiskRom(struct Msx*, const uint8_t* rom, size_t size);
+// Our own, which has no BASIC in it either
+bool msxSetOpenDiskRom(struct Msx*);
 // The disk in the drive, NULL for none: from then on the machine reads and writes it. The caller keeps what's
 // written in its states (arqDiskChangesSave), and puts it back before msxLoadState.
 void msxSetDisk(struct Msx*, struct ArqDisk* disk, bool protect);

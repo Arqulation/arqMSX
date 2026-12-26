@@ -1,0 +1,464 @@
+; The disk's ROM: how it starts, what it leaves in memory, and the start of a disk
+
+; The slot this is in: what's at 4000h
+slotof:
+	ld a,(ROMSLT)
+	ret
+topof:	ld hl,(DOSTOP)
+	ret
+whereami:
+	in a,(SLTSEL)
+	rrca
+	rrca
+	and 3
+	ld c,a
+	ld b,0
+	ld hl,EXPTBL
+	add hl,bc
+	ld a,(hl)
+	and 80h
+	or c
+	ret p
+	ld c,a
+	inc hl
+	inc hl
+	inc hl
+	inc hl			; SLTTBL
+	ld a,(hl)
+	and 0Ch
+	or c
+	ret
+
+init:	call whereami
+	ld (DRVTBL+1),a
+	ld e,a
+	ld a,2
+	ld (DRVTBL),a
+; The work area
+	ld hl,DPBA
+	ld bc,RESIDE-DPBA
+	call clear
+	ld hl,resident
+	ld de,RESIDE
+	ld bc,resend-resident
+	ldir
+	ld hl,DMA
+	ld bc,FREEHK-DMA
+	call clear
+	ld a,0C9h
+	ld bc,FCB-FREEHK
+	call fill
+	ld bc,ERRHAN-FCB
+	call clear
+	ld hl,defaults
+	ld de,ERRHAN
+	ld bc,BDOS+3-ERRHAN
+	ldir
+	call whereami
+	ld (ROMSLT),a
+	ld (ENTRYF+1),a
+	ld hl,media+18
+	ld de,DPBA+1
+	ld bc,18
+	push hl
+	push bc
+	ldir
+	pop bc
+	pop hl
+	ld de,DPBB+1
+	ldir
+	ld a,1
+	ld (DPBB),a
+	ld hl,FATA
+	ld (DPBA+19),hl
+	ld hl,FATB
+	ld (DPBB+19),hl
+	ld a,0FFh
+	ld (DSDRV),a
+	ld (BSDRV),a
+	ld (TRACK),a
+	ld (TRACK+1),a
+	ld (DRIVE),a
+	ld hl,80h
+	ld (DMA),hl
+	ld hl,821h		; the first of 1984
+	ld (DAY),hl
+	ld hl,LOWEST
+	ld (HIMEM),hl
+	ld a,(EXPTBL)
+	ld hl,2Dh
+	call 0Ch
+	ei
+	ld (HASRTC),a
+; The hooks: the start of a disk where BASIC would run something, the driver, and the frames
+	ld hl,HTIMI
+	ld de,OLDTIM
+	ld bc,5
+	ldir
+	ld hl,HTIMI
+	ld de,tick
+	call hook
+	ld hl,HPHYD
+	ld de,dskio
+	call hook
+	ld hl,HFORM
+	ld de,dskfmt
+	call hook
+	ld hl,HRUNC
+	ld de,boot
+hook:	di
+	ld (hl),0F7h
+	inc hl
+	ld a,(ROMSLT)
+	ld (hl),a
+	inc hl
+	ld (hl),e
+	inc hl
+	ld (hl),d
+	inc hl
+	ld (hl),0C9h
+	ei
+	ret
+clear:	xor a
+fill:	ld (hl),a
+	ld d,h
+	ld e,l
+	inc de
+	dec bc
+	ldir
+	inc hl
+	ret
+
+; ERRHAN to F37Fh, as it starts
+defaults:
+	dw ERRDEF,BRKDEF,errquit,nobasic
+	ds OLDNAM-BRKDEF-2
+	ds ENTRYF-OLDNAM
+	db 0F7h,0
+	dw entry
+	db 0C9h
+	ds BOOTF-ENTRYF-5
+	ds DRIVES-BOOTF
+	db 2,0
+	dw LOWEST,DOSEND,SECBU,DATBU,DIRBU,0,DPBA,DPBB
+	ds INA8-DPBLST-4
+	in a,(SLTSEL)
+	ret
+	jp rtorom
+	jp rtoram
+	jp rldir
+	jp rnoaux
+	jp rnoaux+3
+	jp rnoaux+3
+	jp rnoaux+3
+	jp ENTRYF
+
+; What's in memory at F1C9h: MSXDOS.SYS prints with the first, and copies with the second
+resident:
+	phase RESIDE
+rprint:	call rtoram
+	ld a,(de)
+	inc de
+	call rtorom
+	sub '$'
+	ret z
+	jr rpr2
+	ds RESIDE+16-$
+rldir:	call rtoram
+	ldir
+	jp rtorom
+	ds RESIDE+25-$
+rjump:	call rtoram		; F1E2h: a jump with the RAM there
+	jp 0
+rpr2:	add a,'$'
+	call outch
+	jr rprint
+rtorom:	push af
+	ld a,(ROMSLT)
+	jr rslot
+rtoram:	push af
+	ld a,(RAMAD1)
+rslot:	push bc
+	push de
+	push hl
+	ld b,a
+	ld a,i
+	push af
+	ld a,b
+	ld h,40h
+	call 24h
+	pop af
+	jp po,rsl1
+	ei
+rsl1:	pop hl
+	pop de
+	pop bc
+	pop af
+	ret
+rnoaux:	ld a,1Ah
+	ret
+	ret
+	dephase
+resend:
+
+; Where BASIC would run something, after all cartridges: the disk in drive A starts, by the book's steps
+boot:	di
+	ld sp,0C200h
+	ei
+	ld a,(BOOTED)		; (once)
+	or a
+	jp nz,nobasic
+	inc a
+	ld (BOOTED),a
+	xor a
+	ld b,1
+	ld c,0F9h
+	ld de,0
+	ld hl,(SECBUF)
+	call dskio
+	jp c,nodisk
+	ld hl,(SECBUF)
+	ld de,0C000h
+	ld bc,100h
+	ldir
+	ld a,(0C000h)
+	cp 0EBh
+	jr z,bt1
+	cp 0E9h
+	jp nz,nobasic
+bt1:	xor a
+	call selnum		; its FAT, when it has one
+	call medium
+	ld hl,ERRHAN
+	ld de,TOROM
+	xor a
+	call 0C01Eh
+; It didn't take over: MSX-DOS, when there's RAM in all four parts
+	ld hl,RAMAD0
+	ld de,0
+bt2:	push hl
+	push de
+	ld h,d
+	ld l,e
+	call findram
+	pop de
+	pop hl
+	jp c,nobasic
+	ld (hl),a
+	inc hl
+	ld a,d
+	add a,40h
+	ld d,a
+	cp 0C0h
+	jr nz,bt2
+	call pageC
+	ld (hl),a
+	di
+	ld a,(RAMAD2)
+	ld h,80h
+	call 24h
+	ld hl,dosrom
+	ld de,RESORG
+	ld bc,dosrend-dosrom
+	ldir
+	ld a,(RAMAD0)
+	ld h,0
+	call 24h
+	ld hl,0
+	ld bc,100h
+	call clear
+	ld hl,vectors
+vt1:	ld a,(hl)
+	inc hl
+	or a
+	jr z,vt2
+	ld e,a
+	ld d,0
+	ld a,0C3h
+	ld (de),a
+	inc de
+	ldi
+	ldi
+	jr vt1
+vt2:	ld hl,dosub
+	ld de,3Bh
+	ld bc,dosube-dosub
+	ldir
+	ld hl,ERRHAN
+	ld de,TOROM
+	xor a
+	scf
+	call 0C01Eh
+	jp nobasic
+
+vectors: db 0Ch
+	dw rdslt
+	db 14h
+	dw wrslt
+	db 1Ch
+	dw calslt
+	db 24h
+	dw enaslt
+	db 30h
+	dw callf
+	db 38h
+	dw dosint
+	db 0
+
+dosub:	phase 3Bh
+	include "slotsub.asm"
+	dephase
+dosube:
+
+; The slot of what's at C000h
+pageC:	in a,(SLTSEL)
+	rlca
+	rlca
+	and 3
+	ld c,a
+	ld b,0
+	push hl
+	ld hl,EXPTBL
+	add hl,bc
+	ld a,(hl)
+	and 80h
+	jr z,pc1
+	or c
+	ld c,a
+	inc hl
+	inc hl
+	inc hl
+	inc hl
+	ld a,(hl)
+	rlca
+	rlca
+	rlca
+	rlca
+	and 0Ch
+pc1:	or c
+	pop hl
+	ret
+
+; A the slot with RAM at HL, C set when none has: first where the RAM at C000h is
+findram:
+	ld a,h
+	or l
+	jr nz,fr0
+	ld l,10h
+fr0:	call pageC
+	call isram
+	jr z,fr4
+	ld c,0
+fr1:	ld b,0
+	push hl
+	ld hl,EXPTBL
+	add hl,bc
+	ld a,(hl)
+	pop hl
+	and 80h
+	or c
+fr2:	push bc
+	call isram
+	pop bc
+	jr z,fr4
+	bit 7,a
+	jr z,fr3
+	add a,4
+	bit 4,a
+	jr z,fr2
+fr3:	inc c
+	ld a,c
+	cp 4
+	jr nz,fr1
+	scf
+	ret
+fr4:	or a
+	ret
+; Z when slot A has RAM at HL. A and HL stay
+isram:	push hl
+	ld b,a
+	push bc
+	call 0Ch
+	pop bc
+	pop hl
+	ld c,a
+	cpl
+	ld e,a
+	call isr2
+	push bc
+	push hl
+	ld a,b
+	call 0Ch
+	pop hl
+	pop bc
+	xor c
+	ld d,a
+	ld e,c
+	push de
+	call isr2
+	pop de
+	ei
+	inc d
+	ld a,b
+	ret
+isr2:	push bc
+	push hl
+	ld a,b
+	call 14h
+	pop hl
+	pop bc
+	ret
+
+; What MSX-DOS has in page 0 instead of the main ROM: its slot routines, and the interrupt, which goes there
+dosrom:
+	phase RESORG
+	include "slots.asm"
+dosint:	push af
+	push hl
+	push de
+	ld hl,0
+	add hl,sp
+	ld a,h
+	cp 40h
+	jr nc,di1
+	ld sp,RESORG		; (page 0 is about to go)
+di1:	push hl
+	in a,(SLTSEL)
+	push af
+	and 0FCh
+	ld h,a
+	ld a,(EXPTBL)
+	and 3
+	or h
+	out (SLTSEL),a
+	call 38h
+	di
+	pop af
+	out (SLTSEL),a
+	pop hl
+	ld sp,hl
+	pop de
+	pop hl
+	pop af
+	ei
+	ret
+	ds LOWEST-$
+	dephase
+dosrend:
+
+nodisk:
+nobasic:
+	ld ix,INITXT
+	call bios
+	ld hl,sorry
+nb1:	ld a,(hl)
+	inc hl
+	or a
+	jr z,nb2
+	call outch
+	jr nb1
+nb2:	ei
+	halt
+	jr nb2
+sorry:	db "arqMSX open BIOS",13,10
+	db "No BASIC in it yet, which this disk",13,10,"needs",13,10,0

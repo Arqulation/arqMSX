@@ -32,12 +32,7 @@ fours:	db 0,55h,0AAh,0FFh
 ; Puts L in the secondary slot register of the primary slot that H has in its top two bits, with the rest of the slot
 ; register in H too, and notes it. D is the slot register as it is. The stack isn't there while it does
 subput:
-	ld a,h
-	out (SLTSEL),a
-	ld a,l
-	ld (0FFFFh),a
-	ld a,d
-	out (SLTSEL),a
+	call subwr
 	push de
 	push hl
 	ld a,h
@@ -78,12 +73,7 @@ subset:
 	and 3Fh
 	xor h
 	ld h,a
-	out (SLTSEL),a
-	ld a,(0FFFFh)
-	cpl
-	ld b,a
-	ld a,d
-	out (SLTSEL),a
+	call subrd
 	ld a,c
 	cpl
 	and b

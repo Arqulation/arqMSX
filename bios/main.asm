@@ -219,6 +219,7 @@
 	ds 1B6h-$,0C9h
 
 	include "slots.asm"
+	include "slotsub.asm"
 
 ; --- What BASIC has the restarts for
 
@@ -3034,6 +3035,23 @@ sl1:	ld h,40h
 	ld a,(HSTKE)
 	cp 0C9h
 	call nz,HSTKE
+	ei
+	ld hl,(HIMEM)		; BASIC's memory: what programs take from there is where they put their stack
+	ld bc,-218h		; (its buffers for two files)
+	add hl,bc
+	ld (MEMSIZ),hl
+	ld bc,-200		; (and letters)
+	add hl,bc
+	ld (STKTOP),hl
+	ld hl,(BOTTOM)
+	inc hl
+	ld (TXTTAB),hl
+	inc hl
+	inc hl
+	ld (VARTAB),hl
+	ld (ARYTAB),hl
+	ld (STREND),hl
+	call HRUNC		; a drive's ROM starts its disk where BASIC would begin with something
 	ei
 	jp nothing
 

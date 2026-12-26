@@ -2,7 +2,7 @@
 # Copyright (c) 2026 Magnominus
 # SPDX-License-Identifier: GPL-2.0-or-later
 """z80asm.py IN.asm OUT [NAME=VALUE...]: a small Z80 assembler, which bios/build.sh uses. It knows equ, org, db, dw, ds, if, else,
-endif, include and rept, and capitals don't matter in names."""
+endif, include, rept, and phase and dephase for what's copied elsewhere before it runs, and capitals don't matter in names."""
 import sys,re,os
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from z80dis import dis
@@ -88,12 +88,12 @@ if __name__=='__main__':
             c+=ch
         return o+[c.strip()]
     for n in range(4):
-        last=n==3; pc=0; out={}; cond=[]; seen=set(); rep=None; i=0; lines=src
+        last=n==3; pc=0; away=0; out={}; cond=[]; seen=set(); rep=None; i=0; lines=src
         def emit(b):
             global pc
-            for v in b: out[pc&0xffff]=v&255; pc+=1
+            for v in b: out[(pc+away)&0xffff]=v&255; pc+=1
         def one(f,l):
-            global pc
+            global pc,away
             m=re.match(r'^([A-Za-z_.?@][\w.?@]*)(:|\s|$)(.*)$',l)
             lab=None; rest=l.strip()
             if m: lab,rest=m[1].lower(),m[3].strip()
@@ -106,12 +106,16 @@ if __name__=='__main__':
             if op=='endif': cond.pop(); return
             if not all(cond): return
             if op=='equ':
+                if lab in seen: raise ValueError(f'{f}: {lab} is there twice')
+                seen.add(lab)
                 if lab not in fixed: sym[lab]=ev(arg,pc,last)
                 return
             if lab:
                 if lab in seen: raise ValueError(f'{f}: {lab} is there twice')
                 seen.add(lab); sym[lab]=pc
             if not op: return
+            if op=='phase': to=ev(arg,pc,last); away+=pc-to; pc=to; return
+            if op=='dephase': pc+=away; away=0; return
             if op=='org':
                 to=ev(arg,pc,last)
                 if to<pc: raise ValueError('org %04x is behind %04x'%(to,pc))
@@ -180,3 +184,4 @@ if __name__=='__main__':
     lo,hi=min(out),max(out)
     open(sys.argv[2],'wb').write(bytes(out.get(a,0) for a in range(lo,hi+1)))
     print(os.path.basename(sys.argv[1]),'%04x-%04x'%(lo,hi))
+    if os.environ.get('SYMBOLS'): open(os.environ['SYMBOLS'],'w').write(''.join('%s equ %04Xh\n'%(k,v&0xffff) for k,v in sorted(sym.items(),key=lambda t:t[1])))

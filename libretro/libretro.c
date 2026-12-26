@@ -1196,7 +1196,7 @@ static bool loadDiskRom(void) {
 			return true;
 		}
 	}
-	return false;
+	return msxSetOpenDiskRom(&msx);  // (what BASIC wants from it isn't there)
 }
 
 // MSX-MUSIC, by a machine's ROM for it, or C-BIOS's
@@ -1470,7 +1470,8 @@ static void setBiosFor(const char* path) {
 	const char* const dot = path ? strrchr(path, '.') : NULL;
 	bool const automatic = !model || !strcmp(model, "auto");
 	bool const plus = model && !strcmp(model, "msx2plus") ? true : automatic && !gameOnTape && (folderIsPlus(path) || (gameOnDisk && msxWantsPlus(firstDisk)));
-	bool const open = optionIs(environ_cb, "arq_msx_bios", "open"), cbios = open || optionIs(environ_cb, "arq_msx_bios", "cbios");
+	bool const cbios = optionIs(environ_cb, "arq_msx_bios", "open") || optionIs(environ_cb, "arq_msx_bios", "cbios");
+	bool const open = optionIs(environ_cb, "arq_msx_bios", "open") || gameOnDisk;  // (C-BIOS doesn't start disks)
 	bool const known = automatic && !gameOnTape && (folderIsTurbo(path) || (gameOnDisk && msxWantsTurbo(firstDisk)));
 	bool const msx2 = plus || (model && (!strcmp(model, "msx2") || !strcmp(model, "turbor"))) ? true : model && !strcmp(model, "msx") ? false :
 		(gameOnDisk && !msxDiskWantsMsx(firstDisk)) || (gameOnTape && msxTapeWantsMsx2(tapesCrc())) || cartForMsx2(path) || (!gameOnDisk && !gameOnTape && msxCartSetWantsMsx2(msx.cart[0].crc)) || msxWantsAudio(msx.cart[0].crc) ||
@@ -1549,6 +1550,9 @@ static void setMachine(const char* path) {
 	setBiosFor(path);
 	if (!drive && !msx.disk && disksCount()) {
 		loadDiskRom();  // (the turbo R's own went with it)
+	}
+	if (msx.disk && msx.cbios) {
+		msxSetOpenDiskRom(&msx);  // (the others are for a BIOS with BASIC)
 	}
 	if (!gameOnDisk && msx.disk && !msx.msx2 && msx.cart[1].type != CART_NONE && msx.cart[1].type != CART_SOUND) {
 		// An MSX has two slots: the drive's interface would be in the second cartridge's
@@ -1844,11 +1848,6 @@ bool retro_load_game(const struct retro_game_info* game) {
 	if (gameOnTape && msx.cbios) {
 		retro_unload_game();
 		arqLoadError(environ_cb, logger, "arqMSX", "a game on tape needs an MSX's BIOS in the system folder: msx.rom, or MSX2.ROM and MSX2EXT.ROM");
-		return false;
-	}
-	if (gameOnDisk && msx.cbios) {
-		retro_unload_game();
-		arqLoadError(environ_cb, logger, "arqMSX", "a game on disk needs an MSX2 BIOS in the system folder: MSX2.ROM and MSX2EXT.ROM");
 		return false;
 	}
 	if (hard && msx.cbios) {

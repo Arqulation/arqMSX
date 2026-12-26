@@ -1235,6 +1235,12 @@ bool msxSetDiskRom(struct Msx* o, const uint8_t* rom, size_t size) {
 	return true;
 }
 
+bool msxSetOpenDiskRom(struct Msx* o) {
+	uint8_t rom[0x4000];
+	setRom(rom, sizeof(rom), openDisk, sizeof(openDisk), 0xFF);
+	return msxSetDiskRom(o, rom, sizeof(rom));
+}
+
 void msxSetDisk(struct Msx* o, struct ArqDisk* disk, bool protect) {
 	o->drives.disk[0] = disk;
 	o->drives.protect[0] = protect;
