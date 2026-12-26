@@ -17,7 +17,8 @@ DSDRV	equ 0F24Ah
 DSDIRT	equ 0F24Bh
 BSECT	equ 0F24Ch		; the same for the data's
 BSDRV	equ 0F24Eh
-FREEHK	equ 0F24Fh		; a real one's hooks, to F2B7h: here the last nine are variables
+FREEHK	equ 0F24Fh		; hooks, to F2B7h. Programs put their own in the first, where one drive asks for the other disk
+SLOTC	equ 0F25Eh		; here those from this on are for slot code
 FCB	equ 0F2B8h		; the FCB a function works on
 FNAME	equ FCB+1
 FBLOCK	equ FCB+12
@@ -47,17 +48,17 @@ WRITE	equ 0F2FDh		; 1: it writes; 2: zeros
 CLUST	equ 0F2FEh
 RUN	equ 0F300h
 DVRW	equ 0F301h		; the driver's
-DVDRV	equ 0F2A6h
-DVLEFT	equ 0F2A7h
-DVMEDIA	equ 0F2A8h
-DVSECT	equ 0F2A9h
-DVPTR	equ 0F2ABh
-DVSIDE	equ 0F2ADh
-DVTRK	equ 0F2AEh
-DVSECN	equ 0F2AFh
-DVTRY	equ 0F2B0h
-HIDDEN	equ 0F2B3h		; the attributes a file that's looked for can't have
-DVAT	equ 0F2B1h		; where its bytes go: PTR, or SECBUF
+DVDRV	equ 0F21Ah
+DVLEFT	equ 0F21Bh
+DVMEDIA	equ 0F21Ch
+DVSECT	equ 0F21Dh
+DVPTR	equ 0F21Fh
+DVSIDE	equ 0F221h
+DVTRK	equ 0F222h
+DVSECN	equ 0F223h
+DVTRY	equ 0F224h
+HIDDEN	equ 0F227h		; the attributes a file that's looked for can't have
+DVAT	equ 0F225h		; where its bytes go: PTR, or SECBUF
 ; (F304h to F308h are MSXDOS.SYS's own, F23Bh too)
 DOSRES	equ 0F306h		; not 0: it makes HL from A and B when the function comes back
 SEARCH	equ 0F30Fh		; functions 11h and 12h: the name, the drive and the next entry

@@ -62,7 +62,13 @@ medium:	call fatp
 	ld a,(hl)
 	dec a
 	ret z
-	ld a,(iy+0)
+	inc hl
+	ld a,(hl)
+	cp 0F8h
+	jr nc,me0
+	ld hl,0			; none was read yet: nor is it known what kind of disk it is
+	ld (FRESH),hl
+me0:	ld a,(iy+0)
 	ld b,0
 	ld c,(iy+1)
 	push iy

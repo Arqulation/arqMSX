@@ -292,7 +292,7 @@ sp1:	ld a,240
 	ld a,b
 	or 80h
 	ld (FDDRV),a
-	ld hl,0
+	ld hl,2800h		; (not half a second: some programs look for a file on a drive that's empty)
 sp2:	ld a,(FDCCMD)
 	rlca
 	jr nc,sp3

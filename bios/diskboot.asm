@@ -50,7 +50,7 @@ init:	call whereami
 	call fill
 	push de
 	ld hl,resid2
-	ld de,FREEHK
+	ld de,SLOTC
 	ld bc,resend-resid2
 	ldir
 	pop de
@@ -191,7 +191,7 @@ rnoaux:	ld a,1Ah
 	ret
 	ret
 	dephase
-resid2:	phase FREEHK
+resid2:	phase SLOTC
 ; Slot A in page 1. MSX-DOS's slot routines may be gone: there are programs that fill the memory they're in. So it's done
 ; here when it can be, which it can when the slot isn't expanded, or it's in the same primary one as the memory
 rslot:	push bc

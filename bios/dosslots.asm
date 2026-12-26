@@ -6,25 +6,7 @@
 lowrd	equ 3Bh			; (dosub in diskboot.asm)
 lowwr	equ 46h
 	org RES
-	include "slots.asm"
-; What slotsub.asm is for the ROMs. The register is that of the slot that's in page 3: when it's the same one, nothing has
-; to go, and page 0, which has the rest of this, may be what changes
-subrd:	ld b,a
-	xor d
-	and 0C0h
-	ld a,b
-	jp nz,lowrd
-	ld a,(0FFFFh)
-	cpl
-	ld b,a
-	ret
-subwr:	ld a,h
-	xor d
-	and 0C0h
-	jp nz,lowwr
-	ld a,l
-	ld (0FFFFh),a
-	ret
+; The interrupt is what's first: there are programs that have their stack below where 38h jumps to
 dosint:	push af
 	push hl
 	push de
@@ -53,6 +35,25 @@ di1:	push hl
 	pop hl
 	pop af
 	ei
+	ret
+	include "slots.asm"
+; What slotsub.asm is for the ROMs. The register is that of the slot that's in page 3: when it's the same one, nothing has
+; to go, and page 0, which has the rest of this, may be what changes
+subrd:	ld b,a
+	xor d
+	and 0C0h
+	ld a,b
+	jp nz,lowrd
+	ld a,(0FFFFh)
+	cpl
+	ld b,a
+	ret
+subwr:	ld a,h
+	xor d
+	and 0C0h
+	jp nz,lowwr
+	ld a,l
+	ld (0FFFFh),a
 	ret
 	ds RES+DOSLEN-$
 ; Where page 0 jumps to
