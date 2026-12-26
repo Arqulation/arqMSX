@@ -491,24 +491,10 @@ ki1:	ld hl,(JIFFY)
 	ld (JIFFY),hl
 	ld hl,SCNCNT
 	dec (hl)
-	jr nz,kiend
+	jp nz,kiend
 	ld (hl),3
 	call keyscan
-kiend:
-	pop ix
-	pop iy
-	pop af
-	pop bc
-	pop de
-	pop hl
-	ex af,af'
-	exx
-	pop af
-	pop bc
-	pop de
-	pop hl
-	ei
-	ret
+	jp kiend
 
 ; --- The keyboard
 
@@ -844,9 +830,9 @@ chsns:
 	push hl
 	call bufempty
 	pop hl
+	ld a,0			; (some look at A, and not at Z)
 	ret z
-	ld a,0FFh
-	or a
+	dec a
 	ret
 
 chget:
@@ -1088,8 +1074,10 @@ initxt:
 	ld (OLDSCR),a
 	ld a,(LINL40)
 	ld (LINLEN),a
-	ld hl,TXTNAM
-	call usetabs
+	ld hl,(TXTNAM)
+	ld (NAMBAS),hl
+	ld hl,(TXTNAM+4)
+	ld (CGPBAS),hl
 	call chgclr
 	call putfont
 	call clstext
@@ -1252,12 +1240,6 @@ clsgrp:
 	call filvrm
 	ld a,(BAKCLR)
 	and 0Fh
-	ld b,a
-	add a,a
-	add a,a
-	add a,a
-	add a,a
-	or b
 	ld hl,(GRPCOL)
 	ld bc,6144
 	jp filvrm
@@ -1372,7 +1354,7 @@ putch:
 	or a
 	ld a,b
 	jp nz,escape
-	call cnvchr
+	call convert
 	ret nc
 	jr z,glyph
 	cp 32
@@ -1699,29 +1681,20 @@ escape:
 	ld hl,(CSRY)
 	push de
 	ret
-esx:	xor a
+esx:	ld hl,CSTYLE		; x4: a full cursor, x5: none
+	ld c,0
+	jr es2
+esy:	ld hl,CSTYLE		; y4: half of one, y5: one
+	ld c,1
+es2:	xor a
 	ld (ESCCNT),a
 	ld a,b
 	cp '4'
-	jr z,esx4
+	jr z,es3
 	cp '5'
 	ret nz
-	xor a
-	ld (CSRSW),a
-	ret
-esx4:	xor a
-	ld (CSTYLE),a
-	ret
-esy:	xor a
-	ld (ESCCNT),a
-	ld a,b
-	cp '4'
-	jr z,esy4
-	cp '5'
-	ret nz
-	ld (CSRSW),a
-	ret
-esy4:	ld (CSTYLE),a
+	ld hl,CSRSW
+es3:	ld (hl),c
 	ret
 esline:	ld a,4
 	ld (ESCCNT),a
@@ -1858,40 +1831,41 @@ eracsr:
 
 ; Character 1 has the next, less 40h, as one of the first 32
 cnvchr:
-	push hl
-	push af
-	ld hl,GRPHED
-	cp 1
-	jr z,cv1
-	ld a,(hl)
-	ld (hl),0
+	call convert
+	jr c,cv0
+	cp a
+	ret
+cv0:	cp a
+	scf
+	ret
+; The same, but with Z only for one of those 32
+convert:
+	push bc
+	ld b,a
+	ld a,(GRPHED)
 	or a
-	jr z,cv2
-	pop af
+	jr z,cv1
+	xor a
+	ld (GRPHED),a
+	ld a,b
 	sub 40h
 	cp 32
-	jr nc,cv3
-	pop hl
+	jr nc,cv2
+	pop bc
 	cp a
 	scf
 	ret
-cv3:	add a,40h
-	pop hl
-	jr cv4
-cv2:	pop af
-	pop hl
-cv4:	push bc
-	ld b,a
-	ld a,1
-	or a			; not Z
-	ld a,b
-	scf
+cv1:	ld a,b
+	cp 1
+	jr nz,cv2
+	ld (GRPHED),a
 	pop bc
-	ret
-cv1:	ld (hl),a
-	pop af
-	pop hl
 	or a
+	ret
+cv2:	or 1			; not Z
+	ld a,b
+	pop bc
+	scf
 	ret
 
 totext:
@@ -1903,6 +1877,26 @@ totext:
 	jp chgmod
 
 ; --- The function keys
+
+; The end of an interrupt. Cartridges with a hook of their own jump here when they've done all there was
+; to do, so it has to be where they know it to be, with IX on top of the stack
+	org 0D02h
+kiend:
+	pop ix
+	pop iy
+	pop af
+	pop bc
+	pop de
+	pop hl
+	ex af,af'
+	exx
+	pop af
+	pop bc
+	pop de
+	pop hl
+	ei
+	ret
+
 
 inifnk:
 	ld hl,fnkinit
@@ -2792,7 +2786,14 @@ sx2:	ld a,e
 	jr c,sx3
 	ld l,0
 	ld e,191
-sx3:	rr l
+sx3:	ld a,(SCRMOD)
+	cp 3
+	jr nz,sx4
+	srl c			; a point of screen 3 is four across, and four down
+	srl c
+	srl e
+	srl e
+sx4:	rr l
 	pop hl
 	ret
 mapxyc:
@@ -2831,24 +2832,24 @@ mapxyc:
 	ret
 mapmlt:
 	ld a,c
-	and 4
+	rrca
 	ld a,0F0h
-	jr z,mm1
+	jr nc,mm1
 	ld a,0Fh
 mm1:	ld (CMASK),a
-	ld a,e
-	rrca
-	rrca
-	and 7
-	ld l,a
 	ld a,c
+	add a,a
+	add a,a
 	and 0F8h
+	ld l,a
+	ld a,e
+	and 7
 	or l
 	ld l,a
 	ld a,e
-	rlca
-	rlca
-	rlca
+	rrca
+	rrca
+	rrca
 	and 7
 	ld h,a
 	ld bc,(MLTCGP)
@@ -3131,7 +3132,13 @@ gtaspc:
 	ld hl,(ASPCT2)
 	ret
 pntini:
-	ld (BRDATR),a
+	ld b,a
+	ld a,(SCRMOD)
+	cp 3
+	ld a,b
+	jr z,pi1		; (screen 3 can have a border of another colour)
+	ld a,(ATRBYT)
+pi1:	ld (BRDATR),a
 	or a
 	ret
 ; HL points to the right or left that aren't the border's colour, which are painted
@@ -3148,7 +3155,7 @@ grpprt:
 	push de
 	push bc
 	push af
-	call cnvchr
+	call convert
 	jp nc,gx9
 	jr z,gx0
 	cp 13
@@ -3205,7 +3212,7 @@ gx3:	rl c
 	inc hl
 	djnz gx2
 gx4:	ld hl,(GRPACX)
-	ld de,8
+	call letter
 	add hl,de
 	ld (GRPACX),hl
 	ld a,h
@@ -3214,7 +3221,7 @@ gx4:	ld hl,(GRPACX)
 gx8:	ld hl,0
 	ld (GRPACX),hl
 	ld hl,(GRPACY)
-	ld de,8
+	call letter
 	add hl,de
 	ld a,l
 	cp 192
@@ -3225,6 +3232,15 @@ gx9:	pop af
 	pop bc
 	pop de
 	pop hl
+	ret
+
+; DE how wide and high a letter is, on the screen's 256 by 192
+letter:
+	ld de,8
+	ld a,(SCRMOD)
+	cp 3
+	ret nz
+	ld de,32
 	ret
 
 ; --- Power on
@@ -3431,7 +3447,9 @@ cr4:	ld a,c
 cr5:	ld (BOTTOM),hl
 	ld hl,0F380h
 	ld (HIMEM),hl
-	ld sp,0F380h
+; Cartridges keep things of their own from about F0A0h to F380h, and some leave the
+; stack where it is, so it starts below that
+	ld sp,0F098h
 ; The chips, and the screen
 	ld a,(EXPTBL)
 	ld (CGPNT),a
@@ -3450,6 +3468,11 @@ sl1:	ld h,40h
 	call cartridge
 	call nextslot
 	jr nz,sl1
+; Some only set this hook, to be called when all the others have started
+	ld a,(HSTKE)
+	cp 0C9h
+	call nz,HSTKE
+	ei
 	jp nothing
 
 ; C the first slot, or the next after it: Z after the last
@@ -3613,7 +3636,7 @@ wi1:	ld a,d
 	ret
 	jp (ix)
 	dw fcerr,fcerr,fcerr,fcerr,fcerr,fcerr,fcerr,fcerr,fcerr,fcerr
-	db 39,29,39,24,14
+	db 37,29,37,24,14	; (an international MSX has 37 columns, for televisions)
 	dw 0,0,0800h,0,0
 	dw 1800h,2000h,0,1B00h,3800h
 	dw 1800h,2000h,0,1B00h,3800h

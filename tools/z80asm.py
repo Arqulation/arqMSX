@@ -110,7 +110,10 @@ if __name__=='__main__':
                 return
             if lab: sym[lab]=pc
             if not op: return
-            if op=='org': pc=ev(arg,pc,last); return
+            if op=='org':
+                to=ev(arg,pc,last)
+                if to<pc: raise ValueError('org %04x is behind %04x'%(to,pc))
+                pc=to; return
             if op in('db','defb','defm'):
                 for a in split(arg):
                     if len(a)>3 and a[0] in '"\'' and a[-1]==a[0] and a[0] not in a[1:-1]: emit(a[1:-1].encode('latin1'))
