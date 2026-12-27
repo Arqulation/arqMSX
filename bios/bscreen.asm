@@ -502,8 +502,8 @@ panext:	ld hl,(PTOP)
 	pop de
 	push de
 	ld a,e
-	or a
 	dec e
+	or a
 	call nz,pline
 	pop de
 	push de
