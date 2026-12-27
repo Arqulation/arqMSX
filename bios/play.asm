@@ -60,6 +60,8 @@ pl8:	push bc
 	jr pl6
 plbrk:	call gicini		; Ctrl and Stop
 plend:	pop hl
+	ld a,2			; (no string any more, for machine code that plays and then ends its USR)
+	ld (VALTYP),a
 	ret
 
 ; As much of a voice's string as there's room for
