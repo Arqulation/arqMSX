@@ -3341,11 +3341,15 @@ outd2:	pop af
 	include "bmath.asm"
 	include "bnumber.asm"
 	include "bcore.asm"
+	include "bskip.asm"
 	chunk
 	include "bflow.asm"
 	include "bexpr.asm"
 	include "bvars.asm"
 	include "bprint.asm"
+	if MSX2=0
+	include "brenum.asm"
+	endif
 	include "bscreen.asm"
 	include "bstub.asm"
 	include "bthird.asm"

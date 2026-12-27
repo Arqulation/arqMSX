@@ -58,6 +58,8 @@ prows:	call xrom
 	dw xprows
 wordof:	call xrom
 	dw xwordof
+romslot:	call xrom
+	dw xromslot
 	chunk 0
 ; This one's text can be all of BUF: so the stack's elsewhere
 lookup2:

@@ -15,7 +15,9 @@ INRAM	equ 0
 	jp wrslt		; 0014
 	db 0,0,0,0,0
 	jp calslt		; 001C
-	db 0,0,0,0,0
+	db 0
+	jp compare		; 0020: HL and DE
+	db 0
 	jp enaslt		; 0024
 	ds 38h-$,0
 ; An interrupt while this ROM is in is the main ROM's all the same
@@ -146,7 +148,15 @@ INRAM	equ 0
 	jp setadjust		; 0209
 	jp memfile		; 020C
 	jp memcall		; 020F
+	jp renumber		; 0212
 
+compare:
+	ld a,h
+	cp d
+	ret nz
+	ld a,l
+	cp e
+	ret
 	include "slots.asm"
 	include "slotsub.asm"
 	include "video.asm"
@@ -154,6 +164,10 @@ INRAM	equ 0
 	include "video2.asm"
 	include "points2.asm"
 	include "memdisk.asm"
+TREM	equ 8Fh
+TDATA	equ 84h
+	include "bskip.asm"
+	include "brenum.asm"
 
 ; --- What the main ROM does
 

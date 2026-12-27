@@ -40,18 +40,25 @@ cl4:	xor a
 	ld (de),a
 	push hl
 	ld de,SLTATR+1
-	ld c,0			; the slot: the primary one's in bits 2 and 3 for now
+	ld bc,2000h		; the slot, the primary one's in bits 2 and 3 for now, and in B how many pages are left
 cl5:	ld a,(de)
 	and 20h
-	jr z,cl6
+	jp z,cl6
 	pop hl
 	push hl
 	push de
 	push bc
 	call clslot
+	pop bc
+	push bc
 	push hl
 	ld hl,4004h
-	push af
+	bit 0,b
+	jr z,cl8
+	ld h,80h
+cl8:	jp cl9
+	chunk
+cl9:	push af
 	call rdslt
 	ld e,a
 	pop af
@@ -71,14 +78,19 @@ cl5:	ld a,(de)
 	ei
 	pop bc
 	pop de
-	jr nc,cl7
-cl6:	ld hl,4
-	add hl,de
-	ex de,hl
+	jp nc,cl7
+cl6:	inc de			; the next page, or the next slot's
+	dec b
+	bit 0,b
+	jp nz,cl5
+	jp cla
+	chunk
+cla:	inc de
+	inc de
 	inc c
-	ld a,c
-	cp 16
-	jr nz,cl5
+	ld a,b
+	or a
+	jp nz,cl5
 	if MSX2
 	pop hl			; the RAM disk's?
 	ld ix,20Fh

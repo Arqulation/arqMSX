@@ -65,3 +65,7 @@ SAVEND	equ 0F87Dh
 ONGSBF	equ 0FBD8h
 TRPTBL	equ 0FC4Ch
 PRSCNT	equ 0FB35h
+; What RENUM is asked for
+RNEW	equ PARM1
+RFROM	equ PARM1+2
+RSTEP	equ PARM1+4

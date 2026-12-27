@@ -49,7 +49,7 @@ ph3:	inc b
 	or c
 	cp '0'
 	ret z			; (none in front)
-	ld c,b
+	ld c,a
 	ld a,b
 	rst 18h
 	ret
@@ -225,6 +225,7 @@ pt2:	inc b
 pt3:	call chrgot
 	cp ';'
 	jr z,prsemi
+	call chrgot		; (whether the statement ends here)
 	jp pr2
 manysp:	ld a,' '
 	rst 18h
@@ -1213,9 +1214,6 @@ au2:	ld a,d
 	call toscreen
 	jp main1
 ; RENUM new, from, step
-RNEW	equ PARM1
-RFROM	equ PARM1+2
-RSTEP	equ PARM1+4
 renumstt:
 	ld bc,10
 	ld (RNEW),bc
@@ -1241,104 +1239,23 @@ rn2b:	rst 8
 	call wantline
 	ld (RSTEP),de
 	jp nz,synerr
-renum:	ld hl,(RSTEP)
-	ld a,h
-	or l
-	jp z,fcer
-	ld de,(RFROM)		; those before it have to stay below the new ones
-	call fndlin
-	push bc
-	ld de,(RNEW)
-	call fndlin
-	pop hl
-	push hl
-	or a
-	sbc hl,bc
-	jr z,rn3b
-	jp nc,fcer
-rn3b:	pop hl
-	push hl
-	ld de,(RNEW)
-rn4b:	ld a,(hl)		; and there's to be a number for each
-	inc hl
-	or (hl)
-	jr z,rn5b
-	dec hl
-	call nextline
-	push hl
-	ld hl,(RSTEP)
-	add hl,de
-	ex de,hl
-	pop hl
+	if MSX2
+renum:	ld hl,renerr
+	ld (0FD22h),hl
+	ld ix,212h
+	call extrom
 	jp c,fcer
-	jr rn4b
-; The numbers in the program: each one that's there becomes what it'll be
-rn5b:	ld hl,(TXTTAB)
-rn6b:	ld a,(hl)
-	inc hl
-	or (hl)
-	jp z,rn10
-	inc hl
-	ld e,(hl)
-	inc hl
-	ld d,(hl)
-	inc hl
-	ld (DATLIN),de
-rn7b:	ld a,(hl)
-	cp 0Eh
-	jr z,rn8c
-	call skiptok
-	jr nz,rn7b
-	inc hl
-	jr rn6b
-rn8c:	inc hl
-	ld e,(hl)
-	inc hl
-	ld d,(hl)
-	push hl
-	ld a,d
-	or e
-	jr z,rn9b
-	call fndlin
-	jr nc,rn9c
-	ld hl,(RFROM)
-	ex de,hl
-	rst 20h
-	jr c,rn9b		; (one that stays)
-	ld h,b
-	ld l,c			; how many from the first on
-	ld de,(RNEW)
-	ld bc,(RFROM)
-	push hl
-	push de
-	ld d,b
-	ld e,c
-	call fndlin
-	pop de
-	ld h,b
-	ld l,c
-	pop bc
-rn11:	or a
-	sbc hl,bc
-	add hl,bc
-	jr z,rn12
-	call nextline
-	push hl
-	ld hl,(RSTEP)
-	add hl,de
-	ex de,hl
-	pop hl
-	jr rn11
-rn12:	pop hl
-	ld (hl),d
-	dec hl
-	ld (hl),e
-	inc hl
-	push hl
-rn9b:	pop hl
-	inc hl
-	jr rn7b
-rn9c:	push de
+	call runc
+	jp ready
+	chunk
+	else
+renum:	call renumber
+	jp c,fcer
+	call runc
+	jp ready
+	endif
+; Line DE isn't there, says line DATLIN
+renerr:	push de
 	ld hl,undefmsg
 	call prtext
 	pop hl
@@ -1347,36 +1264,5 @@ rn9c:	push de
 	call prtext
 	ld hl,(DATLIN)
 	call prhl
-	call crlf
-	jr rn9b
+	jp crlf
 undefmsg: db "Undefined line ",0
-; And then the lines' own
-rn10:	pop hl
-	ld de,(RNEW)
-rn13:	ld a,(hl)
-	inc hl
-	or (hl)
-	jr z,rn14
-	dec hl
-	push hl
-	inc hl
-	inc hl
-	ld (hl),e
-	inc hl
-	ld (hl),d
-	pop hl
-	call nextline
-	push hl
-	ld hl,(RSTEP)
-	add hl,de
-	ex de,hl
-	pop hl
-	jr rn13
-rn14:	call runc
-	jp ready
-nextline:
-	ld a,(hl)
-	inc hl
-	ld h,(hl)
-	ld l,a
-	ret

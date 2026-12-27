@@ -312,23 +312,34 @@ gc9:	pop hl
 	ret
 
 ; --- Finding a variable
+	hole 57F5h		; a point, BC and DE
+	jp onepoint
 	hole 58C1h		; a box, a line and a box's outline: programs in machine code use these
 	jp boxat
 	hole 58FCh
 	jp lineat
 	hole 5912h
 	jp rectat
+	hole 59E3h		; PAINT from BC and DE, to BDRATR
+	jp paintat
+	hole 5B19h		; CIRCLE behind its radius, DE: around GXPOS and GYPOS
+	jp circleat
 ; HL at its name: DE where what it holds is, and VALTYP. HL behind it. It's made when it isn't there
 	hole 5EA4h
 ptrget:	xor a
 	ld (DIMFLG),a
 	jp ptrnew
+	hole 5F5Dh
+	jp ptrget
 	hole 6627h		; room for a string of A characters, in DSCTMP
 	jp newroom
 	hole 67D0h
 	jp frestr
 	hole 73ACh		; the program at TXTTAB runs
 	jp runat
+	hole 7810h		; (which ON it is, for a compiler: none that it can do)
+	scf
+	ret
 	chunk
 ptrnew:	call getname
 	jp c,arrayat

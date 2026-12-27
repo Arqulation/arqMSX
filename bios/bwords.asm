@@ -305,3 +305,37 @@ xw7:	pop bc
 	pop de
 	pop hl
 	ret
+; The slot, in C, with a program in BASIC at 8000h, when there is one: carry
+xromslot:
+	ld hl,SLTATR+2
+	ld bc,1000h		; C counts the 16: the slot times four and the part
+xr1:	ld a,(hl)
+	rlca
+	jr c,xr2
+	inc hl
+	inc hl
+	inc hl
+	inc hl
+	inc c
+	djnz xr1
+	or a
+	ret
+xr2:	ld a,c
+	rrca
+	rrca
+	and 3
+	ld e,a
+	ld d,0
+	ld hl,EXPTBL
+	add hl,de
+	bit 7,(hl)
+	jr z,xr3		; (not in parts)
+	ld a,c
+	and 3
+	rlca
+	rlca
+	or e
+	or 80h
+xr3:	ld c,a
+	scf
+	ret

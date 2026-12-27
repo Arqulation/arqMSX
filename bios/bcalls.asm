@@ -86,7 +86,7 @@ statements:
 	dw setstt      ; D2h SET
 	dw namestt     ; D3h NAME
 	dw killstt     ; D4h KILL
-	dw fcer        ; D5h IPL
+	dw iplstt      ; D5h IPL
 	dw copystt     ; D6h COPY
 	dw cmdstt      ; D7h CMD
 	dw locatestt   ; D8h LOCATE

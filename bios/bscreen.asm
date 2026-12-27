@@ -291,6 +291,7 @@ circlestt:
 	rst 8
 	db ','
 	call getint
+circle1:
 	ld (CR),de
 	ld a,(FORCLR)
 	call colorarg1
@@ -457,12 +458,27 @@ pa1:	ld a,e
 	pop de
 	pop bc
 	push hl
-	ld hl,(STREND)
+paint1:	ld hl,(STREND)
 	ld (PTOP),hl
 	call JSCALXY
 	jp nc,fcer
 	call pnew
 	jp panext
+	chunk
+circleat:
+	ld bc,(0FCB3h)
+	ld (CX),bc
+	ld bc,(0FCB5h)
+	ld (CY),bc
+	jp circle1
+	chunk
+paintat:
+	ld a,(ATRBYT)
+	ld (PCOL),a
+	ld a,(0FCB2h)
+	ld (PBORD),a
+	push hl
+	jp paint1
 	chunk
 panext:	ld hl,(PTOP)
 	ld de,(STREND)
@@ -965,7 +981,7 @@ widthstt:
 	or a
 	jp z,fcer
 	ld c,a
-	ld a,(SCRMOD)
+	ld a,(0FCB0h)		; (OLDSCR: the text screen there is or was)
 	or a
 	ld a,c
 	jr nz,wd1
@@ -980,7 +996,8 @@ widthstt:
 wd1:	cp 33
 	jp nc,fcer
 	ld (LINL32),a
-wd2:	ld a,(SCRMOD)
+wd2:	ld (LINLEN),a
+	ld a,(SCRMOD)
 	cp 2
 	ret nc
 	push hl

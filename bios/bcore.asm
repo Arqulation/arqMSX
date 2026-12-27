@@ -58,6 +58,7 @@ basic:	ld sp,(HIMEM)
 	cp 0C9h
 	call nz,HSTKE
 	call scratch
+	call romtext
 	call initxt
 	call dspfnk0
 	ld hl,hello
@@ -74,6 +75,28 @@ prfree:	ld hl,(STKTOP)
 	ld hl,bytesfree
 	jp prtext
 bytesfree: db " Bytes free",13,10,0
+	chunk
+; A cartridge with a program in BASIC at 8000h: it's run from there, on the screen there is, and its variables are at C000h
+romtext:
+	call romslot		; C the slot
+	ret nc
+	ld hl,8008h
+	call slotword
+	inc de
+	jp rt4
+	chunk
+rt4:	ld (TXTTAB),de
+	ld h,80h
+	ld a,c
+	call enaslt
+	ei
+	ld hl,0C000h
+	jp rt5
+	chunk
+rt5:	ld (VARTAB),hl
+	call runc
+	jp newstt
+	chunk
 basinit: db ':',0,0,0,0
 dspfnk0:
 	ld a,(CNSDFG)
@@ -212,6 +235,8 @@ cc0:	ld (hl),a
 FNLEV	equ PRMSTK
 
 ; --- The prompt
+	hole 4055h
+	jp synerr
 	hole 406Fh
 error:	jp errgo
 	hole 409Bh
@@ -394,34 +419,7 @@ dellines:
 	ldir
 dl9:	ld (VARTAB),de
 	ret
-; Line DE: C and Z when it's there, at BC, and the one after it is at HL. Else BC is where it would be; Z at the end
-fndlin:	ld hl,(TXTTAB)
-fndfrom:
-	ld b,h
-	ld c,l
-	ld a,(hl)
-	inc hl
-	or (hl)
-	dec hl
-	ret z
-	inc hl
-	inc hl
-	ld a,(hl)
-	inc hl
-	ld h,(hl)
-	ld l,a
-	rst 20h
-	ld h,b
-	ld l,c
-	ld a,(hl)
-	inc hl
-	ld h,(hl)
-	ld l,a
-	ccf
-	ret z
-	ccf
-	ret nc
-	jr fndfrom
+	chunk
 linkall: call links
 	ret
 ; Every line says where the next is
@@ -444,76 +442,6 @@ lk2:	call skiptok
 	ld (hl),d
 	ex de,hl
 	jr lk1
-
-; Over one thing in a program, whatever its bytes: Z and nothing done at the line's end
-	chunk
-skiptok:
-	ld a,(hl)
-	or a
-	ret z
-	inc hl
-	cp 0FFh
-	jr z,st1
-	cp TREM
-	jr z,st5
-	cp TDATA
-	jr z,todata
-	cp '"'
-	jr z,st4
-	cp 20h
-	jr nc,st9
-	cp 0Bh
-	jr c,st9
-	cp 0Fh
-	jr z,st1
-	jr c,st2
-	cp 1Ch
-	jr z,st2
-	jr c,st9
-	cp 1Dh
-	jr z,st3
-	cp 1Fh
-	jr nz,st9
-	inc hl
-	inc hl
-	inc hl
-	inc hl
-st3:	inc hl
-	inc hl
-st2:	inc hl
-st1:	inc hl
-st9:	or a
-	ret
-st4:	ld a,(hl)
-	or a
-	jr z,st8
-	inc hl
-	cp '"'
-	jr nz,st4
-	jr st9
-st5:	ld a,(hl)
-	or a
-	jr z,st8
-	inc hl
-	jr st5
-st8:	inc a
-	ret
-; HL to the statement's end, over strings
-todata:	ld a,(hl)
-	or a
-	jr z,st8
-	cp ':'
-	jr z,st8
-	inc hl
-	cp '"'
-	jr nz,todata
-td1:	ld a,(hl)
-	or a
-	jr z,st8
-	inc hl
-	cp '"'
-	jr nz,td1
-	jr todata
 
 ; --- From text to what's stored: HL's in KBUF, and BC how long it is there with the 0
 	chunk
