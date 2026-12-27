@@ -225,7 +225,7 @@ wide:
 	xor a
 	call filvrm
 	call settxt80
-	jp enascr
+	jp shown
 	chunk 0
 settxt80:
 	ld de,0410h
@@ -304,7 +304,7 @@ nm1:	push bc
 	call clsany
 	call hidespr2
 	call chgclr
-	jp enascr
+	jp shown
 	chunk 0
 newregs: db 2,3,4,5,11,6
 ; Register 0's bits, registers 2, 3, 4, 5, 11 and 6, the lines, and where in the tables
@@ -317,8 +317,9 @@ tables:	dw 1800h,2000h,0,1E00h,3800h
 	dw 0,0,0,7600h,7800h
 	dw 0,0,0,0FA00h,0F000h
 	else
-cm0:	ld ix,0D1h
-	jp extrom
+cm0:	push ix
+	ld ix,0D1h
+	jp subrom
 	endif
 
 	if INSUB
@@ -518,8 +519,9 @@ cq2x:	out (VDPDAT),a
 	ret
 	else
 clrspr2:
+	push ix
 	ld ix,0F5h
-	jp extrom
+	jp subrom
 	endif
 
 	chunk 0
@@ -646,6 +648,7 @@ setplt:
 colors:	db 0,0,0,0,11h,6,33h,7,17h,1,27h,3,51h,1,27h,6
 	db 71h,1,73h,3,61h,6,64h,6,11h,4,65h,2,55h,5,77h,7
 	else
-iniplt:	ld ix,141h
-	jp extrom
+iniplt:	push ix
+	ld ix,141h
+	jp subrom
 	endif

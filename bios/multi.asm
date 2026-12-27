@@ -27,4 +27,4 @@ im3:	out (VDPDAT),a
 	call hidespr
 	call chgclr
 	call setmlt
-	jp enascr
+	jp shown

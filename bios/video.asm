@@ -113,6 +113,14 @@ disscr:
 	ld a,(RG1SAV)
 	and 0BFh
 	jr en1
+; A new screen is done: it's shown, and an MSX2 has its interrupts on whatever they were
+shown:
+	if MSX2
+	ld a,(RG1SAV)
+	and 7Fh
+	or 60h
+	jr en1
+	endif
 enascr:
 	ld a,(RG1SAV)
 	or 40h
@@ -129,8 +137,15 @@ setmode:
 setmode1:
 	endif
 	ld a,(RG0SAV)
+	if MSX2
 	and 0F1h
 	or d
+	else
+	bit 1,d
+	jr nz,sm9
+	and 1
+sm9:	or d
+	endif
 	ld b,a
 	ld c,0
 	push de
@@ -264,7 +279,7 @@ initxt:
 	call putfont
 	call clstext
 	call settxt
-	jp enascr
+	jp shown
 	part
 init32:
 	call disscr
@@ -283,7 +298,7 @@ init32:
 	call putfont
 	call clstext
 	call sett32
-	jp enascr
+	jp shown
 	part
 inigrp:
 	call disscr
@@ -307,7 +322,7 @@ ig1:	out (VDPDAT),a
 	call hidespr
 	call chgclr
 	call setgrp
-	jp enascr
+	jp shown
 	part
 putfont:
 	ld hl,(CGPNT+1)
