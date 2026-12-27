@@ -181,25 +181,34 @@ dspfnk:	ld ix,00CFh
 	jr inmain
 beep:	ld ix,00C0h
 	jr inmain
+; Character 1 has the next, less 40h, as one of the first 32: Z only for those. (The main ROM's own, at 0ABh, has Z always)
 convert:
-	push ix
-	push iy
-	exx
-	push hl
-	push de
 	push bc
-	exx
-	ld ix,00ABh
-	ld iy,(EXPTBL-1)
-	call calslt
-	ei
-	exx
+	ld b,a
+	ld a,(GRPHED)
+	or a
+	jr z,cv1
+	xor a
+	ld (GRPHED),a
+	ld a,b
+	sub 40h
+	cp 32
+	jr nc,cv2
 	pop bc
-	pop de
-	pop hl
-	exx
-	pop iy
-	pop ix
+	cp a
+	scf
+	ret
+cv1:	ld a,b
+	cp 1
+	jr nz,cv2
+	ld (GRPHED),a
+	pop bc
+	or a
+	ret
+cv2:	or 1
+	ld a,b
+	pop bc
+	scf
 	ret
 prompt:	ld hl,(CSRY)
 	dec h
