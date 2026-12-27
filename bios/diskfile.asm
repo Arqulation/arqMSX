@@ -1080,6 +1080,7 @@ sq4:	call recseq
 	xor a
 	ret
 sq5:	call fcbout
+	xor a			; (Z whatever A says, as the real one: there's a program that looks at it)
 	ld a,1
 	ret
 
@@ -1180,6 +1181,7 @@ bk8:	call inregs
 	ld de,(FRAND+2)
 	pop iy
 	pop ix
+	cp a			; (here too)
 	ret
 
 ; RECS records of BC bytes from record POS on. HL is how many of them there were, the last filled up with zeros
