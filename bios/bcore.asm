@@ -455,8 +455,11 @@ cr1:	ld a,(hl)
 	cp '"'
 	jp z,crstring
 	cp ' '
-	jr z,crput
-	cp '?'
+	jr nz,cr0
+	inc hl			; (what a name is may go on behind it)
+	call crto
+	jr cr1
+cr0:	cp '?'
 	jr nz,cr2
 	ld a,91h
 	jr cr9
@@ -761,6 +764,8 @@ crword:	push hl
 	call crto
 	ld a,1
 	ld (DORES),a
+	dec a			; (and no line's number comes behind it)
+	ld (DONUM),a
 	jp cr1
 cw1:	pop de			; HL is behind it, and A its number
 	pop bc

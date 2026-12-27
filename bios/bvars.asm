@@ -371,14 +371,12 @@ getname:
 	ld b,a
 	ld c,0
 	push af
-	inc hl
-	ld a,(hl)
+	rst 10h			; (it may have spaces in it)
 	call isname
 	jr nc,gm2
 	call upper
 	ld c,a
-gm1:	inc hl
-	ld a,(hl)
+gm1:	rst 10h
 	call isname
 	jr c,gm1
 gm2:	pop de			; D the first letter
@@ -392,9 +390,8 @@ gm2:	pop de			; D the first letter
 	ld a,(hl)
 	pop hl
 	dec hl
-gm3:	inc hl
-	ld (VALTYP),a
-	call spaces
+gm3:	ld (VALTYP),a
+	rst 10h
 	cp '('
 	jr z,gm4
 	cp '['

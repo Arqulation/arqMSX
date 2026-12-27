@@ -304,9 +304,14 @@ linget:	ld a,(hl)
 	cp 0Dh
 	jr z,lg6
 	ld de,0
-lg5:	ld a,(hl)
+lg5:	push hl			; (a typed one may have spaces in it)
+	call spaces
 	call isdigit
-	ret nc
+	jr c,lg7
+	pop hl
+	ret
+lg7:	inc sp
+	inc sp
 	push hl
 	push af
 	ld hl,6552
