@@ -21,10 +21,10 @@ That needs Python 3 only: `tools/z80asm.py` is the assembler.
 | `diskfile.asm`, `diskcon.asm` | MSX-DOS 1's functions: files, and the keyboard and screen |
 | `dosslots.asm`, `slotsub.asm` | what's in page 0 under MSX-DOS: the slot routines and the interrupt. `build.sh` makes `dosslots.inc` of it |
 | `play.asm` | `PLAY` |
-| `bcore.asm`, `bflow.asm` | BASIC: its start, the prompt, a line's words made tokens, and the statements for a program's course |
+| `bcore.asm`, `bflow.asm` | BASIC: its start, the prompt, and the statements for a program's course |
 | `bexpr.asm`, `bmath.asm`, `bfuncs.asm`, `bnumber.asm`, `bout.asm`, `bcoef.py` | expressions, the arithmetic in decimal, the functions, and the numbers those are made with |
-| `bvars.asm` | variables, arrays, strings |
-| `bprint.asm`, `bfiles.asm`, `bload.asm` | `PRINT`, `LIST` and files; programs on tape and disk |
+| `bvars.asm`, `bcrunch.asm` | variables, arrays, strings; a line's words made tokens |
+| `bprint.asm`, `bfiles.asm`, `bdevice.asm`, `bload.asm` | `PRINT`, `LIST` and files, those on a cartridge's device too; programs on tape and disk |
 | `bscreen.asm`, `bdraw.asm`, `bset.asm` | the screen, drawing and sprites, and an MSX2's `SET` and `COPY` |
 | `bthird.asm` | how the main ROM uses its third part, which is behind the cartridges |
 | `bcalls.asm`, `bplaces.asm` | the addresses in BASIC that programs in machine code call |
@@ -44,6 +44,8 @@ showed what has to be where. An MSX2's 297 were played the same way, and its sub
 - an interrupt ends at 0D02h, with IX on top of the stack
 - the characters are at 1BBFh
 - BASIC's table of statements is at 392Eh, and about 90 of its routines are where programs call them (`bplaces.asm`)
+- BASIC calls the hooks that cartridges were seen to take over: H.READ, H.MAIN, H.DIRD, H.NEWS, H.ERRO, H.ERRP, H.ERRF, H.RUNC,
+  H.STKE, H.ISFL, H.OUTD, H.PARD and H.BINL, with what a real one has in the registers there. The others aren't called
 - BASIC was compared by running the same programs on both, and what they printed. What its books don't say is in the comments
 - a few cartridges jump or call into the middle of the ROM. Playing 988 of them showed each address they use, and calling
   it on a real one what comes back: 044Eh (nothing that lasts), 0D12h (is there a key), 0F74h (the key click's bit off),
