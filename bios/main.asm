@@ -146,11 +146,7 @@ INRAM	equ 0
 	else
 	jp tupc
 	endif
-	if MSX2
-	jp downc2
-	else
-	jp downc
-	endif
+	jp downcj
 	if MSX2
 	jp tdownc2
 	else
