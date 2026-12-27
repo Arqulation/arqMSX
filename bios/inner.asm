@@ -114,6 +114,13 @@ kiend:
 	pop hl
 	ei
 	ret
+; And one that waits for a key with interrupts off calls this, right behind it: the keyboard's looked at, and A isn't 0
+; when HL points at a key
+	call keyscan
+	ld hl,(GETPNT)
+	ld a,(PUTPNT)
+	sub l
+	ret
 	hole 0D6Ah
 	jp 9Ch
 	hole 0F3Dh

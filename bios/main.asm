@@ -1323,8 +1323,6 @@ kiend:
 	pop hl
 	ei
 	ret
-	endif
-	part
 ; And one that waits for a key with interrupts off calls this, right behind it: the keyboard's looked at, and A isn't 0
 ; when HL points at a key
 	call keyscan
@@ -1332,6 +1330,7 @@ kiend:
 	ld a,(PUTPNT)
 	sub l
 	ret
+	endif
 	part
 
 

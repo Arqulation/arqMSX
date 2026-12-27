@@ -1106,6 +1106,8 @@ usrfn:	call usrnum
 	ex de,hl
 	call chrgot
 	call paren
+	call chrgot
+	ex af,af'		; (its flags are what machine code starts with)
 	pop de
 	push hl
 	push hl			; (a word that machine code expects there)
@@ -1117,8 +1119,9 @@ usrfn:	call usrnum
 	jr nz,us1b
 	call frestr
 	ex de,hl		; DE its description
-	ld a,3
 us1b:	ld hl,DAC
+	ex af,af'
+	ld a,(VALTYP)
 	ret
 usret:	pop hl
 	pop hl
