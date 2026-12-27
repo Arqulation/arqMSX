@@ -1136,10 +1136,9 @@ ln5:	ld a,c
 ; A sign says what it is when it could be something else
 	pop af
 	cp 8
-	ld bc,700h+'#'
-	jr z,ln10
-	ld bc,700h+'!'
-ln10:	ld d,0
+	ld c,'#'
+	jr z,ln11
+	ld c,'!'
 ln11:	ld a,(hl)
 	inc hl
 	or a
@@ -1148,21 +1147,13 @@ ln11:	ld a,(hl)
 	jr z,ln13
 	cp 'E'
 	jr z,ln4
-	inc d
 	jr ln11
 ln13:	ld a,c
 	cp '!'
 	jr z,ln4
 	jr ln11
 ln12:	ld a,c
-	cp '#'
-	jr z,ln14
-ln15:	ld a,c
 	rst 18h
-	jr ln4
-ln14:	ld a,d
-	cp b
-	jr c,ln15
 	jr ln4
 
 	chunk
