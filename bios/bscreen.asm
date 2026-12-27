@@ -991,6 +991,7 @@ an3:	or a			; (not Z)
 
 colorstt:
 	if MSX2
+	jp z,colornew
 	cp TEQ
 	jp z,colorset
 	cp 0C7h

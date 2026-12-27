@@ -231,9 +231,37 @@ lw5:	ld a,(de)		; not this one
 	inc de
 	pop hl
 	jr lw2
-lw9:	pop hl
+lw9:	pop hl			; GO TO is GOTO
+	push hl
+	ld de,goto_
+	ld a,(hl)
+	call upper
+	cp 'G'
+	jr nz,lw12
+lw10:	inc hl
+	ld a,(hl)
+	call upper
+	ld b,a
+	ld a,(de)
+	or a
+	jr z,lw11
+	cp b
+	inc de
+	jr z,lw10
+	dec de
+	cp 'T'
+	jr nz,lw12
+	ld a,b
+	cp ' '
+	jr z,lw10
+lw12:	pop hl
 	or a
 	ret
+lw11:	pop de
+	ld a,89h
+	scf
+	ret
+goto_:	db "O TO",0
 ; The word whose number is C to WORDB: the last one has its top bit set. Carry when there's none
 xwordof:
 	push hl

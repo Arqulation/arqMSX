@@ -15,6 +15,13 @@ CPB2	equ 0F562h		; (where the sub-ROM wants it)
 
 	local
 	chunk
+; COLOR alone is COLOR=NEW
+colornew:
+	push hl
+	ld ix,141h
+	call extrom
+	pop hl
+	ret
 ; COLOR=NEW, RESTORE or (number, red, green, blue)
 colorset:
 	rst 10h
@@ -206,7 +213,9 @@ se2:	rst 10h
 	jr se1b
 sebad:	jp fcer
 se3:	call wordis
-	db "ADJUST(",0
+	db "ADJUST",0
+	rst 8
+	db '('
 	call getint
 	ld a,d
 	push de
