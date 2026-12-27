@@ -10,6 +10,7 @@ subrd:	out (SLTSEL),a
 	ld a,d
 	out (SLTSEL),a
 	ret
+	part
 subwr:	ld a,h
 	out (SLTSEL),a
 	ld a,l

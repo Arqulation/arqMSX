@@ -4,6 +4,7 @@
 	include "work.asm"
 	include "baswork.asm"
 INSUB	equ 1
+PARTS	equ 0
 COPYAT	equ 0F562h
 INRAM	equ 0
 

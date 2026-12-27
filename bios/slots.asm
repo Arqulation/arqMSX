@@ -21,6 +21,7 @@ rdpri:
 	out (SLTSEL),a
 	ld a,e
 	ret
+	part
 rdlow:
 	call RDPRIM
 	ld a,e
@@ -36,6 +37,7 @@ rdsub:
 	pop hl
 	ld a,b
 	ret
+	part
 
 wrslt:
 	di
@@ -58,6 +60,7 @@ wrpri:
 	ld a,d
 	out (SLTSEL),a
 	ret
+	part
 wrsub:
 	push hl
 	call subset
@@ -74,6 +77,7 @@ wrsub:
 	pop hl
 	pop de
 	ret
+	part
 
 callf:
 	ex (sp),hl
@@ -93,6 +97,7 @@ callf:
 	pop af
 	ex (sp),hl
 	jp calslt
+	part
 
 calslt:
 	di
@@ -112,6 +117,7 @@ calslt:
 	ld a,e
 	exx
 	jp CLPRIM
+	part
 calsub:
 	call subset
 	push hl
@@ -140,6 +146,7 @@ calback:
 cb1:	exx
 	ex af,af'
 	ret
+	part
 
 enaslt:
 	di
@@ -162,6 +169,7 @@ enapri:
 	jr c,enalow
 	out (SLTSEL),a
 	ret
+	part
 enalow:
 	ex af,af'
 	ld a,b
@@ -193,6 +201,7 @@ slbits:
 	ld e,a
 	pop hl
 	ret
+	part
 masks:	db 3,0Ch,30h,0C0h
 fours:	db 0,55h,0AAh,0FFh
 
@@ -215,6 +224,7 @@ subput:
 	pop hl
 	pop de
 	ret
+	part
 
 ; The secondary slot of B, for the part C of the register. HL is what subput takes to put it back
 subset:
@@ -249,6 +259,7 @@ subset:
 	call subput
 	ld l,b
 	ret
+	part
 ; D the slot register, A as it is with E's slot in the part C
 newreg:
 	in a,(SLTSEL)

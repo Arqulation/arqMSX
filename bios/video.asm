@@ -23,6 +23,7 @@ wrtvdp:
 	pop hl
 	ret
 	endif
+	part
 rdvdp:
 	in a,(VDPREG)
 	ret
@@ -50,6 +51,7 @@ setwrt:
 	ei
 	ret
 	endif
+	part
 rdvrm:
 	call setrd
 	ex (sp),hl
@@ -64,6 +66,7 @@ wrtvrm:
 	pop af
 	out (VDPDAT),a
 	ret
+	part
 filvrm:
 	push af
 	call setwrt
@@ -80,6 +83,7 @@ fv2:	out (VDPDAT),a
 	dec c
 	jr nz,fv2
 	ret
+	part
 ldirmv:
 	call setrd
 	ex (sp),hl
@@ -103,6 +107,7 @@ lv1:	ld a,(de)
 	or c
 	jr nz,lv1
 	ret
+	part
 
 disscr:
 	ld a,(RG1SAV)
@@ -137,6 +142,7 @@ setmode1:
 	ld b,a
 	ld c,1
 	jp wrtvdp
+	part
 
 ; The five tables at HL (names, colours, patterns, sprites' attributes and patterns) to registers 2 to 6
 settabs:
@@ -163,6 +169,7 @@ st2:	add hl,hl
 	cp 7
 	jr nz,st1
 	ret
+	part
 tabshift: db 6,10,5,9,5
 
 settxt:
@@ -195,6 +202,7 @@ setgrp:
 	ld b,a
 	ld c,4
 	jp wrtvdp
+	part
 setmlt:
 	ld de,0008h
 	call setmode
@@ -226,11 +234,13 @@ usetabs:
 	ld (PATBAS),de
 	ret
 
-	if INSUB
-	else
+	if INSUB=0
+	if PARTS=0
 	ds 777h-$
 	jp clsany		; three disks call this address, in the middle of the first BIOS, to clear the screen
+	part
 grpjmp:	jp grpprt		; (what's at 008Fh is this address's upper half, and one disk runs into it: 07h does nothing)
+	endif
 	endif
 
 initxt:
@@ -255,6 +265,7 @@ initxt:
 	call clstext
 	call settxt
 	jp enascr
+	part
 init32:
 	call disscr
 	ld a,1
@@ -273,6 +284,7 @@ init32:
 	call clstext
 	call sett32
 	jp enascr
+	part
 inigrp:
 	call disscr
 	ld a,2
@@ -296,6 +308,7 @@ ig1:	out (VDPDAT),a
 	call chgclr
 	call setgrp
 	jp enascr
+	part
 putfont:
 	ld hl,(CGPNT+1)
 	ld de,(CGPBAS)
@@ -322,6 +335,7 @@ pf1:	push bc
 	or c
 	jr nz,pf1
 	ret
+	part
 
 chgmod:
 	if MSX2
@@ -374,6 +388,7 @@ cl1:	ld a,(BDRCLR)
 	and 0Fh
 	endif
 	jr cl2
+	part
 cl0:	call twocolors
 cl2:	ld b,a
 	ld c,7
@@ -392,6 +407,7 @@ twocolors:
 	endif
 	or b
 	ret
+	part
 
 cls:
 	ret nz			; (as BASIC's CLS is called: Z for the end of its statement)
@@ -421,6 +437,7 @@ clsmlt:
 	ld hl,(MLTCGP)
 	ld bc,1536
 	jp filvrm
+	part
 clsgrp:
 	ld hl,(GRPCGP)
 	ld bc,6144
@@ -454,6 +471,7 @@ ct2:	ld (hl),b
 	ld hl,0101h
 	ld (CSRY),hl
 	jp fnksb
+	part
 
 clrspr:
 	if MSX2
@@ -487,6 +505,7 @@ cp2:	out (VDPDAT),a
 	out (VDPDAT),a
 	djnz cp1
 	ret
+	part
 
 calpat:
 	ld l,a
@@ -502,6 +521,7 @@ calpat:
 ca1:	ld de,(PATBAS)
 	add hl,de
 	ret
+	part
 calatr:
 	ld l,a
 	ld h,0

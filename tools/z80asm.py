@@ -4,7 +4,7 @@
 """z80asm.py IN.asm OUT [NAME=VALUE...]: a small Z80 assembler, which bios/build.sh uses. It knows equ, org, db, dw, ds, if, else,
 endif, include, rept, and phase and dephase for what's copied elsewhere before it runs, and capitals don't matter in names.
 hole N leaves everything up to address N free, and each chunk (up to the next one or endchunk) goes where there's room in the
-holes; chunk 0 only below 4000h, chunk N only below N, and none from 8000h on. Without a hole in the source they stay in order."""
+holes; part is a chunk below 2680h where PARTS isn't 0, and jumps between parts can be as far as they like; chunk 0 only below 4000h, chunk N only below N, and none from 8000h on. Without a hole in the source they stay in order."""
 import sys,re,os
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from z80dis import dis
@@ -105,7 +105,9 @@ if __name__=='__main__':
         if left: raise SystemExit('too long by %d bytes'%left)
         return free
     far=[]
-    for n in range(4):
+    longer=set(); more=set(); n=-1   # (the jr's of a source in parts that have to be jp's)
+    while n<3:
+        n+=1
         if n and packing: free=pack()
         holes=[]; sizes=[]; main=None
         last=n==3; pc=0; away=0; out={}; cond=[]; seen=set(); rep=None; i=0; lines=src
@@ -130,6 +132,9 @@ if __name__=='__main__':
                 to=ev(arg,pc,last)
                 if last and to<pc: raise SystemExit('%s: %04x is %d too far for %s'%(f,pc,pc-to,l))
                 holes.append((pc,to)); pc=to; return
+            if op=='part':
+                if not sym.get('parts'): return
+                op,arg='chunk','2680h'
             if op in('chunk','endchunk'):
                 if not packing: return
                 if main is None: main=pc
@@ -180,6 +185,7 @@ if __name__=='__main__':
                 m=rx.match(lo)
                 if not m: continue
                 g=m.groupdict(); e=g.get('n')
+                if i in longer and b[-1]=='R' and lo.startswith('jr'): b=[{0x18:0xC3,0x20:0xC2,0x28:0xCA,0x30:0xD2,0x38:0xDA}[b[0]],'L','H']
                 if e is not None:
                     if not k.count('('):
                         if re.fullmatch(r'\((?:[^()]|\([^()]*\))*\)',e): continue
@@ -196,7 +202,10 @@ if __name__=='__main__':
                     elif x=='D': o.append(ev('0'+g['d'],pc,last))
                     elif x=='R':
                         r=v-(pc+len(b))
-                        if last and not -128<=r<=127: far.append(f'{f}: too far: {l}'); r=0
+                        if last and not -128<=r<=127:
+                            if sym.get('parts') and lo.startswith('jr'): more.add(i)
+                            else: far.append(f'{f}: too far: {l}')
+                            r=0
                         o.append(r)
                     else: o.append(x)
                 emit(o); return
@@ -212,6 +221,7 @@ if __name__=='__main__':
                     for x in lines[i:j]: one(*x)
                 i=j+1
             else: one(f,l)
+        if last and more: longer|=more; more.clear(); far.clear(); n=-1
     if far: raise SystemExit('\n'.join(far))
     lo,hi=min(out),max([*out]+[h[1]-1 for h in holes])
     if packing: print('free: '+' '.join('%04x+%d'%(a,b-a) for a,b in free if b>a)+', %d in all'%sum(b-a for a,b in free))

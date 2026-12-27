@@ -4,6 +4,7 @@
 	include "work.asm"
 	include "baswork.asm"
 INSUB	equ 0
+PARTS	equ 1-MSX2		; (an MSX1's is made of parts, between the places in inner.asm)
 INRAM	equ 0
 
 	org 0
@@ -223,7 +224,12 @@ INRAM	equ 0
 	jp bascall		; (for our sub-ROM)
 	jp basgo		; (for our disk's ROM)
 
+	if PARTS
+	include "inner.asm"
+	endif
+	part
 	include "slots.asm"
+	part
 	include "slotsub.asm"
 
 ; --- What BASIC has the restarts for
@@ -254,6 +260,7 @@ chrgtr:
 	inc a
 	dec a
 	ret
+	part
 getypr:
 	ld a,(0F663h)
 	cp 8
@@ -274,6 +281,7 @@ outdo:
 nmi:
 	call HNMI
 	retn
+	part
 
 keyint:	push af
 	in a,(SLTSEL)
@@ -320,6 +328,7 @@ ki1:	ld hl,(JIFFY)
 	ld (hl),3
 	call keyscan
 	jp kiend
+	part
 
 ; --- The keyboard
 
@@ -366,6 +375,7 @@ ks4:	inc hl
 	ld a,13
 	ld (REPCNT),a
 	ret
+	part
 ; Nothing changed: what's held comes again, when the one before has been taken
 ks5:	ld hl,REPCNT
 	dec (hl)
@@ -396,6 +406,7 @@ ks7:	push bc
 ks8:	inc hl
 	djnz ks6
 	ret
+	part
 
 ; The keys whose bits are in A, of the row that B counts down to
 ksrow:
@@ -421,14 +432,17 @@ kr1:	or a
 	pop af
 kr2:	inc b
 	jr kr1
+	part
 kr3:	pop de
 	ret
 
 ; Key A goes down: its row by 8, and its bit
 ; A cartridge calls this for nothing that lasts
+	if PARTS=0
 	org 44Eh
 	ret
-
+	endif
+	part
 keydown:
 	ld e,a
 	ld d,0
@@ -455,6 +469,7 @@ kd1:	add hl,de
 	ret c
 	and 1Fh
 	jr keyput
+	part
 kd2:	ld b,a
 	ld a,(CAPST)
 	or a
@@ -488,6 +503,7 @@ keyput:
 	pop de
 	pop hl
 	ret
+	part
 kpfull:	pop hl
 	pop de
 	pop hl
@@ -504,6 +520,7 @@ bufempty:
 	ld hl,PUTPNT
 	cp (hl)
 	ret
+	part
 click:
 	ld a,(CLIKSW)
 	or a
@@ -532,6 +549,7 @@ kdspec:
 	jr nz,kd4
 	ld a,12			; Shift with Home clears the screen
 	jr keyput
+	part
 kd4:	ld hl,keyspecial-58
 	add hl,de
 	ld a,(hl)
@@ -556,6 +574,7 @@ kd5:	ld (INTFLG),a
 	ld hl,TRSTOP
 	jp z,happened
 	ret
+	part
 kdfunc:
 	sub 53
 	bit 0,c
@@ -579,6 +598,7 @@ kd7:	ld a,(hl)
 	inc hl
 	djnz kd7
 	ret
+	part
 
 keysplain:
 	db "0123456789-=",5Ch,"[];",27h,60h,",./",0
@@ -599,6 +619,7 @@ chgcap:
 	inc a
 cc1:	out (PPICTL),a
 	ret
+	part
 chgsnd:
 	or a
 	ld a,0Eh
@@ -619,6 +640,7 @@ snsmat:
 	pop bc
 	ei
 	ret
+	part
 
 breakx:
 	push bc
@@ -642,6 +664,7 @@ breakx:
 	ret nz
 	scf
 	ret
+	part
 iscntc:
 	push af
 	ld a,(INTFLG)
@@ -666,6 +689,7 @@ chsns:
 	ret z
 	dec a
 	ret
+	part
 
 chget:
 	push hl
@@ -723,6 +747,7 @@ cu1:	pop af
 	pop de
 	pop hl
 	ret
+	part
 
 putch:
 	ld b,a
@@ -750,6 +775,7 @@ glyph:
 	inc h
 	ld (CSRY),hl
 	ret
+	part
 gl1:	xor a			; the line goes on in the next
 	call setlink
 	ld h,1
@@ -800,6 +826,7 @@ ta2:	pop de
 	pop bc
 	pop de
 	ret
+	part
 
 ; A to line L's place in LINTTB: 0 when it goes on in the next
 setlink:
@@ -823,6 +850,7 @@ getlink:
 	pop de
 	pop hl
 	ret
+	part
 
 ; The lines there are, less the function keys'
 lines:
@@ -844,6 +872,7 @@ control:
 	ld hl,(CSRY)
 	push de
 	ret
+	part
 ; The routine for A of the B at HL to DE
 lookup:
 	cp (hl)
@@ -884,6 +913,7 @@ controls:
 posit:
 	ld (CSRY),hl
 	ret
+	part
 gohome:
 	ld hl,0101h
 setpos:	ld (CSRY),hl
@@ -901,6 +931,7 @@ godown:
 	ret c
 	inc l
 	jr setpos
+	part
 goright:
 	ld a,(LINLEN)
 	cp h
@@ -921,6 +952,7 @@ goleft:
 	ld a,(LINLEN)
 	ld h,a
 	jr setpos
+	part
 dotab:
 	ld a,' '
 	call glyph
@@ -937,6 +969,7 @@ linefeed:
 	jr c,lf1
 	inc l
 	jr setpos
+	part
 lf1:	ld l,1
 	jr delline
 rubout:
@@ -986,6 +1019,7 @@ blankfrom:
 	call filvrm
 	pop hl
 	ret
+	part
 ; A line comes in at L, and those under it go down
 insline:
 	call lines
@@ -1012,6 +1046,7 @@ il1:	push bc
 	djnz il1
 	pop hl
 	jr blank
+	part
 readline:
 	push hl
 	ld h,1
@@ -1035,6 +1070,7 @@ writeline:
 	call ldirvm
 	pop hl
 	ret
+	part
 
 doescape:
 	ld a,0FFh
@@ -1062,6 +1098,7 @@ escape:
 	ld hl,(CSRY)
 	push de
 	ret
+	part
 esx:	ld hl,CSTYLE		; x4: a full cursor, x5: none
 	ld c,0
 	jr es2
@@ -1077,6 +1114,7 @@ es2:	xor a
 	ld hl,CSRSW
 es3:	ld (hl),c
 	ret
+	part
 esline:	ld a,4
 	ld (ESCCNT),a
 	ld a,b
@@ -1099,6 +1137,7 @@ escol:	xor a
 	ld a,b
 	ld (CSRX),a
 	ret
+	part
 escapes:
 	db "j"
 	dw clstext
@@ -1134,6 +1173,7 @@ escapes:
 	dw doescape
 eslx:	ld a,1
 	jp es1
+	part
 esly:	ld a,2
 	jp es1
 esbigy:	ld a,3
@@ -1147,6 +1187,7 @@ esright:
 esleft:	dec h
 	ret z
 	jp setpos
+	part
 toend:
 	call blankfrom
 te1:	call lines
@@ -1200,6 +1241,7 @@ dc1:	ld a,(hl)
 	pop hl
 	ld a,255
 	jp wrtvrm
+	part
 eracsr:
 	call HERAC
 	ld a,(SCRMOD)
@@ -1216,6 +1258,7 @@ cnvchr:
 	jr c,cv0
 	cp a
 	ret
+	part
 cv0:	cp a
 	scf
 	ret
@@ -1236,6 +1279,7 @@ convert:
 	cp a
 	scf
 	ret
+	part
 cv1:	ld a,b
 	cp 1
 	jr nz,cv2
@@ -1248,6 +1292,7 @@ cv2:	or 1			; not Z
 	pop bc
 	scf
 	ret
+	part
 
 totext:
 	call HTOTE
@@ -1261,6 +1306,7 @@ totext:
 
 ; The end of an interrupt. Cartridges with a hook of their own jump here when they've done all there was
 ; to do, so it has to be where they know it to be, with IX on top of the stack
+	if PARTS=0
 	org 0D02h
 kiend:
 	pop ix
@@ -1277,6 +1323,8 @@ kiend:
 	pop hl
 	ei
 	ret
+	endif
+	part
 ; And one that waits for a key with interrupts off calls this, right behind it: the keyboard's looked at, and A isn't 0
 ; when HL points at a key
 	call keyscan
@@ -1284,6 +1332,7 @@ kiend:
 	ld a,(PUTPNT)
 	sub l
 	ret
+	part
 
 
 inifnk:
@@ -1301,6 +1350,7 @@ inifnk:
 	ret po
 	ei
 	ret
+	part
 
 fnksb:
 	ld a,(CNSDFG)
@@ -1366,6 +1416,7 @@ df8:	pop hl
 	ld a,(CRTCNT)
 	ld l,a
 	jp writeline
+	part
 erafnk:
 	call HERAF
 	xor a
@@ -1387,6 +1438,7 @@ pinlin:
 	ld hl,(CSRY)		; the line starts where the cursor's does
 	ld h,1
 	jr in0
+	part
 qinlin:
 	call HQINL
 	ld a,'?'
@@ -1420,6 +1472,7 @@ in1:	call chget
 	pop af
 in2:	call chput
 	jr in1
+	part
 ininsert:
 	ld hl,INSFLG
 	ld a,(hl)
@@ -1441,6 +1494,7 @@ ib1:	ld a,1Dh
 indel:
 	call closegap
 	jr in1
+	part
 instop:
 	call toline
 	ld a,13
@@ -1504,6 +1558,7 @@ ie7:	inc de
 	ld hl,BUF-1
 	or a
 	ret
+	part
 ; L the first of the lines that the cursor's is one of
 firstline:
 	ld hl,(CSRY)
@@ -1523,15 +1578,18 @@ tl1:	call getlink
 	jr z,tl2
 	inc l
 	jr tl1
+	part
 tl2:	ld (CSRY),hl
 	ret
 ; What's under the cursor and after it in the line moves on by one, or back by one
 ; The key click's bit off
+	if PARTS=0
 	org 0F74h
 	ld a,0Eh
 	out (PPICTL),a
 	ret
-
+	endif
+	part
 opengap:
 	ld hl,(CSRY)
 	call textadr
@@ -1553,6 +1611,7 @@ og1:	call rdvrm
 	inc hl
 	djnz og1
 	ret
+	part
 closegap:
 	ld hl,(CSRY)
 	call textadr
@@ -1570,6 +1629,7 @@ cz1:	inc hl
 	djnz cz1
 cz2:	ld a,' '
 	jp wrtvrm
+	part
 
 ; --- The sound chip
 
@@ -1628,6 +1688,7 @@ gi3:	xor a
 	ei
 	endif
 	ret
+	part
 psginit:
 	db 55h,0,0,0,0,0,0,0B8h,0,0,0,0Bh,0,0
 wrtpsg:
@@ -1643,6 +1704,7 @@ rdpsg:
 	out (PSGADR),a
 	in a,(PSGRD)
 	ret
+	part
 ; What a voice starts with, as VCBA has it: octave 4, notes of a quarter, 120 of those a minute, volume 8
 voice0:	db 0,0,0,0,0,0,0,0,0,0,0,0,8,255,0,4,4,120,8,1
 	ds 17,0
@@ -1664,6 +1726,7 @@ strtms:
 	ld a,7
 	ld (MUSICF),a
 	ret
+	part
 
 ; Once a frame: the voices of PLAY that play. Their queues hold, for each note, how long it lasts (high byte first), its
 ; tone period (the same), its volume, and with 10h as that the envelope's period (low byte first) and shape. 0FFh is the piece's end
@@ -1687,8 +1750,11 @@ mu2:	rra
 	jr c,mu1
 	ret
 ; Two cartridges end the sound of a frame with a jump here, to something that comes back
+	if PARTS=0
 	org 10B9h
 	ret
+	endif
+	part
 
 muvoice:
 	ld l,(ix+0)
@@ -1734,6 +1800,7 @@ mv4:	call takeq
 mv3:	ld a,c
 	add a,8
 	jp wrtpsg
+	part
 mv2:	ld hl,1
 mv1:	ld (ix+0),l
 	ld (ix+1),h
@@ -1750,6 +1817,7 @@ mu3:	rlca
 	ld (hl),a
 	ret nz
 	jp strtms
+	part
 
 ; The next byte of queue C: Z when there's none
 takeq:
@@ -1786,6 +1854,7 @@ tq1:	pop bc
 	pop de
 	pop hl
 	ret
+	part
 
 beep:
 	push hl
@@ -1815,6 +1884,7 @@ be1:	dec bc
 	pop de
 	pop hl
 	ret
+	part
 
 ; Queue A's six bytes: where the next goes, and where it's taken from, one put back, the size less one, and where it is
 queue:
@@ -1847,6 +1917,7 @@ lftq:
 	pop bc
 	pop de
 	ret
+	part
 ; E to queue A: Z when it's full
 putq:
 	push bc
@@ -1879,6 +1950,7 @@ putq:
 	or 1
 pq1:	pop bc
 	ret
+	part
 getvcp:
 	ld l,2
 	jr gv1
@@ -1896,6 +1968,7 @@ gv2:	add hl,de
 	jr nz,gv2
 gv3:	pop de
 	ret
+	part
 
 ; --- Joysticks, and what else goes in their ports
 
@@ -1917,6 +1990,7 @@ joylines:
 	ei
 	pop bc
 	ret
+	part
 gtstck:
 	dec a
 	jp m,keystick
@@ -1930,6 +2004,7 @@ gs2:	and 0Fh
 	add hl,de
 	ld a,(hl)
 	ret
+	part
 keystick:
 	ld a,8
 	call snsmat
@@ -1944,9 +2019,6 @@ joydirs:	; by right, left, down and up, from the top bit, 0 for pressed
 keydirs:	; by right, down, up and left
 	db 0,3,5,4,1,2,0,3,7,0,6,5,8,1,7,0
 
-	if MSX2=0
-	hole 1253h		; (where MSXs have it: some programs don't ask)
-	endif
 gttrig:
 	dec a
 	jp m,keytrig
@@ -1966,6 +2038,7 @@ gt2:	and e
 gt3:	sub 1
 	sbc a,a
 	ret
+	part
 keytrig:
 	ld a,8
 	call snsmat
@@ -2017,6 +2090,7 @@ gp3:	inc c
 gp4:	ei
 	ld a,c
 	ret
+	part
 ; --- The printer
 
 lptstt:
@@ -2037,6 +2111,7 @@ lo1:	call lptstt
 	ld a,c
 	pop bc
 	ret
+	part
 lo2:	ld a,c
 	out (91h),a
 	xor a			; the strobe
@@ -2054,6 +2129,7 @@ outdlp:
 	jr z,od1
 	call column
 	jr od2
+	part
 od1:	ld a,' '
 	call column
 	ld a,(LPTPOS)
@@ -2072,6 +2148,7 @@ cn1:	cp 32
 	inc (hl)
 cn2:	pop hl
 	jp lptout
+	part
 isflio:
 	call HISFL
 	push hl
@@ -2095,6 +2172,7 @@ sm1:	or a
 	inc a
 sm2:	out (PPICTL),a
 	ret
+	part
 ; How long until the tape's line changes, in turns of 41 clocks, to C: 255 for longer. E is the line, and is kept so
 half:
 	ld c,0
@@ -2109,6 +2187,7 @@ hf1:	inc c
 	ret
 hf2:	dec c
 	ret
+	part
 
 tapion:
 	di
@@ -2169,6 +2248,7 @@ to5:	push bc
 	ld (PATWRK),a
 	and a
 	ret
+	part
 
 tapin:
 	ld a,14
@@ -2183,6 +2263,7 @@ ti1:	call half		; the 0 it starts with
 	cp b
 	jr nc,ti2
 	jr ti1
+	part
 ti2:	inc a
 	jr nz,ti3
 	call breakx
@@ -2200,6 +2281,7 @@ ti4:	call half
 	call half
 	scf
 	jr ti6
+	part
 ti5:	call half
 	or a
 ti6:	rr l
@@ -2215,6 +2297,7 @@ tapiof:
 	pop af
 	ei
 	ret
+	part
 
 tapoon:
 	di
@@ -2239,6 +2322,7 @@ tn3:	call onewave
 	dec c
 	jr nz,tn3
 	jp breakx
+	part
 tapout:
 	push af
 	call zero
@@ -2259,6 +2343,7 @@ tt1:	rrca
 	call one
 	call one
 	jp breakx
+	part
 tapoof:
 	push af
 	push bc
@@ -2273,6 +2358,7 @@ tf1:	dec bc
 	pop af
 	ei
 	ret
+	part
 one:
 	call onewave
 onewave:
@@ -2301,8 +2387,11 @@ wv2:	dec a
 
 ; BC and DE to within the screen, carry when they were
 ; HL where byte L of voice A is
+	if PARTS=0
 	org 1477h
 	jp gv1
+	endif
+	part
 
 scalxy:
 	push hl
@@ -2324,6 +2413,7 @@ sx1:	ld a,d
 	jr nc,sx3
 	ld de,0
 	jr sx3
+	part
 sx2:	ld a,e
 	cp 192
 	jr c,sx3
@@ -2339,6 +2429,7 @@ sx3:	ld a,(SCRMOD)
 sx4:	rr l
 	pop hl
 	ret
+	part
 mapxyc:
 	push de
 	push bc
@@ -2374,8 +2465,11 @@ mapxyc:
 	pop de
 	ret
 ; HL where the six bytes of queue A are, for a cartridge that calls it here
+	if PARTS=0
 	org 1504h
 	jp queue
+	endif
+	part
 
 mapmlt:
 	ld a,c
@@ -2405,6 +2499,7 @@ mm1:	ld (CMASK),a
 	pop bc
 	pop de
 	ret
+	part
 bits:	db 80h,40h,20h,10h,8,4,2,1
 fetchc:
 	ld a,(CMASK)
@@ -2420,6 +2515,7 @@ setatr:
 	ret c
 	ld (ATRBYT),a
 	ret
+	part
 ; HL where the colours for what's at HL are, on screen 2
 coloradr:
 	push de
@@ -2457,13 +2553,10 @@ rc1:	and 0Fh
 	pop hl
 	pop bc
 	ret
+	part
 rc2:	bit 7,b
 	jr nz,rc0
 	jr rc1
-	if MSX2=0
-	hole 15DFh		; (and these three)
-	jp mapxyc
-	endif
 setc:
 	push hl
 	push de
@@ -2505,6 +2598,7 @@ setc:
 	or d
 	call wrtvrm
 	jr sc4
+	part
 sc3:	pop af			; all the others are set, so it's the other colour that nothing has
 	and 0F0h
 	or e
@@ -2521,6 +2615,7 @@ sc5:	ld a,b
 sc6:	pop hl
 	call wrtvrm
 	jr sc7
+	part
 setmlc:
 	call rdvrm
 	ld c,a
@@ -2537,6 +2632,7 @@ sc7:	pop bc
 	pop de
 	pop hl
 	ret
+	part
 ; All eight points of the byte at HL
 allset:	push hl
 	call coloradr
@@ -2547,12 +2643,6 @@ allset:	push hl
 	xor a
 	jp wrtvrm
 	chunk 0
-	if MSX2=0
-	hole 167Eh
-	jp setc
-	hole 16ACh
-	jp rightc
-	endif
 nsetcx:
 	ex de,hl
 	call fetchc
@@ -2571,6 +2661,7 @@ nx1:	ld a,h
 	pop hl
 	dec hl
 	jr nx1
+	part
 nx2:	pop hl			; and back to where it was
 	pop af
 	jp storec
@@ -2591,6 +2682,7 @@ nx3:	ld a,d
 	ex de,hl
 	call allset
 	jr nx8
+	part
 nx4:	ld a,(CMASK)
 	ld c,a
 nx5:	ld a,b
@@ -2609,6 +2701,7 @@ nx8:	ld a,80h
 	call columns8
 	call storec
 	jr nx3
+	part
 rightc:
 	push hl
 	call fetchc
@@ -2632,6 +2725,7 @@ columns8:
 	ret nz
 	ld a,0F0h
 	ret
+	part
 ; On screen 3 a point is half a byte: from F0 turned once, 78, it's 0F
 mltmask:
 	push bc
@@ -2657,6 +2751,7 @@ leftc:
 	jr nz,lc2
 	ld a,0F0h
 	jr lc2
+	part
 lc1:	push de
 	ld de,-8
 	add hl,de
@@ -2669,6 +2764,7 @@ lc1:	push de
 lc2:	call storec
 	pop hl
 	ret
+	part
 tdownc:
 	push hl
 	push de
@@ -2696,6 +2792,7 @@ dn1:	ld (CLOC),hl
 	pop hl
 	or a
 	ret
+	part
 ; What's to add for a carry when HL is on the last row
 mostrows:
 	ld a,(SCRMOD)
@@ -2740,6 +2837,7 @@ up1:	ld (CLOC),hl
 	pop hl
 	or a
 	ret
+	part
 gtaspc:
 	ld de,(ASPCT1)
 	ld hl,(ASPCT2)
@@ -2754,6 +2852,7 @@ pntini:
 pi1:	ld (BRDATR),a
 	or a
 	ret
+	part
 ; HL points to the right or left that aren't the border's colour, which are painted
 scanr:
 	ld hl,0
@@ -2848,6 +2947,7 @@ gx9:	pop af
 	pop de
 	pop hl
 	ret
+	part
 
 ; DE how wide and high a letter is, on the screen's 256 by 192
 letter:
@@ -2903,6 +3003,7 @@ cd2:	ld (hl),0F0h		; (a RET P that a program runs into)
 	ld d,0
 	ld ix,cd6
 	jr ramhere
+	part
 cd3:	ld d,0
 cd4:	ld hl,0FFFFh
 	ld (hl),d
@@ -2916,6 +3017,7 @@ cd5:	jr z,cdfound
 	ld hl,0FFFFh
 	ld (hl),0
 	jr cd7
+	part
 cd6:	jr z,cdfound
 cd7:	inc b
 	ld a,b
@@ -2947,6 +3049,7 @@ rh1:	ld a,(hl)
 	cpl
 	ld (hl),a
 rh2:	jp (ix)
+	part
 
 cdfound:
 	ld sp,0F380h
@@ -3000,6 +3103,7 @@ cx1:	push hl
 	out (SLTSEL),a
 	ld e,80h
 	jr cx3
+	part
 cx2:	ld (hl),b
 	ld a,d
 	out (SLTSEL),a
@@ -3054,6 +3158,7 @@ cr2:	push bc
 	jr nz,cr2
 	ld hl,0C000h
 	jr cr5
+	part
 cr3:	ld a,c
 cr4:	ld a,c
 	ld h,80h
@@ -3119,6 +3224,7 @@ sl1:	ld h,40h
 	call HRUNC		; a drive's ROM starts its disk where BASIC would begin with something
 	ei
 	jp basgo
+	part
 
 ; C the first slot, or the next after it: Z after the last
 firstslot:
@@ -3154,6 +3260,7 @@ ns2:	or 1
 ns3:	pop de
 	pop hl
 	ret
+	part
 
 ; Z when slot A has RAM from 8000
 ramlow:
@@ -3194,6 +3301,7 @@ ramat:
 	pop bc
 	pop af
 	ret
+	part
 
 ; What's at H00 in slot C starts, when it's a cartridge's
 cartridge:
@@ -3262,6 +3370,7 @@ cart3:	ld a,c
 ct9:	pop bc
 	ei
 	ret
+	part
 ; DE from HL in slot C, and HL on
 slotword:
 	push bc
@@ -3331,6 +3440,9 @@ workend:
 	hole 1BBFh		; (where MSXs have it: some programs don't ask)
 font:
 	include "font.asm"
+	if PARTS
+	include "inner2.asm"
+	endif
 
 	if MSX2
 	include "main2.asm"
