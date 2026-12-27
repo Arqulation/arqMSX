@@ -39,7 +39,12 @@ aline2:	ld bc,(LINEX2)		; from the left to the right
 	ld de,(LINEY2)
 	ld (LINEY1),de
 	ld (LINEY2),hl
-al1:	ld bc,(LINEX1)
+al1:
+	if MSX2
+	call bigscreen
+	jp nc,bigline
+	endif
+	ld bc,(LINEX1)
 	ld de,(LINEY1)
 	call JMAPXYC
 	ld bc,(LINEY2)
@@ -126,7 +131,7 @@ xrect:	call clamped
 	call bigscreen
 	jr c,rc1
 	ld ix,nvbxln
-	jr bigbox
+	jp bigbox
 rc1:
 	endif
 	ld hl,(LINEX1)
@@ -180,6 +185,37 @@ rcback:	ld hl,2
 	ld (LINEX1),de
 	ret
 	if MSX2
+; The video chip's own line, from the left to the right
+bigline:
+	ld hl,(LINEX1)
+	ld (BLK+4),hl
+	ld bc,(LINEX2)
+	call apart
+	push hl
+	ld hl,(LINEY1)
+	ld (BLK+6),hl
+	ld bc,(LINEY2)
+	call apart
+	ld c,0
+	jr nc,bl1
+	ld c,8			; up
+bl1:	pop de			; HL down, DE across
+	rst 20h
+	jr c,bl2
+	inc c			; more down than across
+	ex de,hl
+bl2:	ld (BLK+8),de
+	ld (BLK+10),hl
+	ld a,c
+	ld (BLK+13),a
+	ld a,(ATRBYT)
+	ld (BLK+12),a
+	ld a,(LOGOPR)
+	and 0Fh
+	or 70h
+	ld (BLK+14),a
+	ld ix,topage
+	jp jpix
 bigbox:	ld hl,(GXP)
 	push hl
 	ld hl,(GYP)
