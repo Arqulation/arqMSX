@@ -192,5 +192,10 @@ negde:	rlca
 	jp power
 	hole 37D7h
 	jp power
+	hole 37FDh		; (inside it, where there's no more to multiply)
+	ld b,d
+	ld c,e
+	ld hl,1
+	ret
 	hole 383Fh
 	jp intexp

@@ -530,11 +530,14 @@ blend:	call file0
 	pop hl
 	ret nz
 	push hl
+	dec sp			; (as deep as a real one, and nothing's written: programs load over the stack)
+	dec sp
 	ld hl,blret
 	push hl
 	ld hl,(FREXE)
 	jp (hl)
 blret:	ld a,(EXPTBL)		; (some come back with their own slot in page 1)
+	pop hl
 	pop hl
 	ret
 dread:	ld b,27h

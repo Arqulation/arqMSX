@@ -513,8 +513,7 @@ openstt:
 	inc b
 	cp 9Ch			; (OUT and PUT)
 	jr nz,op1
-	inc hl
-	ld a,(hl)
+	rst 10h			; (there can be a space)
 	cp 0B3h
 	jp nz,synerr
 	jr op2
