@@ -1422,6 +1422,11 @@ erafnk:
 	ld a,(SCRMOD)
 	cp 2
 	ret nc
+	push hl
+	call erf1
+	pop hl
+	ret
+erf1:
 	ld a,(CRTCNT)
 	ld l,a
 	jp blank
@@ -1632,7 +1637,17 @@ cz2:	ld a,' '
 ; --- The sound chip
 
 gicini:
-	ld hl,psginit
+	push hl			; (all of them stay as they were: a cartridge goes on with them)
+	push de
+	push bc
+	push af
+	call gi0
+	pop af
+	pop bc
+	pop de
+	pop hl
+	ret
+gi0:	ld hl,psginit
 	ld bc,0E00h
 gi1:	ld a,c
 	out (PSGADR),a
