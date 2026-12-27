@@ -136,6 +136,9 @@ INRAM	equ 0
 	ds 1B5h-$,0C9h
 	jp chgmdp
 	db 0
+	ds 1BDh-$,0C9h
+	jp knjprt
+	db 0
 	ds 1F5h-$,0C9h
 	jp redclk
 	db 0
@@ -170,6 +173,7 @@ compare:
 	include "memdisk.asm"
 TREM	equ 8Fh
 TDATA	equ 84h
+	include "kanji.asm"
 	include "bskip.asm"
 	include "brenum.asm"
 

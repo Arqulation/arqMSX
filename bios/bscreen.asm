@@ -104,6 +104,10 @@ operarg:
 	rst 8
 	db ','
 	jp z,moerr
+	if MSX2
+	cp ','			; (PUT KANJI's mode can be behind none)
+	ret z
+	endif
 ; AND, OR, XOR, PSET and PRESET, or with a T in front
 opername:
 	if MSX2

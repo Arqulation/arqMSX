@@ -88,8 +88,7 @@ rt5:	ld hl,(ROMVARS)
 	jr nc,rt6
 	ld hl,0C000h
 rt6:	ld (VARTAB),hl
-	call runc
-	jp newstt
+	jp runat
 	chunk
 basinit: db ':',0,0,0,0
 ; BASIC's memory as it is with no program. A real one has it so before it starts cartridges, and some look
@@ -504,17 +503,12 @@ bs2:	ld a,(hl)
 	ret c
 bs3:	push hl
 	ld c,a
-	ld a,b
-	cp 4
-	ld a,16
-	jr z,bs4
-	ld a,2
-	bit 0,b
-	jr z,bs4
-	bit 1,b
-	jr z,bs4
-	ld a,8
-bs4:	cp c
+	push bc
+	ld a,1			; the base
+bs4:	add a,a
+	djnz bs4
+	pop bc
+	cp c
 	jr z,bs6
 	jr c,bs6
 	ex de,hl
