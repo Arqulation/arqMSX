@@ -14,9 +14,9 @@ dosint:	push af
 	ld hl,0
 	add hl,sp
 	ld a,h
-	cp 40h
+	cp 0C0h
 	jr nc,di1
-	ld sp,RES		; (page 0 is about to go)
+	ld sp,RES		; (page 0 is about to go, and a hook may put its ROM in page 1 or 2)
 di1:	push hl
 	in a,(SLTSEL)
 	push af

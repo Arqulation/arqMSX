@@ -141,7 +141,7 @@ se1:	ld c,a
 	inc hl
 	ld d,(hl)
 	ex de,hl
-	call jphl
+	call toprog
 	ld a,c
 	pop iy
 	pop hl
@@ -158,17 +158,19 @@ se3:	pop af
 giveup:	ld sp,(FNSP)
 	pop iy
 	pop ix
-	ld hl,(BRKHAN)
+break:	ld hl,(BRKHAN)
 	ld a,(hl)
 	inc hl
 	ld h,(hl)
 	ld l,a
-jphl:	jp (hl)
-
-; What's done about an error when nobody says
-errquit:
-	ld c,2
-	ret
+	push hl			; it can be in the RAM's page 1
+	jp TORAM
+; HL, which can be there too, and back to this ROM
+toprog:	push hl
+	ld hl,TOROM
+	ex (sp),hl
+	push hl
+	jp TORAM
 
 ; HL what cluster HL is followed by. DE stays
 fatget:	push de
@@ -1709,7 +1711,11 @@ cu3:	ld a,h			; HL more from DE on
 	jr nz,cu4
 	ld a,l
 	cp 2
-	jr c,cu5
+	jr nc,cu4
+	ld a,(WRITE)		; a file can go on in cluster 0 or 1, but only to be read: there are games with one
+	or a
+	jr z,cu6
+	jr cu5
 cu4:	ld a,h
 	cp 0Fh
 	jr nz,cu6

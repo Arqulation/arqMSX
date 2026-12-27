@@ -1032,6 +1032,12 @@ static bool setBios(const uint8_t* bios, size_t size, const uint8_t* logo, size_
 	return size >= 0x8000 && bios[0] == 0xF3 && msxSetBios(&msx, bios, size, logo, logoSize);
 }
 
+// Which part of an MSX2's slot 3 has its RAM
+static uint8_t ramPart(void) {
+	const char* const part = optionValue(environ_cb, "arq_msx_ram_part");
+	return (uint8_t) (part && strcmp(part, "auto") ? atoi(part) : msxRamPartFor(gameOnDisk ? firstDisk : 0));
+}
+
 // An MSX2's BIOS and its sub-ROM: from the pairs' usual names
 static bool loadBios2(int kind) {
 	static const struct {
@@ -1054,9 +1060,7 @@ static bool loadBios2(int kind) {
 		bool const good = bios && sub && bios[0] == 0xF3 && msx2SetBios(&msx, bios, size, sub, subSize);
 		free(bios), free(sub);
 		if (good) {
-			const char* const part = optionValue(environ_cb, "arq_msx_ram_part");
-			msx.ramPart = (uint8_t) (kind == BIOS_PLUS ? 0 : part && strcmp(part, "auto") ? atoi(part) :
-				msxRamPartFor(gameOnDisk ? firstDisk : 0));
+			msx.ramPart = kind == BIOS_PLUS ? 0 : ramPart();
 			return true;
 		}
 	}
@@ -1536,7 +1540,7 @@ static void setBiosFor(const char* path) {
 		return;
 	}
 	if (msx2) {
-		msx.ramPart = open ? msx.ramPart : 0;
+		msx.ramPart = open ? ramPart() : 0;
 		open ? msx2SetOpenBios(&msx, fromJapan) : msx2SetCbios(&msx);
 	} else if (open) {
 		msxSetOpenBios(&msx, fromJapan);

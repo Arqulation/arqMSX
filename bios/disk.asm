@@ -20,6 +20,35 @@
 	db 0
 	jp slotof		; 402D: the slot this is in
 	jp topof		; 4030: where MSX-DOS's memory ends
+; CP/M's own entries end up here: is there a key (4034), the key (4078), and A to the screen (408F). All but A stay
+	ds 4034h-$
+	push bc
+	push de
+	push hl
+	call waits
+	jr cpm
+	ds 4078h-$
+	push bc
+	push de
+	push hl
+	call key
+cpm:	pop hl
+	pop de
+	pop bc
+	ret
+	ds 408Fh-$
+	push bc
+	push de
+	push hl
+	push af
+	push ix
+	push iy
+	ld ix,CHPUT
+	call bios
+	pop iy
+	pop ix
+	pop af
+	jr cpm
 
 ; Where MSXDOS.SYS goes for each function, with its registers as a program gave them
 	org 041EFh

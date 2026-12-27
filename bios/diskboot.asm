@@ -168,7 +168,7 @@ fill:	ld (hl),a
 
 ; ERRHAN to F37Fh, as it starts
 defaults:
-	dw ERRDEF,BRKDEF,errquit,nobasic
+	dw ERRDEF,BRKDEF,rerror,rbreak
 	ds OLDNAM-BRKDEF-2
 	ds ENTRYF-OLDNAM
 	db 0F7h,0
@@ -219,6 +219,10 @@ rtoram:	push af
 rnoaux:	ld a,1Ah
 	ret
 	ret
+rerror:	ld c,2			; what's done about an error, and about Ctrl-C, when nobody says
+	ret
+rbreak:	call rtorom
+	jp nobasic
 	dephase
 resid2:	phase SLOTC
 ; Slot A in page 1. MSX-DOS's slot routines may be gone: there are programs that fill the memory they're in. So it's done

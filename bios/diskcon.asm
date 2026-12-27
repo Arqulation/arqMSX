@@ -69,12 +69,7 @@ sp10:	call key
 	ret nz
 brk:	call waits
 	call nz,key
-	ld hl,(BRKHAN)
-	ld a,(hl)
-	inc hl
-	ld h,(hl)
-	ld l,a
-	jp (hl)
+	jp break
 ; A key, and Ctrl-C stops the program
 keybrk:	call key
 	cp 3
