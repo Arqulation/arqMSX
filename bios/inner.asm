@@ -94,6 +94,8 @@ grpjmp:	jp grpprt		; (what's at 008Fh is this address's upper half, and one disk
 	jp 0C9h
 	hole 0B2Bh
 	jp 0CFh
+	hole 0BF2h		; (where HL's character is on the screen, for a compiler's programs)
+	jp textadr
 	hole 0C3Ch
 	jp 38h
 	hole 0D02h

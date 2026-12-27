@@ -101,6 +101,14 @@ fcerr:	jp fcer
 	hole 4A24h
 	jp printstt
 	endif
+	hole 4AFFh		; PRINT is to the screen again
+	xor a
+	push hl
+	ld h,a
+	ld l,a
+	ld (PTRFIL),hl
+	pop hl
+	ret
 	hole 4B0Eh
 	call chrgot
 	jp linestt

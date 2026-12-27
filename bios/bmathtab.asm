@@ -177,6 +177,9 @@ negde:	rlca
 	sub d
 	ld d,a
 	ret
+	hole 3297h
+	pop hl
+	ret
 	hole 3299h
 	jp fin
 	hole 3425h
