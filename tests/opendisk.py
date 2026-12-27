@@ -1,0 +1,19 @@
+#!/usr/bin/env python3
+# Makes tests/opendisk.txt from opendisk.asm
+import os, subprocess, sys, tempfile
+here = os.path.dirname(os.path.abspath(__file__))
+with tempfile.TemporaryDirectory() as d:
+    out = os.path.join(d, "o")
+    subprocess.run([sys.executable, os.path.join(here, "../tools/z80asm.py"), os.path.join(here, "opendisk.asm"), out], check=True, stdout=subprocess.DEVNULL)
+    b = open(out, "rb").read()
+t = "-- The open BIOS's disk ROM: MSX-DOS's functions on a folder used as a disk. Made by opendisk.py from opendisk.asm\nc 600\n"
+for i in range(0, len(b), 24):
+    t += "e %04X %s\n" % (0xC000 + i, b[i:i + 24].hex(" "))
+t += "set iff 1\nset im 1\nset sp DC00\nset pc C000\nc 1200\nregs\nm D000 48\nm D800 16\n"
+for a, v, w in (
+    ("[D800] == 0", "", "open"), ("[D801] == 2E && [D802] == 0", "", "as many as it has"), ("[D803] == 1", "", "and its end was met"),
+    ("[D000] == 41 && [D02B] == 30", "", "what's in it"), ("[D804] == 0 && [D805] == 0 && [D806] == 0", "", "created, written and closed"),
+    ("[D807] == 2", "", "two files"), ("[D808] == B8 && [D809] == 0B", "", "3000 bytes"), ("[D80A] == E8 && [D80B] == 3", "", "1000 read from its middle"),
+    ("[D80C] == 1", "", "which are the ones written"), ("[D80D] == 0 && [D80E] == FF", "", "deleted, and not to be found")):
+    t += "-- %s\nexpect %s\n" % (w[0].upper() + w[1:], a)
+open(os.path.join(here, "opendisk.txt"), "w").write(t)

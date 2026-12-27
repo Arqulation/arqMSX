@@ -337,6 +337,26 @@ boot:	di
 	jp nz,nobasic
 	inc a
 	ld (BOOTED),a
+	ld hl,RAMAD0		; where each page's RAM is: a boot sector can ask for it there
+	ld de,0
+bt2:	push hl
+	push de
+	ld h,d
+	ld l,e
+	call findram
+	pop de
+	pop hl
+	jr nc,bt5
+	ld a,0FFh		; none
+bt5:	ld (hl),a
+	inc hl
+	ld a,d
+	add a,40h
+	ld d,a
+	cp 0C0h
+	jr nz,bt2
+	call pageC
+	ld (hl),a
 	xor a
 	ld b,1
 	ld c,0F9h
@@ -362,24 +382,12 @@ bt1:	xor a
 	call 0C01Eh
 ; It didn't take over: MSX-DOS, when there's RAM in all four parts
 	ld hl,RAMAD0
-	ld de,0
-bt2:	push hl
-	push de
-	ld h,d
-	ld l,e
-	call findram
-	pop de
-	pop hl
-	jp c,nobasic
-	ld (hl),a
+	ld b,3
+bt4:	ld a,(hl)
+	inc a
+	jp z,nobasic
 	inc hl
-	ld a,d
-	add a,40h
-	ld d,a
-	cp 0C0h
-	jr nz,bt2
-	call pageC
-	ld (hl),a
+	djnz bt4
 	di
 	ld a,(RAMAD2)
 	ld h,80h

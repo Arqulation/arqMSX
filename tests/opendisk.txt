@@ -1,0 +1,45 @@
+-- The open BIOS's disk ROM: MSX-DOS's functions on a folder used as a disk. Made by opendisk.py from opendisk.asm
+c 600
+e C000 fb 11 00 d0 0e 1a cd 7d f3 11 e7 c0 0e 0f cd 7d f3 32 00 d8 21 01 00 22
+e C018 f5 c0 11 e7 c0 21 64 00 0e 27 cd 7d f3 22 01 d8 32 03 d8 11 0c c1 0e 16
+e C030 cd 7d f3 32 04 d8 21 01 00 22 1a c1 11 00 c0 0e 1a cd 7d f3 11 0c c1 21
+e C048 b8 0b 0e 26 cd 7d f3 32 05 d8 11 0c c1 0e 10 cd 7d f3 32 06 d8 11 00 d1
+e C060 0e 1a cd 7d f3 11 31 c1 0e 11 cd 7d f3 06 00 b7 20 0d 04 c5 11 31 c1 0e
+e C078 12 cd 7d f3 c1 18 f0 78 32 07 d8 21 00 00 22 18 c1 22 2d c1 22 2f c1 11
+e C090 0c c1 0e 0f cd 7d f3 2a 1c c1 22 08 d8 21 01 00 22 1a c1 21 d0 07 22 2d
+e C0A8 c1 11 0c c1 21 e8 03 0e 27 cd 7d f3 22 0a d8 21 00 d1 11 d0 c7 01 e8 03
+e C0C0 1a ed a1 20 09 13 ea c0 c0 3e 01 32 0c d8 11 0c c1 0e 13 cd 7d f3 32 0d
+e C0D8 d8 11 0c c1 0e 0f cd 7d f3 32 0e d8 f3 18 fe 00 48 45 4c 4c 4f 20 20 20
+e C0F0 54 58 54 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+e C108 00 00 00 00 00 4e 45 57 20 20 20 20 20 44 41 54 00 00 00 00 00 00 00 00
+e C120 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 3f 3f 3f 3f 3f 3f
+e C138 3f 3f 3f 3f 3f 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+e C150 00 00 00 00 00 00
+set iff 1
+set im 1
+set sp DC00
+set pc C000
+c 1200
+regs
+m D000 48
+m D800 16
+-- Open
+expect [D800] == 0
+-- As many as it has
+expect [D801] == 2E && [D802] == 0
+-- And its end was met
+expect [D803] == 1
+-- What's in it
+expect [D000] == 41 && [D02B] == 30
+-- Created, written and closed
+expect [D804] == 0 && [D805] == 0 && [D806] == 0
+-- Two files
+expect [D807] == 2
+-- 3000 bytes
+expect [D808] == B8 && [D809] == 0B
+-- 1000 read from its middle
+expect [D80A] == E8 && [D80B] == 3
+-- Which are the ones written
+expect [D80C] == 1
+-- Deleted, and not to be found
+expect [D80D] == 0 && [D80E] == FF
