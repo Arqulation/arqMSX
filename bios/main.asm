@@ -305,9 +305,9 @@ keyint1:
 	in a,(VDPREG)
 	or a
 	jp p,kiend
-	ld (STATFL),a
-	call HTIMI		; (nothing more on the stack: some hooks leave by themselves)
+	call HTIMI		; (nothing more on the stack: some hooks leave by themselves, and one reads where the JP P goes)
 	ei
+	ld (STATFL),a
 	ld hl,(INTCNT)		; (it always counts: programs wait by it)
 	dec hl
 	ld a,h
