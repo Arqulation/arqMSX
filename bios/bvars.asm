@@ -320,6 +320,8 @@ gc9:	pop hl
 	jp lineat
 	hole 5912h
 	jp rectat
+	hole 59DAh		; PAINT to the color A, from the point that's on the stack
+	jp paintto
 	hole 59E3h		; PAINT from BC and DE, to BDRATR
 	jp paintat
 	hole 5B19h		; CIRCLE behind its radius, DE: around GXPOS and GYPOS
@@ -354,6 +356,12 @@ ptrget:	xor a
 	hole 7810h		; (which ON it is, for a compiler: none that it can do)
 	scf
 	ret
+	chunk
+paintto:	call 129h
+	jp c,fcer
+	pop de
+	pop bc
+	jp paintat
 	chunk
 ptrnew:	call getname
 	jp c,arrayat
