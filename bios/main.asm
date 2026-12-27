@@ -2886,7 +2886,7 @@ cd1:	ld a,b
 	ld a,(hl)
 	cp 0F0h
 	jr z,cd3
-cd2:	ld (hl),e
+cd2:	ld (hl),0F0h		; (a RET P that a program runs into)
 	ld d,0
 	ld ix,cd6
 	jr ramhere

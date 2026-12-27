@@ -1111,7 +1111,7 @@ bool msxSetBios(struct Msx* o, const uint8_t* bios, size_t size, const uint8_t* 
 	if (logo) {
 		memcpy(o->bios + 0x8000, logo, logoSize < 0x4000 ? logoSize : 0x4000);
 	}
-	o->msx2 = o->plus = o->cbios = false;
+	o->msx2 = o->plus = o->cbios = o->open = false;
 	turboOff(o);
 	return true;
 }
@@ -1128,7 +1128,7 @@ bool msx2SetBios(struct Msx* o, const uint8_t* bios, size_t size, const uint8_t*
 	memset(o->bios, 0xFF, sizeof(o->bios));
 	memcpy(o->bios, bios, size < sizeof(o->bios) ? 0x8000 : sizeof(o->bios));  // (48 KB: all three parts of slot 0)
 	memcpy(o->subBios, sub, 0x4000);
-	o->msx2 = true, o->plus = o->cbios = false;
+	o->msx2 = true, o->plus = o->cbios = o->open = false;
 	turboOff(o);
 	return true;
 }
@@ -1137,14 +1137,14 @@ void msx2SetCbios(struct Msx* o) {
 	setRom(o->bios, 0x8000, cbiosMain2, sizeof(cbiosMain2), cbiosMain2Fill);
 	setRom(o->bios + 0x8000, 0x4000, cbiosLogo2, sizeof(cbiosLogo2), cbiosLogo2Fill);
 	setRom(o->subBios, 0x4000, cbiosSub, sizeof(cbiosSub), cbiosSubFill);
-	o->msx2 = o->cbios = true, o->plus = false;
+	o->msx2 = o->cbios = true, o->plus = o->open = false;
 	turboOff(o);
 }
 
 void msxSetCbios(struct Msx* o) {
 	setRom(o->bios, 0x8000, cbiosMain, sizeof(cbiosMain), cbiosMainFill);
 	setRom(o->bios + 0x8000, 0x4000, cbiosLogo, sizeof(cbiosLogo), cbiosLogoFill);
-	o->msx2 = o->plus = false, o->cbios = true;
+	o->msx2 = o->plus = o->open = false, o->cbios = true;
 	turboOff(o);
 }
 
@@ -1158,7 +1158,7 @@ static void openBiosFrom(struct Msx* o, bool japanese) {
 void msxSetOpenBios(struct Msx* o, bool japanese) {
 	setRom(o->bios, sizeof(o->bios), openBios, sizeof(openBios), 0xFF);
 	openBiosFrom(o, japanese);
-	o->msx2 = o->plus = false, o->cbios = true;
+	o->msx2 = o->plus = o->cbios = false, o->open = true;
 	turboOff(o);
 }
 
@@ -1166,7 +1166,7 @@ void msx2SetOpenBios(struct Msx* o, bool japanese) {
 	setRom(o->bios, sizeof(o->bios), openBios2, sizeof(openBios2), 0xFF);
 	openBiosFrom(o, japanese);
 	setRom(o->subBios, 0x4000, openSub, sizeof(openSub), 0xFF);
-	o->msx2 = o->cbios = true, o->plus = false;
+	o->msx2 = o->open = true, o->plus = o->cbios = false;
 	turboOff(o);
 }
 

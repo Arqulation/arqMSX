@@ -301,7 +301,8 @@ struct Msx {
 	// without the second drive.
 	uint8_t holdCtrl;
 	uint8_t bios[0xC000], subBios[0x4000];
-	bool cbios;       // its BIOS is C-BIOS, or our own: there's no BASIC
+	bool cbios;       // its BIOS is C-BIOS: there's no BASIC
+	bool open;        // or it's our own
 	bool ramInSlot2;  // an MSX's RAM is there, as some makers had it, and not in slot 3 (with no cartridge in 2; a drive is in 3 then)
 	uint8_t ramPart;  // which part of slot 3 an MSX2's RAM is in: 0, or 2 as in Philips's, or 3 as in a few
 	bool msx2, plus;  // an MSX2 or later, and the MSX2+ among them, with a V9958

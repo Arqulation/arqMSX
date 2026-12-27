@@ -364,7 +364,7 @@ xintexp:	push de
 
 ; The numbers go in a row of 10^14, each the one before times rnda and then rndc more: that's how a real one's do.
 ; Below zero it's the row that starts with DAC's digits, and for zero the last one again
-xrandom:	call frcdbl
+xrandom:
 	ld a,(DAC)
 	or a
 	jr z,rn5

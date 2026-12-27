@@ -999,13 +999,35 @@ widthstt:
 wd1:	cp 33
 	jp nc,fcer
 	ld (LINL32),a
-wd2:	ld (LINLEN),a
+wd2:	push hl
+	ld hl,LINLEN
+	ld b,(hl)
+	cp b
+	jr z,wd4		; (nothing at all when it's that wide already)
+	ld (hl),a
+	ld c,a
 	ld a,(SCRMOD)
 	cp 2
-	ret nc
-	push hl
+	jr nc,wd4
+	if MSX2
+	or a
+	jr nz,wd3
+	ld a,40			; (80 columns are another picture)
+	cp b
+	sbc a,a
+	ld b,a
+	ld a,40
+	cp c
+	sbc a,a
+	cp b
+	ld a,0
+	jr z,wd3
 	call 5Fh
-	pop hl
+	jr wd4
+	endif
+wd3:	xor a			; the text goes, the characters' shapes and colours stay
+	call 0C3h
+wd4:	pop hl
 	ret
 locatestt:
 	ld de,(CSRY)

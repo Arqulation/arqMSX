@@ -335,6 +335,20 @@ ptrget:	xor a
 	jp newroom
 	hole 67D0h
 	jp frestr
+	hole 6EC6h		; BLOAD, with what follows it at HL
+	call chrgot
+	jp bloadstt
+	hole 72D4h		; a byte from the tape
+	jp ctapi
+	hole 72E9h		; the tape runs up to where its bytes begin
+	push hl
+	push de
+	push bc
+	call ctapin
+	pop bc
+	pop de
+	pop hl
+	ret
 	hole 73ACh		; the program at TXTTAB runs
 	jp runat
 	hole 7810h		; (which ON it is, for a compiler: none that it can do)
