@@ -1851,13 +1851,13 @@ ab3:	push af
 	ld a,(FNHL)
 	call selnum
 	jr c,ab4
+	ld a,0FFh		; (to read, too: it can go to the directory's buffer, as BASIC's DSKI$ does)
+	ld (BSDRV),a
+	ld (DSDRV),a
 	pop af
 	push af
 	or a
 	jr z,ab5
-	ld a,0FFh
-	ld (BSDRV),a
-	ld (DSDRV),a
 	ld hl,0
 	ld (FRESH),hl
 ab5:	pop af
