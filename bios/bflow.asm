@@ -562,8 +562,6 @@ datastt3:
 forstt:	ld a,64h
 	ld (SUBFLG),a		; (no arrays)
 	call letstt
-	xor a
-	ld (SUBFLG),a
 	ld a,(VALTYP)
 	ld (FORTYP),a
 	push hl

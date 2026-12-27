@@ -6,6 +6,8 @@
 	local
 	chunk
 letstt:	call ptrget
+	xor a
+	ld (SUBFLG),a		; (FOR's variable is no array, but what it's given can be from one)
 	push de
 	ld a,(VALTYP)
 	push af
