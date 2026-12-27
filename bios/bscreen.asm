@@ -364,6 +364,10 @@ ci6:	call chrgot
 	call circle
 	pop hl
 	ret
+circin:	push hl
+	call circle2
+	pop hl
+	ret
 colorarg1:
 	ld e,a
 	xor a

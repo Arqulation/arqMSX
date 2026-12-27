@@ -54,6 +54,8 @@ rect:	call xrom
 	dw xrect
 fillrect:	call xrom
 	dw xfillrect
+circle2: call xrom
+	dw xcircle2
 circle:	call xrom
 	dw xcircle
 paintrun:	call xrom

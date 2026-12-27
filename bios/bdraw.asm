@@ -414,6 +414,39 @@ fr5:	push hl
 	dec h
 	jr nz,fr5
 	ret
+; The same from the work area that ASCII's books show
+xcircle2:
+	ld hl,(0F941h)		; CSCLXY
+	ld (CTALL),hl
+	ld hl,(0F935h)		; CLINEF
+	ld (CLINE),hl
+	ld de,cwork
+	ld b,7
+xi1:	push bc
+	ex de,hl
+	ld e,(hl)
+	inc hl
+	ld d,(hl)
+	inc hl
+	ld c,(hl)
+	inc hl
+	ld b,(hl)
+	inc hl
+	push hl
+	ex de,hl
+	ld a,(hl)
+	ld (bc),a
+	inc hl
+	inc bc
+	ld a,(hl)
+	ld (bc),a
+	pop de
+	pop bc
+	djnz xi1
+	xor a
+	ld (LGOP),a
+	jr xcircle
+cwork:	dw 0FCB3h,CR,0FCB7h,CX,0FCB9h,CY,0F931h,CASP,0F936h,CN,0F93Fh,CFROM,0F933h,CTO
 xcircle:	ld hl,(CR)
 	ld (CPX),hl
 	ex de,hl

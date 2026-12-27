@@ -223,6 +223,8 @@ ptrget:	xor a
 ; What RUN begins with: no variables, and HL before the program's first line
 	hole 629Ah
 	jp runc
+	hole 6315h		; CIRCLE's rest: a program has filled its work area
+	jp circin
 	if MSX2=0
 	hole 63C9h
 	jp restorestt
