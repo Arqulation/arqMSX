@@ -3371,6 +3371,7 @@ outd2:	pop af
 	include "bset.asm"
 	endif
 	include "bfiles.asm"
+	include "bdevice.asm"
 	include "bload.asm"
 	chunk 2680h		; (there are programs that copy the BIOS to RAM, up to here)
 ; The five triggers to TRGFLG, a bit each and 0 for pressed: space, then port 1's two in bits 4 and 5, and port 2's in 6 and
@@ -3514,5 +3515,6 @@ fnkinit:
 	include "bout.asm"
 	include "bdraw.asm"
 	include "bwords.asm"
+	include "bcrunch.asm"
 	include "bmsgs.asm"
 	hole 0C000h

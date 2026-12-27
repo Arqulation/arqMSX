@@ -70,7 +70,7 @@ romslot:	call xrom
 	dw xromslot
 	chunk 0
 ; This one's text can be all of BUF: so the stack's elsewhere
-lookup2:
+crunch:
 	di
 	ld (XSP),sp
 	ld sp,0F74Eh+100	; (PARM2: nothing's worked out now)
@@ -78,7 +78,7 @@ lookup2:
 	ld (XSLOTS),a
 	and 0CFh
 	out (SLTSEL),a
-	call xlookup2
+	call xcrunch
 	call xout
 	ld sp,(XSP)
 	ei

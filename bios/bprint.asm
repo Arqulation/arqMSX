@@ -1119,11 +1119,14 @@ ln8:	ld a,'&'
 	call prtext
 	jr ln4
 ln5:	ld a,c
+	push af			; (what makes text of it makes a double of it)
 	ld (VALTYP),a
 	ld b,0
 	ld de,DAC
 	ldir
+	pop af
 	push hl
+	push af
 	xor a
 	call pufout
 	inc hl
@@ -1131,7 +1134,7 @@ ln5:	ld a,c
 	call prtext
 	pop hl
 ; A sign says what it is when it could be something else
-	ld a,(VALTYP)
+	pop af
 	cp 8
 	ld bc,700h+'#'
 	jr z,ln10
@@ -1154,8 +1157,6 @@ ln13:	ld a,c
 ln12:	ld a,c
 	cp '#'
 	jr z,ln14
-	call whole
-	jr c,ln4
 ln15:	ld a,c
 	rst 18h
 	jr ln4

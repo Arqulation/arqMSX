@@ -100,13 +100,13 @@ fs2:	pop hl
 	ld a,c
 	dec a
 	jr z,fs7
-	cp 2
-	jr nz,fsbad
 	push bc
+	cp 2
+	jr nz,fsx
 	ld de,devices
 fs3:	ld a,(de)
 	or a
-	jr z,fsbad
+	jr z,fsx
 	ld c,a
 	inc de
 	push hl
@@ -132,7 +132,14 @@ fs8:	pop af
 	ld l,0
 	pop bc
 	jr fs9
-fsbad:	jp badname
+fsx:	pop bc
+	push bc
+	call devfind		; a cartridge's?
+	jp c,badname
+	ld h,a
+	ld l,0
+	pop bc
+	jr fs9
 fs7:	ld a,(hl)
 	call upper
 	sub 'A'-1
@@ -400,6 +407,17 @@ decrr:	ld a,(hl)
 	jr z,decrr
 	ret
 ofdev:
+	call cartdev
+	jr nc,ofd1
+	ld a,(FRFLAG+1)
+	ld (ix+0),a
+	xor a
+	call devio
+	ld a,(FRFLAG+1)
+	cp 8
+	jr z,of8
+	jr of9
+ofd1:	ld a,(ix+4)
 	if MSX2
 	cp CMEM
 	ld a,0
@@ -428,7 +446,12 @@ oftape:	ld a,0EAh
 closef:	ld a,(ix+0)
 	or a
 	ret z
-	cp 2
+	call cartdev
+	ld a,2
+	jr nc,cf1
+	call devio
+	jr cf9
+cf1:	cp (ix+0)
 	jr nz,cf5
 	ld a,(ix+4)
 	if MSX2
@@ -609,6 +632,9 @@ fileout:
 	pop hl
 	ret
 putc:	ld c,a
+	call cartdev
+	ld a,6
+	jp c,devio
 	ld a,(ix+4)
 	if MSX2
 	cp CMEM
@@ -715,9 +741,12 @@ getc:	push hl
 	scf
 	jr z,gc1
 	inc (ix+6)
-	jr nz,gc2
-	ld (ix+5),1
-gc2:	or a
+	jr z,gc3
+	call cartdev		; (one at a time)
+	jr nc,gc2
+gc3:	ld (ix+5),1
+gc2:	ld a,(hl)
+	or a
 gc1:	pop bc
 	pop de
 	pop hl
@@ -729,6 +758,15 @@ ungetc:	dec (ix+6)
 refill:	ld (ix+5),0
 	ld (ix+6),0
 	call bufst
+	call cartdev
+	jr nc,rf4
+	ld a,8
+	call devio
+	ld (hl),a
+	ret nc
+	ld (hl),1Ah
+	ret
+rf4:
 	ld a,(ix+4)
 	or a
 	jr nz,rf2
