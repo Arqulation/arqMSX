@@ -93,6 +93,35 @@ init:	call whereami
 	call z,single
 	ld hl,(DSKLOW)
 	ld (HIMEM),hl
+	ld a,(ROMSLT)		; SLTWRK says where the drives' part of the work area starts: there's a loader that looks
+	ld l,a
+	and 3
+	add a,a
+	add a,a
+	ld h,a
+	ld a,l
+	rrca
+	rrca
+	and 3
+	add a,h
+	add a,a
+	add a,a
+	inc a
+	add a,a
+	ld l,a
+	ld h,0
+	ld de,SLTWRK
+	add hl,de
+	ld de,DVWORK
+	ld (hl),e
+	inc hl
+	ld (hl),d
+	ld a,1			; EXTBIO can be called, and what's after it
+	ld (HOKVLD),a
+	ld hl,EXTBIO
+	ld bc,15
+	ld a,0C9h
+	call fill
 	ld a,(EXPTBL)
 	ld hl,2Dh
 	call 0Ch

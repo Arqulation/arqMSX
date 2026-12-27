@@ -91,7 +91,11 @@ TOROM	equ 0F368h		; the disk's ROM at 4000h, and the RAM
 TORAM	equ 0F36Bh
 RAMLDI	equ 0F36Eh		; LDIR with the RAM there
 BDOS	equ 0F37Dh
+HOKVLD	equ 0FB20h
 DRVTBL	equ 0FB21h
+SLTWRK	equ 0FD09h
+DVWORK	equ 0F1C1h
+EXTBIO	equ 0FFCAh
 ; The buffers, from the top down
 SECBU	equ 0EF97h
 DATBU	equ 0ED97h

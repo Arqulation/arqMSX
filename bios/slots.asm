@@ -3,6 +3,168 @@
 
 ; --- Slots. A slot is E000SSPP: its primary, and its secondary with E
 
+rdslt:
+	di
+	call slbits
+	bit 7,b
+	jr nz,rdsub
+rdpri:
+	call newreg
+	ld b,a
+	ld a,h
+	cp 40h
+	ld a,b
+	jp c,rdlow
+	out (SLTSEL),a
+	ld e,(hl)
+	ld a,d
+	out (SLTSEL),a
+	ld a,e
+	ret
+rdlow:
+	call RDPRIM
+	ld a,e
+	ret
+rdsub:
+	push hl
+	call subset
+	ex (sp),hl
+	call rdpri
+	ex (sp),hl
+	ld b,a
+	call subput
+	pop hl
+	ld a,b
+	ret
+
+wrslt:
+	di
+	push de
+	call slbits
+	bit 7,b
+	jr nz,wrsub
+	call newreg
+	pop bc
+	ld e,c
+	jr wrpri
+wrpri:
+	ld b,a
+	ld a,h
+	cp 40h
+	ld a,b
+	jp c,WRPRIM
+	out (SLTSEL),a
+	ld (hl),e
+	ld a,d
+	out (SLTSEL),a
+	ret
+wrsub:
+	push hl
+	call subset
+	ex (sp),hl
+	call newreg
+	pop bc
+	ex (sp),hl
+	ld e,l
+	ex (sp),hl
+	push bc
+	call wrpri
+	ex (sp),hl
+	call subput
+	pop hl
+	pop de
+	ret
+
+callf:
+	ex (sp),hl
+	push af
+	push de
+	ld a,(hl)
+	push af
+	pop iy
+	inc hl
+	ld e,(hl)
+	inc hl
+	ld d,(hl)
+	inc hl
+	push de
+	pop ix
+	pop de
+	pop af
+	ex (sp),hl
+	jp calslt
+
+calslt:
+	di
+	exx
+	ex af,af'
+	push iy
+	pop af
+	push ix
+	pop hl
+	call slbits
+	bit 7,b
+	jr nz,calsub
+	call newreg
+	ld e,a
+	ld a,d
+	push af
+	ld a,e
+	exx
+	jp CLPRIM
+calsub:
+	call subset
+	push hl
+	call newreg
+	ld hl,calback
+	push hl
+	ld e,a
+	ld a,d
+	push af
+	ld a,e
+	exx
+	jp CLPRIM
+calback:
+	di
+	ex af,af'
+	exx
+	pop hl
+	in a,(SLTSEL)
+	ld d,a
+	call subput
+	exx
+	ex af,af'
+	ret
+
+enaslt:
+	di
+	call slbits
+	bit 7,b
+	jr z,enapri
+	push hl
+	call subset
+	pop hl
+enapri:
+	call newreg
+	if INRAM			; (for MSX-DOS: page 0 can go, and AF' isn't used, which programs keep something in)
+	out (SLTSEL),a
+	ret
+	else
+	ld b,a
+	ld a,h
+	cp 40h
+	ld a,b
+	jr c,enalow
+	out (SLTSEL),a
+	ret
+enalow:
+	ex af,af'
+	ld a,b
+	jp CLPRIM+8
+	endif
+
+; What those use comes after them: with MSX-DOS there are programs that load something over the first of all this, and
+; call ENASLT then
 ; For slot A and address HL: B the slot, C the address's part of the slot register, E the slot's bits in it
 slbits:
 	ld b,a
@@ -91,166 +253,6 @@ newreg:
 	and d
 	or e
 	ret
-
-rdslt:
-	di
-	call slbits
-	bit 7,b
-	jr nz,rdsub
-rdpri:
-	call newreg
-	ld b,a
-	ld a,h
-	cp 40h
-	ld a,b
-	jp c,rdlow
-	out (SLTSEL),a
-	ld e,(hl)
-	ld a,d
-	out (SLTSEL),a
-	ld a,e
-	ret
-rdlow:
-	call RDPRIM
-	ld a,e
-	ret
-rdsub:
-	push hl
-	call subset
-	ex (sp),hl
-	call rdpri
-	ex (sp),hl
-	ld b,a
-	call subput
-	pop hl
-	ld a,b
-	ret
-
-wrslt:
-	di
-	push de
-	call slbits
-	bit 7,b
-	jr nz,wrsub
-	call newreg
-	pop bc
-	ld e,c
-	jr wrpri
-wrpri:
-	ld b,a
-	ld a,h
-	cp 40h
-	ld a,b
-	jp c,WRPRIM
-	out (SLTSEL),a
-	ld (hl),e
-	ld a,d
-	out (SLTSEL),a
-	ret
-wrsub:
-	push hl
-	call subset
-	ex (sp),hl
-	call newreg
-	pop bc
-	ex (sp),hl
-	ld e,l
-	ex (sp),hl
-	push bc
-	call wrpri
-	ex (sp),hl
-	call subput
-	pop hl
-	pop de
-	ret
-
-enaslt:
-	di
-	call slbits
-	bit 7,b
-	jr z,enapri
-	push hl
-	call subset
-	pop hl
-enapri:
-	call newreg
-	if INRAM			; (for MSX-DOS: page 0 can go, and AF' isn't used, which programs keep something in)
-	out (SLTSEL),a
-	ret
-	else
-	ld b,a
-	ld a,h
-	cp 40h
-	ld a,b
-	jr c,enalow
-	out (SLTSEL),a
-	ret
-enalow:
-	ex af,af'
-	ld a,b
-	jp CLPRIM+8
-	endif
-
-calslt:
-	di
-	exx
-	ex af,af'
-	push iy
-	pop af
-	push ix
-	pop hl
-	call slbits
-	bit 7,b
-	jr nz,calsub
-	call newreg
-	ld e,a
-	ld a,d
-	push af
-	ld a,e
-	exx
-	jp CLPRIM
-calsub:
-	call subset
-	push hl
-	call newreg
-	ld hl,calback
-	push hl
-	ld e,a
-	ld a,d
-	push af
-	ld a,e
-	exx
-	jp CLPRIM
-calback:
-	di
-	ex af,af'
-	exx
-	pop hl
-	in a,(SLTSEL)
-	ld d,a
-	call subput
-	exx
-	ex af,af'
-	ret
-
-callf:
-	ex (sp),hl
-	push af
-	push de
-	ld a,(hl)
-	push af
-	pop iy
-	inc hl
-	ld e,(hl)
-	inc hl
-	ld d,(hl)
-	inc hl
-	push de
-	pop ix
-	pop de
-	pop af
-	ex (sp),hl
-	jp calslt
 
 calbas:
 	ld iy,(EXPTBL-1)
