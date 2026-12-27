@@ -213,6 +213,9 @@ errtidy:
 	ld (DIMFLG),a
 	ld (SUBFLG),a
 	ld (NLONLY),a
+	ld h,a
+	ld l,a
+	ld (PTRFIL),hl
 	jp fnundo
 ; HL a line: its statements
 gone4:	jp newstt

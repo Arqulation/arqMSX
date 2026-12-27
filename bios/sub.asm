@@ -2,6 +2,7 @@
 ; Copyright (c) 2026 Magnominus. SPDX-License-Identifier: GPL-2.0-or-later
 ; Its entries are those of the MSX2 Technical Handbook's appendix 1, and of its appendix 3 the ones without a disk
 	include "work.asm"
+	include "baswork.asm"
 INSUB	equ 1
 COPYAT	equ 0F562h
 INRAM	equ 0
@@ -143,6 +144,8 @@ INRAM	equ 0
 	jp setname		; 0203
 	jp setscreen		; 0206
 	jp setadjust		; 0209
+	jp memfile		; 020C
+	jp memcall		; 020F
 
 	include "slots.asm"
 	include "slotsub.asm"
@@ -150,6 +153,7 @@ INRAM	equ 0
 	include "multi.asm"
 	include "video2.asm"
 	include "points2.asm"
+	include "memdisk.asm"
 
 ; --- What the main ROM does
 

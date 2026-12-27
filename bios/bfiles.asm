@@ -8,6 +8,7 @@ CCAS	equ 0FFh
 CLPT	equ 0FEh
 CCRT	equ 0FDh
 CGRP	equ 0FCh
+CMEM	equ 0FBh		; (the MSX2 has a RAM disk)
 FRDEV	equ PARM1+70		; what the name says: the drive, and the device
 FRREC	equ PARM1+72		; a record's length
 FRFLAG	equ PARM1+74
@@ -159,6 +160,10 @@ fsa:	ld (hl),' '
 	inc b
 	or a
 	jr z,fsd
+	if MSX2
+	cp CMEM
+	jr z,fsd
+	endif
 	ld c,7			; a tape's has 6 letters, as they are
 fsb:	dec b
 	jr z,fs0
@@ -169,7 +174,7 @@ fsb:	dec b
 	ld (de),a
 	inc de
 	jr fsb
-fsd:	ld c,8
+fsd:	ld c,11			; (what's over 8 goes on in the second part)
 fsc:	dec b
 	jr z,fs0
 	ld a,(hl)
@@ -192,7 +197,12 @@ fsc:	dec b
 fsdot:	ld de,FILNAM+8
 	ld c,3
 	jr fsc
-fsstar:	inc c
+fsstar:	ld a,c
+	sub 3
+	jr c,fss1
+	jr z,fss1
+	ld c,a
+fss1:	inc c
 fse:	dec c
 	jr z,fsc
 	ld a,'?'
@@ -202,7 +212,11 @@ fse:	dec c
 fs0:	pop hl
 	jp chrgot
 devices:
-	db CCAS,"CAS",CLPT,"LPT",CCRT,"CRT",CGRP,"GRP",0
+	db CCAS,"CAS",CLPT,"LPT",CCRT,"CRT",CGRP,"GRP"
+	if MSX2
+	db CMEM,"MEM"
+	endif
+	db 0
 ; One that has to have a name
 fnamed:	call fspec
 	ld a,(FILNAM)
@@ -383,7 +397,14 @@ decrr:	ld a,(hl)
 	or a
 	jr z,decrr
 	ret
-ofdev:	inc a
+ofdev:
+	if MSX2
+	cp CMEM
+	ld a,0
+	jp z,memdo
+	ld a,(ix+4)
+	endif
+	inc a
 	ld a,(FRFLAG+1)
 	jr z,ofcas
 	cp 1			; the screen and the printer only take
@@ -408,6 +429,10 @@ closef:	ld a,(ix+0)
 	cp 2
 	jr nz,cf5
 	ld a,(ix+4)
+	if MSX2
+	cp CMEM
+	jr z,cf3
+	endif
 	inc a
 	cp 2
 	jr nc,cf9		; (only disk and tape have more to do)
@@ -429,9 +454,15 @@ cf3:	ld c,(ix+6)
 	call nz,wblock
 cf5:	ld a,(ix+4)
 	or a
-	jr nz,cf9
+	jr nz,cf8
 	ld c,10h
 	call fcbdo
+cf8:
+	if MSX2
+	cp CMEM
+	ld a,1
+	call z,memdo
+	endif
 cf9:	ld (ix+0),0
 	ret
 closeall:
@@ -554,6 +585,10 @@ fileout:
 	ret
 putc:	ld c,a
 	ld a,(ix+4)
+	if MSX2
+	cp CMEM
+	jr z,pc3
+	endif
 	inc a
 	cp 2
 	jr c,pc3
@@ -586,7 +621,13 @@ wblock:	ld a,(ix+4)
 	call dio
 	ret z
 	jp diskfull
-wb2:	xor a
+wb2:
+	if MSX2
+	cp CMEM
+	ld a,2
+	jp z,memdo
+	endif
+	xor a
 	call ctapon
 	call bufst
 	ld b,0
@@ -678,7 +719,13 @@ refill:	ld (ix+5),0
 	add hl,de
 	ld (hl),1Ah
 	ret
-rf2:	push hl
+rf2:
+	if MSX2
+	cp CMEM
+	ld a,3
+	jp z,memdo
+	endif
+	push hl
 	call ctapin
 	pop hl
 	ld b,0
@@ -688,11 +735,28 @@ rf3:	call ctapi
 	djnz rf3
 	jp XTAPIOF
 
+	if MSX2
+	chunk
+; The RAM disk does A with IX's file
+memdo:	push hl
+	push de
+	push bc
+	push ix
+	push ix
+	pop hl
+	ld ix,20Ch
+	call extrom
+	pop ix
+	pop bc
+	pop de
+	pop hl
+	ret
+	endif
 ; --- What PRINT, INPUT and the functions do with one
 	chunk
 prfile:	call fopen
 	dec a
-	jp z,badmode
+	jp z,badnum
 	ld (PTRFIL),ix
 	call chrgot
 	ret z
@@ -701,7 +765,7 @@ prfile:	call fopen
 	ret
 rdfile:	call fopen
 	cp 2
-	jp z,badmode
+	jp z,badnum
 	ret
 infile:	call rdfile
 in1:	call chrgot
@@ -848,7 +912,9 @@ rl9:	ld (hl),0
 infilefn:
 	push af
 	rst 10h
-	call rdfile
+	call fopen
+	cp 2
+	jp z,pastend
 	call chrgot
 	rst 8
 	db ')'
@@ -891,8 +957,16 @@ lo2:	ld a,(hl)
 	jp fnword
 diskat:	ld a,(ix+4)
 	or a
+	jp z,fcbat
+	if MSX2
+	cp CMEM
 	jp nz,fcer
-	jp fcbat
+	pop hl			; LOF and LOC are done with then
+	ld a,c
+	jp memdo
+	else
+	jp fcer
+	endif
 loffn:	call fdac
 	ld c,16
 	call diskat

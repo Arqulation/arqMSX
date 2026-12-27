@@ -8,6 +8,8 @@ XSLOTS	equ PARM1+94		; what was in A8h, or 0 while the RAM's there
 XSTACK	equ BUF+258
 WORDB	equ PARM1+16
 	chunk
+pperiod:	call xrom
+	dw xpperiod
 tangent:	call xrom
 	dw xtangent
 cosine:	call xrom

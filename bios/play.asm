@@ -379,34 +379,4 @@ ps9:	ei
 	ret
 
 	chunk
-; The tone period of note A, 0 a C of octave 1: each octave's are half the one's below it
-pperiod:
-	ld b,0
-pp1:	cp 12
-	jr c,pp2
-	sub 12
-	inc b
-	jr pp1
-pp2:	add a,a
-	ld e,a
-	ld d,0
-	ld hl,periods
-	add hl,de
-	ld a,(hl)
-	inc hl
-	ld h,(hl)
-	ld l,a
-	ld a,b
-	or a
-	ret z
-pp3:	srl h
-	rr l
-	djnz pp3
-	ret nc
-	inc hl
-	ret
-
 psemis:	db 9,11,0,2,4,5,7	; A to G
-; 3579545 / 32 / the note's frequency, with A of octave 4 at 440
-periods:
-	dw 3420,3229,3047,2876,2715,2562,2419,2283,2155,2034,1920,1812

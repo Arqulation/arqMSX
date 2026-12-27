@@ -4,6 +4,13 @@
 
 PROCNM	equ 0FD89h
 	local
+; What FD22h has the address of, for one who has another ROM in place of this one's first half
+	chunk
+bascall:
+	push hl
+	ld hl,(0FD22h)
+	ex (sp),hl
+	ret
 	chunk
 callstt:
 	ld a,(hl)
@@ -72,6 +79,12 @@ cl6:	ld hl,4
 	ld a,c
 	cp 16
 	jr nz,cl5
+	if MSX2
+	pop hl			; the RAM disk's?
+	ld ix,20Fh
+	call extrom
+	ret nc
+	endif
 	jp synerr
 cl7:	pop af
 	ret

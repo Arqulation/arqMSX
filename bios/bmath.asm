@@ -578,6 +578,9 @@ isub:	ex de,hl
 	pop de
 	pop bc
 	jp po,makint2
+	jp iaddbig
+	chunk
+iaddbig:
 	push bc
 	ex de,hl
 	call hltodac
