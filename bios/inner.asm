@@ -174,6 +174,8 @@ keysshift:
 	jp 13Bh
 	hole 1452h
 	jp 141h
+	hole 1455h		; (a cartridge calls 155h for KILBUF, so this address's 14h is an instruction: it must do no harm)
+getv2:	jp getvc2
 	hole 145Fh
 	jp 14Ah
 	hole 146Ah

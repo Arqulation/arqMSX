@@ -203,7 +203,11 @@ INRAM	equ 0
 	jp isflio
 	jp outdlp
 	jp getvcp
+	if MSX2
 	jp getvc2
+	else
+	jp getv2
+	endif
 	jp kilbuf
 	jp calbas
 	if MSX2
