@@ -390,6 +390,11 @@ playplace:		; (the table's too: compilers' programs go where it says, and with t
 	hole 7D2Fh		; for disks' ROMs: the word here is the routine that shows the start-up picture, and behind it's the message
 	dw 6Ch
 	jp hellomsg
+	hole 7E10h		; the program at TXTTAB runs as a cartridge's does
+	ld a,h
+	ld (0FBB1h),a
+	call runc
+	jp 4601h
 	if MSX2=0
 	hole 7E4Bh
 	jp maxstt
