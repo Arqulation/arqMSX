@@ -268,8 +268,10 @@ fileat:	ld hl,MAXFIL
 fa1:	ld l,a
 	ld h,0
 	add hl,hl
+	push de
 	ld de,(FILTAB)
 	add hl,de
+	pop de
 	ld a,(hl)
 	inc hl
 	ld h,(hl)

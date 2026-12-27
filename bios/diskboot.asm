@@ -620,9 +620,25 @@ nobasic:
 	jr z,nb5
 	ld hl,(DSKLOW)		; (programs that stay in memory have lowered it: BASIC's memory and MSX-DOS's end there)
 	push hl
-	ld de,DOSRSL-DOSRLN	; (the disks' own slot code is right below)
+	ld hl,SLOTC		; the disks' own slot code goes back to the hooks when nobody has any
+	ld bc,resend-resid2
+nb6:	ld a,(hl)
+	cp 0C9h
+	jr nz,nb7
+	inc hl
+	dec bc
+	ld a,b
+	or c
+	jr nz,nb6
+	call hookslt
+	pop hl
+	push hl
+	jr nb8
+nb7:	pop hl
+	push hl
+	ld de,DOSRSL-DOSRLN	; (if not it stays right below)
 	add hl,de
-	call fcbroom
+nb8:	call fcbroom
 	pop hl
 	ld de,-28Ch
 	add hl,de
