@@ -252,6 +252,7 @@ chgmod2:
 	ei
 	ret
 	chunk 0
+	if INSUB
 cm0:
 	push af
 	call disscr
@@ -315,7 +316,12 @@ modes:	db 4,6,0FFh,3,3Fh,0,7,0,0
 tables:	dw 1800h,2000h,0,1E00h,3800h
 	dw 0,0,0,7600h,7800h
 	dw 0,0,0,0FA00h,0F000h
+	else
+cm0:	ld ix,0D1h
+	jp extrom
+	endif
 
+	if INSUB
 ; NZ while there's no line of the picture (register S#2's VR)
 inblank:
 	di
@@ -392,6 +398,7 @@ sp2:	push af
 	call wrtvdp
 	pop bc
 	ret
+	endif
 
 	chunk 0
 ; A as a byte of its points: two of screen 5 or 7, four of 6, or one of 8
@@ -473,6 +480,7 @@ wh1:	add hl,hl
 	ret
 
 ; The sprites of screens 4 to 8 have a colour for each line, 512 bytes before their attributes
+	if INSUB
 clrspr2:
 	ld hl,(PATBAS)
 	ld bc,2048
@@ -507,8 +515,14 @@ cq2x:	out (VDPDAT),a
 	out (VDPDAT),a
 	djnz cq1x
 	ret
+	else
+clrspr2:
+	ld ix,0F5h
+	jp extrom
+	endif
 
 	chunk 0
+	if INSUB
 ; --- The palette. Each screen has a copy of it in the video memory: red and blue in a byte, then green
 
 ; HL where screen SCRMOD has it
@@ -630,3 +644,7 @@ setplt:
 	chunk 0
 colors:	db 0,0,0,0,11h,6,33h,7,17h,1,27h,3,51h,1,27h,6
 	db 71h,1,73h,3,61h,6,64h,6,11h,4,65h,2,55h,5,77h,7
+	else
+iniplt:	ld ix,141h
+	jp extrom
+	endif

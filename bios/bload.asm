@@ -1,0 +1,1113 @@
+; arqMSX's open BIOS: BASIC's programs, memory and records in files, and the disk's directory. Copyright (c) 2026 Magnominus. SPDX-License-Identifier: GPL-2.0-or-later
+
+; --- Tape. Each part starts with 10 bytes that say what it is and 6 letters: D3h a program, D0h memory, EAh text
+	local
+	chunk
+tapname:
+	push af
+	ld a,1
+	call ctapon
+	pop af
+	ld b,10
+tn1:	call ctapo
+	djnz tn1
+	ld hl,FILNAM
+	ld b,6
+tn2:	ld a,(hl)
+	inc hl
+	call ctapo
+	djnz tn2
+	jp XTAPOOF
+; Goes on to one of kind A with FILNAM's name, or any when it has none
+tapfind:
+	ld (FRFLAG+1),a
+tf1:	call ctapin
+tf5:	ld b,10
+tf2:	call ctapi
+	ld hl,FRFLAG+1
+	cp (hl)
+	jr nz,tf1
+	djnz tf2
+	ld hl,FILNM2
+	ld b,6
+tf3:	call ctapi
+	ld (hl),a
+	inc hl
+	djnz tf3
+	call XTAPIOF
+	ld hl,FILNAM
+	ld a,(hl)
+	cp ' '
+	jr z,tf6
+	ld de,FILNM2
+	ld b,6
+tf4:	ld a,(de)
+	cp (hl)
+	inc de
+	inc hl
+	jr nz,tf7
+	djnz tf4
+tf6:	ld hl,foundmsg
+	jr tapsay
+tf7:	ld hl,skipmsg
+	call tapsay
+	jr tf1
+; Only when it was typed
+tapsay:	ld de,(CURLIN)
+	ld a,d
+	and e
+	inc a
+	ret nz
+	call prtext
+	ld hl,FILNM2
+	ld b,6
+ts1:	ld a,(hl)
+	inc hl
+	rst 18h
+	djnz ts1
+	jp crlf
+foundmsg: db "Found:",0
+skipmsg: db "Skip :",0
+; The name behind CSAVE and CLOAD
+tapspec:
+	call fspec
+	push hl
+	ld a,(FRDEV+1)
+	or a
+	jr nz,tp1
+	ld hl,FILNAM+6		; (it was taken for a disk's)
+	ld (hl),' '
+tp1:	pop hl
+	jp chrgot
+csavestt:
+	call tapspec
+	jr z,cs1
+	call combyt
+	dec a
+	cp 2
+	jp nc,fcer
+	call setbaud
+cs1:	push hl
+	ld a,0D3h
+	call tapname
+	xor a
+	call ctapon
+	ld hl,(TXTTAB)
+cs2:	ld de,(VARTAB)
+	rst 20h
+	jr nc,cs3
+	ld a,(hl)
+	inc hl
+	call ctapo
+	jr cs2
+cs3:	ld b,7
+	xor a
+cs4:	call ctapo
+	djnz cs4
+	pop hl
+	jp XTAPOOF
+cloadstt:
+	sub 91h			; CLOAD? compares
+	ld (FRFLAG),a
+	jr nz,cd1
+	rst 10h
+cd1:	ld a,' '
+	ld (FILNAM),a
+	call chrgot
+	call nz,tapspec
+	ld a,(FRFLAG)
+	or a
+	call nz,scratch
+	ld a,0D3h
+	call tapfind
+	call ctapin
+	ld hl,(TXTTAB)
+cd2:	ld c,10			; until there are ten 0s
+cd3:	call ctapi
+	ld b,a
+	ld a,(FRFLAG)
+	or a
+	jr z,cd6
+	ld (hl),b
+	ld de,(STKTOP)
+	dec d
+	rst 20h
+	jp nc,cdomer
+cd4:	inc hl
+	ld a,b
+	or a
+	jr nz,cd2
+	dec c
+	jr nz,cd3
+	call XTAPIOF
+	jp loaded
+cd6:	ld a,b
+	cp (hl)
+	jr z,cd4
+	ld de,(VARTAB)		; (what's behind the program can be anything)
+	rst 20h
+	jr nc,cd4
+	call XTAPIOF
+	jp verr
+cdomer:	call XTAPIOF
+	call scratch
+	jp omerr
+; A program's in: where it ends, and Ok or on with it
+loaded:	ld a,(FRFLAG)
+	or a
+	jp z,ready
+	push af
+	call links
+	inc hl
+	ld (VARTAB),hl
+	pop af
+	cp 2
+	jr z,runit
+	call runc
+	jp ready
+runit:	xor a
+	ld (NLONLY),a
+	call runc
+	jp newstt
+
+; --- LOAD, MERGE, RUN and SAVE
+	chunk
+file0:	xor a
+	jp fileix
+runfile:
+	call fnamed0
+	ld a,2
+	jr z,ld2
+	call wantR
+	jr ld1
+loadstt:
+	call fnamed0
+	ld a,1
+	jr z,ld2
+	call wantR
+ld1:	ld a,2			; ,R: it runs, and files stay open
+	ld (FRFLAG),a
+	jr ld3
+mergestt:
+	call fnamed0
+	ld a,3
+ld2:	ld (FRFLAG),a
+	call closeall
+ld3:	call file0
+	call closef
+	ld b,1
+	call openf
+	ld hl,NLONLY		; (now they do)
+	set 7,(hl)
+	ld a,(FRFLAG)
+	cp 3
+	call nz,scratch
+	call getc
+	jr c,ld8
+	inc a
+	jr nz,ldtext
+	ld a,(FRFLAG)
+	cp 3
+	jp z,badmode
+	ld a,(ix+4)
+	or a
+	jp nz,ioerr
+	ld c,33
+	call fcbat
+	ld (hl),1
+	inc hl
+	ld (hl),0
+	ld hl,(STKTOP)
+	ld de,(TXTTAB)
+	dec h
+	or a
+	sbc hl,de
+	push hl
+	ld b,27h
+	call dio
+	pop de
+	rst 20h
+	jr nz,ld4
+	call unload
+	call scratch
+	jp omerr
+ld4:	call unload
+	jp loaded
+unload:	call file0
+	call closef
+	xor a
+	ld (NLONLY),a
+	ret
+ldtext:	call ungetc
+ld5:	call file0
+	call rdline		; (nothing may be on the stack: storeline's end empties it)
+	jr c,ld8
+	ld hl,BUF
+	call spaces
+	or a
+	jr z,ld5
+	call isdigit
+	jr nc,ld7
+	call linget
+	push de
+	ld a,(hl)
+	cp ' '
+	jr nz,ld6
+	inc hl
+ld6:	call crunch
+	pop de
+	call storeline
+	jr ld5
+ld7:	call unload
+	jp dirinf
+ld8:	call unload
+	ld a,(FRFLAG)
+	cp 2
+	jp z,runit
+	jp ready
+fnamed0:
+	call fspec
+	ld a,(FRDEV+1)
+	or a
+	ld a,(FILNAM)
+	jr nz,fz1
+	cp ' '
+	jp z,badname
+fz1:	jp chrgot
+wantR:	rst 8
+	db ','
+	rst 8
+	db 'R'
+	ret
+savestt:
+	call fnamed0
+	ld a,(FRDEV+1)
+	jr z,sv1
+	rst 8
+	db ','
+	rst 8
+	db 'A'
+	ld a,1
+sv1:	ld (FRFLAG),a
+	push hl
+	call file0
+	call closef
+	ld b,2
+	call openf
+	ld a,(FRFLAG)
+	or a
+	jr nz,sv3
+	ld hl,(TXTTAB)
+	dec hl
+	ld (hl),0FFh		; what it starts with
+	push hl
+	ex de,hl
+	ld hl,(VARTAB)
+	or a
+	sbc hl,de
+	call dwrite
+	pop hl
+	ld (hl),0
+	jr nz,svfull
+sv2:	ld (ix+0),4		; (nothing at its end)
+	call closef
+	pop hl
+	ret
+svfull:	jp diskfull
+sv3:	ld (PTRFIL),ix
+	ld hl,(TXTTAB)
+sv4:	ld a,(hl)
+	inc hl
+	ld b,(hl)
+	inc hl
+	ld c,a
+	or b
+	jr z,sv5
+	push bc
+	ld e,(hl)
+	inc hl
+	ld d,(hl)
+	inc hl
+	call listline
+	call crlf
+	pop hl
+	jr sv4
+sv5:	call toscreen
+	call file0
+	call closef
+	pop hl
+	ret
+dwrite:	ld b,26h
+	jp dio
+
+; --- BLOAD and BSAVE: FEh, and where it starts, ends and is run
+	chunk
+; An address behind a comma: DE
+comadr:	rst 8
+	db ','
+	jp frmqnt
+bsavestt:
+	call fnamed0
+	call comadr
+	ld (FRBEG),de
+	ld (FREXE),de
+	call chrgot
+	call comadr
+	ld (FREND),de
+	call chrgot
+	ld a,0
+	jr z,bs2
+	rst 8
+	db ','
+	cp 'S'
+	jr nz,bs1
+	rst 10h
+	ld a,1
+	jr bs2
+bs1:	call frmqnt
+	ld (FREXE),de
+	xor a
+bs2:	ld (FRFLAG),a
+	push hl
+	ld a,0FEh
+	ld (FRHEAD),a
+	call file0
+	call closef
+	ld a,(FRDEV+1)
+	or a
+	jr nz,bstape
+	ld b,2
+	call openf
+	ld de,FRHEAD
+	ld hl,7
+	call dwrite
+	jr nz,bsfull
+	ld a,(FRFLAG)
+	or a
+	jr nz,bs3
+	call howmuch
+	call dwrite
+	jr nz,bsfull
+	jp sv2
+bsfull:	jp diskfull
+bs3:	ld hl,(FRBEG)
+bs4:	call bufst		; from the video memory, 256 at a time
+	ex de,hl
+	ld bc,(FRBEG)
+	ld hl,(FREND)
+	or a
+	sbc hl,bc
+	jp c,sv2
+	ld a,h
+	or a
+	ld hl,256
+	jr nz,bs5
+	ld a,(FREND)
+	sub c
+	ld l,a
+	ld h,0
+	inc hl
+bs5:	push hl
+	push de
+	ld a,l			; (0 for 256)
+	ld h,b
+	ld l,c
+	ld b,a
+bs6:	push bc
+	call RVRAM
+	pop bc
+	ld (de),a
+	inc de
+	inc hl
+	djnz bs6
+	ld (FRBEG),hl
+	ld a,h
+	or l
+	pop de
+	pop hl
+	push af
+	call dwrite
+	jr nz,bsfull
+	pop af
+	jp z,sv2		; (it went round)
+	jr bs4
+bstape:	inc a
+	jp nz,badmode
+	ld a,(FRFLAG)
+	or a
+	jp nz,fcer
+	ld a,0D0h
+	call tapname
+	xor a
+	call ctapon
+	ld hl,FRHEAD+1
+	ld b,6
+bs7:	ld a,(hl)
+	inc hl
+	call ctapo
+	djnz bs7
+	call howmuch
+	ld b,h
+	ld c,l
+	ex de,hl
+bs8:	ld a,(hl)
+	inc hl
+	call ctapo
+	dec bc
+	ld a,b
+	or c
+	jr nz,bs8
+	pop hl
+	jp XTAPOOF
+; DE where it starts and HL how much it is
+howmuch:
+	ld de,(FRBEG)
+	ld hl,(FREND)
+	or a
+	sbc hl,de
+	jp c,fcer
+	inc hl
+	ret
+bloadstt:
+	call fnamed0
+	ld de,0
+	ld (FROFF),de
+	ld a,0
+	jr z,bl2
+	rst 8
+	db ','
+	ld b,1
+	cp 'R'
+	jr z,bl1
+	inc b
+	cp 'S'
+	jr nz,bl3
+bl1:	rst 10h
+	ld a,b
+	jr z,bl2
+	push af
+	rst 8
+	db ','
+	pop af
+	jr bl4b
+bl3:	xor a
+bl4b:	push af
+	call frmqnt
+	ld (FROFF),de
+	pop af
+bl2:	ld (FRFLAG),a
+	push hl
+	call file0
+	call closef
+	ld a,(FRDEV+1)
+	or a
+	jp nz,bltape
+	ld b,1
+	call openf
+	ld de,FRHEAD
+	ld hl,7
+	call dread
+	ld a,(FRHEAD)
+	cp 0FEh
+	jp nz,badmode
+	call bloff
+	ld a,(FRFLAG)
+	cp 2
+	jr z,bl4
+	call howmuch
+	call dread
+blend:	call file0
+	call closef
+	ld a,(FRFLAG)
+	dec a
+	pop hl
+	ret nz
+	push hl
+	ld hl,blret
+	push hl
+	ld hl,(FREXE)
+	jp (hl)
+blret:	ld a,(EXPTBL)		; (some come back with their own slot in page 1)
+	pop hl
+	ret
+dread:	ld b,27h
+	jp dio
+; Everything's further on by the offset
+bloff:	ld hl,FRBEG
+	ld b,3
+bo1:	push bc
+	ld e,(hl)
+	inc hl
+	ld d,(hl)
+	push hl
+	ld hl,(FROFF)
+	add hl,de
+	ex de,hl
+	pop hl
+	ld (hl),d
+	dec hl
+	ld (hl),e
+	inc hl
+	inc hl
+	pop bc
+	djnz bo1
+	ld hl,(FREXE)
+	ld (0FCBFh),hl
+	ret
+bl4:	call howmuch		; to the video memory: HL is how much is left
+bl5:	push hl
+	call bufst
+	ex de,hl
+	ld hl,256
+	push de
+	call dread
+	pop de
+	ld a,h
+	or l
+	pop bc
+	jp z,blend
+	ld a,b			; (not more than there is)
+	or a
+	jr nz,bl6
+	or c
+	jp z,blend
+	ld a,h
+	or a
+	jr nz,bl7
+	ld a,c
+	cp l
+	jr nc,bl6
+bl7:	ld h,0
+	ld l,c
+bl6:	push bc
+	push hl
+	ld a,l
+	ld hl,(FRBEG)
+	ex de,hl
+	ld b,a
+bl8:	ld a,(hl)
+	inc hl
+	ex de,hl
+	push bc
+	call WVRAM
+	pop bc
+	inc hl
+	ex de,hl
+	djnz bl8
+	ld (FRBEG),de
+	pop de
+	pop hl
+	or a
+	sbc hl,de
+	jp z,blend
+	jr bl5
+bltape:	inc a
+	jp nz,badmode
+	ld a,(FRFLAG)
+	cp 2
+	jp z,fcer
+	ld a,0D0h
+	call tapfind
+	call ctapin
+	ld hl,FRHEAD+1
+	ld b,6
+bt1:	call ctapi
+	ld (hl),a
+	inc hl
+	djnz bt1
+	call bloff
+	call howmuch
+	ld b,h
+	ld c,l
+	ex de,hl
+bt2:	call ctapi
+	ld (hl),a
+	inc hl
+	dec bc
+	ld a,b
+	or c
+	jr nz,bt2
+	call XTAPIOF
+	jp blend
+
+; --- Records
+	chunk
+fieldstt:
+	call fopen
+	cp 4
+	jp nz,badmode
+	push hl
+	call bufst
+	ld (FRBEG),hl		; where the next one is, and how much is left
+	ld c,14
+	call diskat
+	ld e,(hl)
+	inc hl
+	ld d,(hl)
+	ld (FREND),de
+	pop hl
+fd1:	call chrgot
+	ret z
+	rst 8
+	db ','
+	call getb
+	push af
+	call chrgot
+	rst 8
+	db 'A'
+	rst 8
+	db 'S'
+	call ptrnew
+	call wantstr
+	pop af
+	push hl
+	ld (de),a
+	inc de
+	ld hl,(FRBEG)
+	ex de,hl
+	ld (hl),e
+	inc hl
+	ld (hl),d
+	ld c,a
+	ld b,0
+	ex de,hl
+	add hl,bc
+	ld (FRBEG),hl
+	ld hl,(FREND)
+	or a
+	sbc hl,bc
+	ld (FREND),hl
+	pop hl
+	jr nc,fd1
+	ld e,50
+	jp error
+; GET and PUT [#]n[,record]
+getstt:	ld a,27h
+	db 1			; (over the next)
+putrec:	ld a,26h
+	push af
+	call fopen
+	cp 4
+	jp nz,badmode
+	call chrgot
+	jr z,gr1
+	rst 8
+	db ','
+	call frmqnt
+	ld a,d
+	or e
+	jp z,fcer
+	dec de
+	push hl
+	ld c,33
+	call fcbat
+	ld (hl),e
+	inc hl
+	ld (hl),d
+	inc hl
+	ld (hl),0
+	pop hl
+gr1:	pop af
+	push hl
+	ld b,a
+	call bufst
+	cp 27h
+	jr nz,gr3
+	push hl			; (nothing in one that isn't there)
+	ld c,0
+gr2:	ld (hl),0
+	inc hl
+	dec c
+	jr nz,gr2
+	pop hl
+gr3:	ex de,hl
+	ld hl,1
+	push bc
+	call dio
+	pop bc
+	jr z,gr4
+	ld a,b
+	cp 26h
+	jp z,diskfull
+gr4:	ld (ix+5),0
+	ld (ix+6),0
+	pop hl
+	ret
+; LSET and RSET
+rsetstt: scf
+	jr ls0
+lsetstt: or a
+ls0:	push af
+	call ptrnew
+	call wantstr
+	push de
+	call chrgot
+	rst 8
+	db TEQ
+	call frmevl
+	pop de
+	pop af
+	push hl
+	push af
+	call frestr
+	ld c,(hl)		; HL and C what's to go in, DE and B where
+	inc hl
+	ld a,(hl)
+	inc hl
+	ld h,(hl)
+	ld l,a
+	ld a,(de)
+	ld b,a
+	inc de
+	push hl
+	ex de,hl
+	ld e,(hl)
+	inc hl
+	ld d,(hl)
+	pop hl
+	ld a,b
+	sub c
+	jr nc,ls1
+	ld c,b
+	xor a
+ls1:	ld b,a
+	pop af
+	call c,lspad
+	inc c
+ls2:	dec c
+	jr z,ls3
+	ld a,(hl)
+	ld (de),a
+	inc hl
+	inc de
+	jr ls2
+ls3:	call lspad
+	pop hl
+	ret
+lspad:	inc b
+lp1:	dec b
+	ret z
+	ld a,' '
+	ld (de),a
+	inc de
+	jr lp1
+
+; --- The disk
+	chunk
+lfilesstt:
+	ld a,1
+	ld (PRTFLG),a
+filesstt:
+	call isdisk
+	jp nz,fcer
+	ld a,' '
+	ld (FILNAM),a
+	ld de,0
+	ld (FRDEV),de
+	call chrgot
+	call nz,fspec
+	push hl
+	ld a,(FRDEV+1)
+	or a
+	jp nz,fcer
+	ld hl,FILNAM
+	ld a,(hl)
+	cp ' '
+	jr nz,fl2
+	ld b,11
+fl1:	ld (hl),'?'
+	inc hl
+	djnz fl1
+fl2:	call file0
+	call closef
+	call mkfcb
+	ld de,(NULBUF)
+	ld c,1Ah
+	call bdos
+	ld c,11h
+	call fcbdo
+	jp nz,notfnd
+fl3:	call breakkey
+	ld hl,(NULBUF)
+	inc hl
+	ld b,8
+	call flput
+	ld a,(hl)
+	cp ' '
+	jr z,fl4
+	ld a,'.'
+fl4:	rst 18h
+	ld b,3
+	call flput
+	ld a,(PRTFLG)		; another one behind it when there's room
+	or a
+	ld a,' '
+	jr nz,fl7
+	call outcol
+	add a,13
+	ld hl,LINLEN
+	cp (hl)
+	ld a,' '
+	jr nc,fl8
+	jr fl5
+fl7:	rst 18h
+fl8:	call crlf
+	jr fl6
+fl5:	rst 18h
+fl6:	ld c,12h
+	call fcbdo
+	jr z,fl3
+	call freshline
+	call toscreen
+	pop hl
+	ret
+flput:	ld a,(hl)
+	inc hl
+	rst 18h
+	djnz flput
+	ret
+killstt:
+	call fondisk
+	push hl
+	call file0
+	call closef
+	call mkfcb
+	ld c,13h
+kl1:	call fcbdo
+	pop hl
+	ret z
+	jp notfnd
+namestt:
+	call fondisk
+	rst 8
+	db 'A'
+	rst 8
+	db 'S'
+	call keepname
+	call fondisk
+	call swapname
+	push hl
+	call file0
+	call closef
+	call mkfcb
+	push ix
+	pop hl
+	ld de,265+17
+	add hl,de
+	ex de,hl
+	ld hl,FILNM2
+	ld bc,11
+	ldir
+	ld c,17h
+	call fcbdo
+	pop hl
+	ret z
+	call mkfcb
+	ld c,0Fh
+	call fcbdo
+	jp nz,notfnd
+	jp exists
+; FILNAM to FILNM2, and one for the other
+keepname:
+	push hl
+	ld hl,FILNAM
+	ld de,FILNM2
+	ld bc,11
+	ldir
+	pop hl
+	ret
+swapname:
+	push hl
+	ld hl,FILNAM
+	ld de,FILNM2
+	ld b,11
+sn1:	ld c,(hl)
+	ld a,(de)
+	ld (hl),a
+	ld a,c
+	ld (de),a
+	inc hl
+	inc de
+	djnz sn1
+	pop hl
+	ret
+; COPY "from" [TO "to"]
+copystt:
+	if MSX2
+	cp '('
+	jp z,copybox
+	endif
+	call fondisk
+	call keepname
+	ld bc,(FRDEV)
+	push bc
+	jr z,cy1
+	rst 8
+	db TTO
+	call fspec
+	ld a,(FRDEV+1)
+	or a
+	jp nz,fcer
+	ld a,(FILNAM)
+	cp ' '
+	jr nz,cy1
+	push hl
+	call swapname
+	call keepname
+	pop hl
+cy1:	pop bc
+	push hl
+	ld de,(FRDEV)
+	push de
+	ld (FRDEV),bc
+	call swapname
+	call file0
+	call closef
+	ld b,1
+	call openf
+	call swapname
+	pop de
+	ld (FRDEV),de
+	ld hl,CYFILE
+	ld de,CYKEEP
+	ld bc,9
+	push hl
+	ldir
+	pop ix
+	ld b,2
+	call openf
+cy2:	call file0
+	ld hl,-600
+	add hl,sp
+	ld de,(STREND)
+	or a
+	sbc hl,de
+	jp c,omerr
+	call dread
+	ld a,h
+	or l
+	jr z,cy3
+	ld de,(STREND)
+	ld ix,CYFILE
+	call dwrite
+	jr z,cy2
+	jp diskfull
+cy3:	ld ix,CYFILE
+	ld (ix+0),4
+	call closef
+	ld hl,CYKEEP
+	ld de,CYFILE
+	ld bc,9
+	ldir
+	pop hl
+	ret
+; A file without a buffer, with its FCB in BUF: its 9 bytes are in KBUF, where the statement can be, and are put back
+CYFILE	equ BUF+20-265
+CYKEEP	equ BUF+80
+
+; DSKF(n), DSKI$(d,s) and DSKO$ d,s
+	chunk
+dskffn:	call isdisk
+	jp nz,fcer
+	call dacbyte
+	ld e,a
+	ld c,1Bh
+	call bdos
+	inc a
+	jp z,baddrv
+	jp makint
+dskifn:
+	rst 8
+	db '('
+	call dskarg
+	call chrgot
+	rst 8
+	db ')'
+	push hl
+	ld b,2Fh
+	call dsksec
+	call nostr
+	pop hl
+	ret
+dskostt:
+	call dskarg
+	push hl
+	ld b,30h
+	call dsksec
+	pop hl
+	ret
+dskarg:	call isdisk
+	jp nz,fcer
+	call getb
+	push af
+	call chrgot
+	rst 8
+	db ','
+	call frmqnt
+	pop af
+	or a
+	jr z,da1
+	dec a
+da1:	ld (FRDEV),a
+	ret
+dsksec:	push de
+	push bc
+	ld de,(0F351h)
+	ld c,1Ah
+	call bdos
+	pop bc
+	pop de
+	ld a,(FRDEV)
+	ld l,a
+	ld h,1
+	ld c,b
+	call bdos
+	or a
+	ret z
+	ld e,69
+	jp error
+
+; --- When BASIC starts with a disk: errors are its own, and AUTOEXEC.BAS runs
+	chunk
+diskgo:	call isdisk
+	ret nz
+	ld hl,diskerr
+	ld (0F327h),hl
+	ld hl,0F346h
+	ld a,(hl)
+	dec a
+	ret nz
+	inc (hl)		; (once)
+	ld hl,autoname
+	ld de,FILNAM
+	ld bc,11
+	ldir
+	ld hl,0
+	ld (FRDEV),hl
+	call file0
+	call mkfcb
+	ld c,0Fh
+	call fcbdo
+	ret nz
+	ld a,2
+	jp ld2
+autoname: db "AUTOEXECBAS"
+	chunk 0
+; MSX-DOS's kernel couldn't read or write: C says why. Its ROM's in page 1
+diskerr:
+	ld a,c
+	and 0FEh
+	ld e,68
+	jr z,de1
+	ld e,70
+	cp 2
+	jr z,de1
+	dec e
+de1:	push de
+	ld a,(EXPTBL)
+	ld h,40h
+	call enaslt
+	ei
+	pop de
+	jp error
+	chunk

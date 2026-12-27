@@ -56,15 +56,7 @@ ph3:	inc b
 ; A the column that what's printed is at, from 0
 outcol:	call isflio
 	jr z,oc5
-	push hl
-	ld hl,(PTRFIL)
-	ld a,l
-	add a,8
-	ld l,a
-	jr nc,oc6
-	inc h
-oc6:	ld a,(hl)
-	pop hl
+	ld a,11			; (nobody knows for a file: a comma is always 3 spaces there, and TAB nothing)
 	ret
 oc5:	ld a,(PRTFLG)
 	or a

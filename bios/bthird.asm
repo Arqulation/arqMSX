@@ -1,0 +1,82 @@
+; arqMSX's open BIOS: BASIC's part in the main ROM's third 16 KB. Copyright (c) 2026 Magnominus. SPDX-License-Identifier: GPL-2.0-or-later
+; It's in slot 0 at 8000h, where BASIC has its program: so what's there reads and writes C000h and up only, and has a stack
+; of its own. What it's called by, here, goes back to its own caller. All registers go there and come back
+
+XHL	equ PARM1+90
+XSP	equ PARM1+92
+XSLOTS	equ PARM1+94		; what was in A8h, or 0 while the RAM's there
+XSTACK	equ BUF+258
+	chunk
+tangent:	call xrom
+	dw xtangent
+cosine:	call xrom
+	dw xcosine
+sine:	call xrom
+	dw xsine
+arctan:	call xrom
+	dw xarctan
+logarith:	call xrom
+	dw xlogarith
+expo:	call xrom
+	dw xexpo
+sqroot:	call xrom
+	dw xsqroot
+power:	call xrom
+	dw xpower
+intexp:	call xrom
+	dw xintexp
+random:	call xrom
+	dw xrandom
+pufout:	call xrom
+	dw xpufout
+foutb:	call xrom
+	dw xfoutb
+fouto:	call xrom
+	dw xfouto
+fouth:	call xrom
+	dw xfouth
+saymsg:	call xrom
+	dw xsaymsg
+	chunk 0
+xrom:	ld (XHL),hl
+	pop hl
+	push af
+	ld a,(hl)
+	inc hl
+	ld h,(hl)
+	ld l,a
+	pop af
+	ld (XSP),sp
+	ld sp,XSTACK
+	push hl
+	push af
+	di
+	in a,(SLTSEL)
+	ld (XSLOTS),a
+	and 0CFh
+	out (SLTSEL),a
+	ld a,(HTIMI)		; (a program's own may be where this ROM is now)
+	cp 0C3h
+	jr z,xrom1
+	ei
+xrom1:	pop af
+	ld hl,xback
+	ex (sp),hl
+	push hl
+	ld hl,(XHL)
+	ret
+xback:	call xout
+	ld sp,(XSP)
+	ei
+	ret
+; The RAM is back, when it wasn't
+xout:	push af
+	ld a,(XSLOTS)
+	or a
+	jr z,xout1
+	di
+	out (SLTSEL),a
+	xor a
+	ld (XSLOTS),a
+xout1:	pop af
+	ret

@@ -2,7 +2,6 @@
 ; Each takes DAC as a double number and leaves one there. bcoef.py worked out what's in bcoef.asm
 
 	local
-	chunk
 PTAB	equ HOLD2		; the table that's added up, and how many are left
 ; DAC = the sum of the table at HL times DAC's odd powers
 polyodd:
@@ -39,13 +38,6 @@ py2:	ld a,(PTAB+2)
 	jr nz,py1
 	ret
 
-	chunk
-timesc:	call mam		; DAC times the constant at HL
-	jp decmul
-plusc:	call mam
-	jp decadd
-minusc:	call mam
-	jp decsub
 ; The other way round: ARG from it, and divided into it
 fromc:	push hl
 	call maf
@@ -57,25 +49,24 @@ againstc:
 	call mam
 	jp xdcomp
 
-	chunk
-tangent:
+xtangent:
 	call pushdac
-	call cosine
+	call xcosine
 	ld hl,HOLD2
 	call popto
 	call pushdac
 	ld hl,HOLD2
 	call mfm
-	call sine
+	call xsine
 	ld hl,ARG
 	call popto
 	jp decdiv
-cosine:	ld hl,turninv
+xcosine:	ld hl,turninv
 	call timesc
 	ld hl,quarter
 	call plusc
 	jr si1
-sine:	ld hl,turninv
+xsine:	ld hl,turninv
 	call timesc
 si1:	call pushdac		; the part of a turn
 	call dblint
@@ -101,16 +92,7 @@ si2:	ld hl,sincoef
 dblint:	ld a,8
 	ld (VALTYP),a
 	jp intfn
-negfn8:	ld hl,DAC
-	ld a,(hl)
-	or a
-	ret z
-	xor 80h
-	ld (hl),a
-	ret
-
-	chunk
-arctan:	ld a,(DAC)
+xarctan:	ld a,(DAC)
 	or a
 	ret z
 	push af
@@ -158,15 +140,14 @@ at2:	ld hl,atncoef
 	ret nc
 	jp negfn8
 
-	chunk
-logarith:
+xlogarith:
 	ld hl,DAC
 	ld a,(hl)
 	dec a
 	jp m,fcer
 	inc a
 	sub 64
-	ld c,a			; the power, and what's left between .316 and 3.16
+	ld c,a			; the xpower, and what's left between .316 and 3.16
 	ld (hl),64
 	inc hl
 	ld a,(hl)
@@ -206,10 +187,9 @@ lg2:	push bc
 	call popto
 	jp decadd
 
-	chunk
-expo:	ld hl,log10e
+xexpo:	ld hl,log10e
 	call timesc
-; 10 to the power of DAC
+; 10 to the xpower of DAC
 tento:	ld a,(DAC)
 	or a
 	jp z,mfmone
@@ -222,7 +202,7 @@ tento:	ld a,(DAC)
 	ld hl,half5
 	call plusc
 	call dblint
-	call whole		; HL the nearest whole power
+	call whole		; HL the nearest whole xpower
 	ld (DECTMP),hl
 	call maf
 	ld hl,DAC
@@ -256,15 +236,12 @@ onedivby:
 	call maf
 	call mfmone
 	jp decdiv
-mfmone:	ld hl,done
-	jp mfm
 ex5:	pop af
 	rla
 	jp nc,overr
 	jp zerdac
 
-	chunk
-sqroot:	ld a,(DAC)
+xsqroot:	ld a,(DAC)
 	or a
 	ret z
 	jp m,fcer
@@ -273,7 +250,7 @@ sqroot:	ld a,(DAC)
 	call mmf
 	pop af
 	sub 63
-	sra a			; half the power, up
+	sra a			; half the xpower, up
 	push af
 	ld a,64
 	ld (DAC),a
@@ -307,9 +284,8 @@ sq3:	push bc
 	djnz sq3
 	ret
 
-; DAC to the power of ARG, both double. Whole powers are multiplied out
-	chunk
-power:	ld a,(ARG)
+; DAC to the xpower of ARG, both double. Whole powers are multiplied out
+xpower:	ld a,(ARG)
 	or a
 	jr z,mfmone2
 	ld b,a
@@ -329,7 +305,7 @@ pw1:	ld hl,HOLD
 	jr nz,pw5
 	call whole
 	jr c,pw5
-	pop de			; (it was the power)
+	pop de			; (it was the xpower)
 	pop de
 	pop de
 	pop de
@@ -373,23 +349,22 @@ mfmone2:
 	jp mfmone
 pw5:	ld hl,HOLD
 	call mfm
-	call logarith
+	call xlogarith
 	ld hl,ARG
 	call popto
 	call decmul
-	jp expo
-; DE to the power of HL
-intexp:	push de
+	jp xexpo
+; DE to the xpower of HL
+xintexp:	push de
 	call hltodac
 	call maf
 	pop hl
 	call hltodac
-	jp power
+	jp xpower
 
 ; The numbers go in a row of 10^14, each the one before times rnda and then rndc more: that's how a real one's do.
 ; Below zero it's the row that starts with DAC's digits, and for zero the last one again
-	chunk
-random:	call frcdbl
+xrandom:	call frcdbl
 	ld a,(DAC)
 	or a
 	jr z,rn5
@@ -466,6 +441,4 @@ rnda:	db 21h,13h,24h,86h,54h,05h,19h	; once, twice, 4 and 8 times
 	db 84h,52h,99h,46h,16h,20h,76h
 	db 69h,05h,98h,92h,32h,41h,52h
 rndc:	db 14h,38h,98h,20h,42h,08h,21h
-rndstart: db 0,40h,64h,96h,51h,37h,23h,58h
-	chunk
 	include "bcoef.asm"

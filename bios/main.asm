@@ -219,7 +219,8 @@ INRAM	equ 0
 	jp nrdvrm
 	jp nwrvrm
 	endif
-	ds 1B6h-$,0C9h
+	ds 1B3h-$,0C9h
+	jp basgo		; (for our disk's ROM)
 
 	include "slots.asm"
 	include "slotsub.asm"
@@ -3252,7 +3253,6 @@ outd2:	pop af
 	include "bcalls.asm"
 	include "play.asm"
 	include "bmath.asm"
-	include "bfuncs.asm"
 	include "bnumber.asm"
 	include "bcore.asm"
 	chunk
@@ -3263,6 +3263,9 @@ outd2:	pop af
 	include "bprint.asm"
 	include "bscreen.asm"
 	include "bstub.asm"
+	include "bthird.asm"
+	include "bfiles.asm"
+	include "bload.asm"
 	chunk 0
 ; The five triggers to TRGFLG, a bit each and 0 for pressed: space, then port 1's two in bits 4 and 5, and port 2's in 6 and
 ; 7. The three between are 0. Some programs look there. (With no EI, as the interrupt's in it)
@@ -3365,3 +3368,7 @@ joybits:
 	ret
 
 	hole 8000h
+	include "bfuncs.asm"
+	include "bout.asm"
+	include "bmsgs.asm"
+	hole 0C000h

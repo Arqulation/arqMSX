@@ -21,7 +21,7 @@ python3 ../tools/z80asm.py disk.asm "$to/opendisk.rom"
 python3 - "$to" > ../src/msx/openbios.inc <<'P'
 import sys
 print("// Made by bios/build.sh")
-for name, rom, size in ("openBios", "open1", 0x8000), ("openBios2", "open2", 0x8000), ("openSub", "open2sub", 0x4000), ("openDisk", "opendisk", 0x4000):
+for name, rom, size in ("openBios", "open1", 0xC000), ("openBios2", "open2", 0xC000), ("openSub", "open2sub", 0x4000), ("openDisk", "opendisk", 0x4000):
     data = open(f"{sys.argv[1]}/{rom}.rom", "rb").read()
     assert len(data) == size
     data = data.rstrip(b"\xff")

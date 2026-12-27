@@ -1107,7 +1107,7 @@ bool msxSetBios(struct Msx* o, const uint8_t* bios, size_t size, const uint8_t* 
 		return false;
 	}
 	memset(o->bios, 0xFF, sizeof(o->bios));
-	memcpy(o->bios, bios, 0x8000);
+	memcpy(o->bios, bios, size < sizeof(o->bios) ? 0x8000 : sizeof(o->bios));  // (48 KB: all three parts of slot 0)
 	if (logo) {
 		memcpy(o->bios + 0x8000, logo, logoSize < 0x4000 ? logoSize : 0x4000);
 	}
@@ -1126,7 +1126,7 @@ bool msx2SetBios(struct Msx* o, const uint8_t* bios, size_t size, const uint8_t*
 		return false;
 	}
 	memset(o->bios, 0xFF, sizeof(o->bios));
-	memcpy(o->bios, bios, 0x8000);
+	memcpy(o->bios, bios, size < sizeof(o->bios) ? 0x8000 : sizeof(o->bios));  // (48 KB: all three parts of slot 0)
 	memcpy(o->subBios, sub, 0x4000);
 	o->msx2 = true, o->plus = o->cbios = false;
 	turboOff(o);

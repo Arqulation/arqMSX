@@ -1371,15 +1371,7 @@ sc3:	call argnext
 	dec a
 	cp 2
 	jp nc,fcer
-	push hl
-	ld hl,baud1
-	or a
-	jr z,sc5
-	ld hl,baud2
-sc5:	ld de,0F406h
-	ld bc,5
-	ldir
-	pop hl
+	call setbaud
 sc4:	call argnext
 	ret z
 	jr c,sc6
@@ -1408,6 +1400,18 @@ sc6:	call argnext
 	call 47h
 	pop hl
 	endif
+	ret
+; The tape's speed: A 0 for 1200 baud, 1 for 2400
+setbaud:
+	push hl
+	ld hl,baud1
+	or a
+	jr z,sc5
+	ld hl,baud2
+sc5:	ld de,0F406h
+	ld bc,5
+	ldir
+	pop hl
 	ret
 baud1:	db 53h,5Ch,26h,2Dh,15
 baud2:	db 25h,2Dh,14,16h,31

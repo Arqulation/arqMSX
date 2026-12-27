@@ -552,19 +552,8 @@ isr2:	push bc
 ; that page 0 jumps to. build.sh makes them
 	include "dosslots.inc"
 
-nodisk:
+nodisk:	ld a,2			; (BASIC looks for AUTOEXEC.BAS when it's 1)
+	ld (BOOTED),a
 nobasic:
-	ld ix,INITXT
-	call bios
-	ld hl,sorry
-nb1:	ld a,(hl)
-	inc hl
-	or a
-	jr z,nb2
-	call outch
-	jr nb1
-nb2:	ei
-	halt
-	jr nb2
-sorry:	db "arqMSX open BIOS",13,10
-	db "No BASIC in it yet, which this disk",13,10,"needs",13,10,0
+	ld ix,1B3h
+	jp bios

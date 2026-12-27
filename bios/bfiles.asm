@@ -1,0 +1,917 @@
+; arqMSX's open BIOS: BASIC's files, on disk, tape, screen and printer. Copyright (c) 2026 Magnominus. SPDX-License-Identifier: GPL-2.0-or-later
+; A file has 9 bytes and a buffer of 256, and with a disk an FCB of MSX-DOS's after it. Of the 9: what it's open for (0 closed,
+; 1 input, 2 output, 4 records), where MSX-DOS's FCB is, the device (0 a disk), whether the buffer's to be filled first,
+; and where in it. IX is the file here
+
+CDISK	equ 0
+CCAS	equ 0FFh
+CLPT	equ 0FEh
+CCRT	equ 0FDh
+CGRP	equ 0FCh
+FRDEV	equ PARM1+70		; what the name says: the drive, and the device
+FRREC	equ PARM1+72		; a record's length
+FRFLAG	equ PARM1+74
+FRHEAD	equ PARM1+76		; a binary file's first 7 bytes
+FRBEG	equ FRHEAD+1
+FREND	equ FRHEAD+3
+FREXE	equ FRHEAD+5
+FROFF	equ PARM1+84
+BDOSF	equ 0F37Dh
+XTAPION	equ 0E1h
+XTAPIN	equ 0E4h
+XTAPIOF	equ 0E7h
+XTAPOON	equ 0EAh
+XTAPOUT	equ 0EDh
+XTAPOOF	equ 0F0h
+	local
+	chunk
+badnum:	ld e,52
+	db 1			; (LD BC,: over the next one)
+notfnd:	ld e,53
+	db 1
+isopen:	ld e,54
+	db 1
+pastend: ld e,55
+	db 1
+badname: ld e,56
+	db 1
+dirinf:	ld e,57
+	db 1
+notopen: ld e,59
+	db 1
+badmode: ld e,61
+	db 1
+baddrv:	ld e,62
+	db 1
+exists:	ld e,65
+	db 1
+diskfull: ld e,66
+	db 1
+manyf:	ld e,67
+	db 1
+ioerr:	ld e,19
+	db 1
+verr:	ld e,20
+	jp error
+; Z with a disk
+isdisk:	ld a,(BDOSF)
+	cp 0C3h
+	ret
+bdos:	push ix
+	call BDOSF
+	pop ix
+	ret
+
+; --- Names
+; The one at HL to FILNAM, and FRDEV
+	chunk
+fspec:	call frmevl
+	push hl
+	call frestr
+	ld b,(hl)
+	inc hl
+	ld e,(hl)
+	inc hl
+	ld d,(hl)
+	push de
+	push bc
+	ld c,0
+	inc b
+fs1:	dec b
+	jr z,fs4
+	ld a,(de)
+	inc de
+	cp ':'
+	jr z,fs2
+	inc c
+	jr fs1
+fs4:	pop bc			; no device in it
+	pop de
+	call isdisk
+	ld hl,CDISK*256
+	jr z,fs5
+	ld hl,CCAS*256
+	jr fs5
+fs2:	pop hl
+	pop hl			; its start
+	dec b
+	push de
+	ld a,c
+	dec a
+	jr z,fs7
+	cp 2
+	jr nz,fsbad
+	push bc
+	ld de,devices
+fs3:	ld a,(de)
+	or a
+	jr z,fsbad
+	ld c,a
+	inc de
+	push hl
+	ld b,3
+	scf
+fs6:	push af
+	ld a,(hl)
+	call upper
+	ex de,hl
+	sub (hl)
+	ex de,hl
+	inc hl
+	inc de
+	jr z,fs8
+	pop af
+	or a
+	push af
+fs8:	pop af
+	djnz fs6
+	pop hl
+	jr nc,fs3
+	ld h,c
+	ld l,0
+	pop bc
+	jr fs9
+fsbad:	jp badname
+fs7:	ld a,(hl)
+	call upper
+	sub 'A'-1
+	jp z,baddrv
+	cp 9
+	jp nc,baddrv
+	ld l,a
+	ld h,CDISK
+	call isdisk
+	jp nz,badname
+fs9:	pop de
+fs5:	ld (FRDEV),hl
+	ld a,h
+	push de
+	ld hl,FILNAM
+	push af
+	ld de,11
+fsa:	ld (hl),' '
+	inc hl
+	dec e
+	jr nz,fsa
+	pop af
+	pop hl
+	ld de,FILNAM
+	inc b
+	or a
+	jr z,fsd
+	ld c,7			; a tape's has 6 letters, as they are
+fsb:	dec b
+	jr z,fs0
+	dec c
+	jr z,fs0
+	ld a,(hl)
+	inc hl
+	ld (de),a
+	inc de
+	jr fsb
+fsd:	ld c,8
+fsc:	dec b
+	jr z,fs0
+	ld a,(hl)
+	inc hl
+	cp ' '
+	jr z,fsc
+	jp c,badname
+	cp '.'
+	jr z,fsdot
+	cp '*'
+	jr z,fsstar
+	call upper
+	inc c
+	dec c
+	jr z,fsc
+	ld (de),a
+	inc de
+	dec c
+	jr fsc
+fsdot:	ld de,FILNAM+8
+	ld c,3
+	jr fsc
+fsstar:	inc c
+fse:	dec c
+	jr z,fsc
+	ld a,'?'
+	ld (de),a
+	inc de
+	jr fse
+fs0:	pop hl
+	jp chrgot
+devices:
+	db CCAS,"CAS",CLPT,"LPT",CCRT,"CRT",CGRP,"GRP",0
+; One that has to have a name
+fnamed:	call fspec
+	ld a,(FILNAM)
+	cp ' '
+	jp z,badname
+	jr fs0b
+; The same for a disk only
+fondisk: call fnamed
+	ld a,(FRDEV+1)
+	or a
+	jp nz,fcer
+fs0b:	jp chrgot
+
+; --- Numbers
+; HL file A
+fileat:	ld hl,MAXFIL
+	cp (hl)
+	jr z,fa1
+	jp nc,badnum
+fa1:	ld l,a
+	ld h,0
+	add hl,hl
+	ld de,(FILTAB)
+	add hl,de
+	ld a,(hl)
+	inc hl
+	ld h,(hl)
+	ld l,a
+	ret
+fileix:	push hl
+	call fileat
+	push hl
+	pop ix
+	pop hl
+	ld a,(ix+0)
+	or a
+	ret
+; IX the one whose number's at HL, with or without a #
+fnum:	call chrgot
+	cp '#'
+	jr nz,fu1
+	rst 10h
+fu1:	call getb
+	jr fileix
+fopen:	call fnum
+	ret nz
+	jp notopen
+; DAC's
+fdac:	call dacbyte
+	call fileix
+	ret nz
+	jp notopen
+
+; --- MSX-DOS
+; HL records to or from DE, by function B: A isn't 0 when that's not all, HL is how many
+	chunk
+dio:	push hl
+	push bc
+	ld c,1Ah
+	call bdos
+	pop bc
+	pop hl
+	ld c,b
+fcbdo:	ld e,(ix+1)
+	ld d,(ix+2)
+	call bdos
+	or a
+	ret
+; Its FCB, for what's in FRDEV and FILNAM
+mkfcb:	push ix
+	pop hl
+	ld de,265
+	add hl,de
+	ld (ix+1),l
+	ld (ix+2),h
+	ld a,(FRDEV)
+	ld (hl),a
+	inc hl
+	ex de,hl
+	ld hl,FILNAM
+	ld bc,11
+	ldir
+	ld b,25
+	xor a
+mf1:	ld (de),a
+	inc de
+	djnz mf1
+	ret
+; HL where byte C of it is
+fcbat:	ld b,0
+	ld l,(ix+1)
+	ld h,(ix+2)
+	add hl,bc
+	ret
+
+; --- Open and close
+; B is what for: 1, 2, 4, or 8 for more at its end
+	chunk
+openf:	ld a,b
+	ld (FRFLAG+1),a
+	push ix
+	pop hl
+	ld b,9
+	xor a
+of1:	ld (hl),a
+	inc hl
+	djnz of1
+	inc a
+	ld (ix+5),a
+	ld a,(FRDEV+1)
+	ld (ix+4),a
+	or a
+	jp nz,ofdev
+	ld a,(FILNAM)
+	cp ' '
+	jp z,badname
+	call mkfcb
+	ld a,(FRFLAG+1)
+	cp 2
+	jr z,of3
+	ld c,0Fh
+	call fcbdo
+	jr z,of4
+	ld a,(FRFLAG+1)
+	cp 4
+	jp nz,notfnd
+of3:	ld c,16h
+	call fcbdo
+	jp nz,manyf
+of4:	ld c,14
+	call fcbat
+	ld de,(FRREC)
+	ld a,(FRFLAG+1)
+	cp 4
+	jr z,of5
+	ld de,1
+of5:	ld (hl),e
+	inc hl
+	ld (hl),d
+	cp 8
+	jr nz,of9
+	inc hl			; at the end: but in front of what marks it
+	push hl
+	ld c,33
+	call fcbat
+	ex de,hl
+	pop hl
+	ld bc,4
+	ldir
+	ld c,33
+	call fcbat
+	push hl
+	ld a,(hl)
+	inc hl
+	or (hl)
+	inc hl
+	or (hl)
+	pop hl
+	jr z,of8
+	call decrr
+	ld de,(NULBUF)
+	ld hl,1
+	ld b,27h
+	call dio
+	ld hl,(NULBUF)
+	ld a,(hl)
+	cp 1Ah
+	jr nz,of8
+	ld c,33
+	call fcbat
+	call decrr
+of8:	ld a,2
+of9:	ld (ix+0),a
+	ret
+decrr:	ld a,(hl)
+	dec (hl)
+	inc hl
+	or a
+	jr z,decrr
+	ret
+ofdev:	inc a
+	ld a,(FRFLAG+1)
+	jr z,ofcas
+	cp 1			; the screen and the printer only take
+	jp z,badmode
+	jr of8
+ofcas:	cp 1
+	jr z,oftape
+	cp 2
+	jp nz,badmode
+	ld a,0EAh
+	call tapname
+	jr of8
+oftape:	ld a,0EAh
+	call tapfind
+	ld a,1
+	jr of9
+
+; IX closes
+closef:	ld a,(ix+0)
+	or a
+	ret z
+	cp 2
+	jr nz,cf5
+	ld a,(ix+4)
+	inc a
+	cp 2
+	jr nc,cf9		; (only disk and tape have more to do)
+	ld a,1Ah
+	call putc
+	ld a,(ix+4)
+	or a
+	jr z,cf3
+cf2:	ld a,(ix+6)		; a tape's last part is as long as the others
+	or a
+	jr z,cf9
+	ld a,1Ah
+	call putc
+	jr cf2
+cf3:	ld c,(ix+6)
+	ld b,0
+	ld a,c
+	or a
+	call nz,wblock
+cf5:	ld a,(ix+4)
+	or a
+	jr nz,cf9
+	ld c,10h
+	call fcbdo
+cf9:	ld (ix+0),0
+	ret
+closeall:
+	ld a,(NLONLY)
+	rlca
+	ret c
+	push hl
+	push ix
+	ld a,(MAXFIL)
+ca1:	push af
+	call fileix
+	call closef
+	pop af
+	dec a
+	jp p,ca1
+	pop ix
+	pop hl
+	ret
+closestt:
+	jr z,closeall
+cl1:	call fnum
+	push hl
+	call closef
+	pop hl
+	call chrgot
+	ret z
+	rst 8
+	db ','
+	jr cl1
+
+; OPEN "name" [FOR INPUT, OUTPUT or APPEND] AS [#]n [LEN=m]
+	chunk
+openstt:
+	call fspec
+	ld b,4
+	cp 82h
+	jr nz,op3
+	rst 10h
+	ld b,1
+	cp 85h
+	jr z,op2
+	inc b
+	cp 9Ch			; (OUT and PUT)
+	jr nz,op1
+	inc hl
+	ld a,(hl)
+	cp 0B3h
+	jp nz,synerr
+	jr op2
+op1:	ld b,8
+	rst 8
+	db 'A'
+	rst 8
+	db 'P'
+	rst 8
+	db 'P'
+	cp 81h			; (and END)
+	jp nz,synerr
+op2:	rst 10h
+op3:	push bc
+	rst 8
+	db 'A'
+	rst 8
+	db 'S'
+	ld de,(FRDEV)
+	push de
+	call fnum
+	jp nz,isopen
+	ld a,e
+	or a
+	jp z,badnum
+	pop de
+	ld (FRDEV),de
+	ld de,256
+	ld (FRREC),de
+	call chrgot
+	jr z,op4
+	rst 8
+	db 0FFh
+	rst 8
+	db 92h
+	rst 8
+	db TEQ
+	call posint
+	ld a,d
+	or e
+	jp z,fcer
+	dec de
+	ld a,d
+	or a
+	jp nz,fcer
+	inc de
+	ld (FRREC),de
+op4:	pop bc
+	push hl
+	call openf
+	pop hl
+	ret
+
+; --- A character at a time
+; A to the file that PRINT has. All stays
+	chunk
+fileout:
+	push hl
+	push de
+	push bc
+	push ix
+	push af
+	ld ix,(PTRFIL)
+	call putc
+	pop af
+	pop ix
+	pop bc
+	pop de
+	pop hl
+	ret
+putc:	ld c,a
+	ld a,(ix+4)
+	inc a
+	cp 2
+	jr c,pc3
+	cp CLPT+1
+	ld a,c
+	jp z,0A5h
+	ld a,(ix+4)
+	cp CCRT
+	ld a,c
+	jp z,0A2h
+	jp 8Dh
+pc3:	call bufat
+	ld (hl),c
+	inc (ix+6)
+	ret nz
+	ld bc,256
+; The buffer's first BC bytes go
+wblock:	ld a,(ix+4)
+	or a
+	jr nz,wb2
+	ld a,(ix+0)
+	cp 4
+	ld e,50
+	jp z,error
+	call bufst
+	ex de,hl
+	ld h,b
+	ld l,c
+	ld b,26h
+	call dio
+	ret z
+	jp diskfull
+wb2:	xor a
+	call ctapon
+	call bufst
+	ld b,0
+wb3:	ld a,(hl)
+	inc hl
+	call ctapo
+	djnz wb3
+	jp XTAPOOF
+bufat:	ld e,(ix+6)
+	ld d,0
+	jr bf1
+bufst:	ld de,0
+bf1:	push ix
+	pop hl
+	add hl,de
+	ld de,9
+	add hl,de
+	ret
+ctapon:	push ix
+	call XTAPOON
+	pop ix
+	ret nc
+	jp ioerr
+ctapo:	push hl
+	push de
+	push bc
+	push ix
+	call XTAPOUT
+	pop ix
+	pop bc
+	pop de
+	pop hl
+	ret nc
+	jp ioerr
+ctapin:	push ix
+	call XTAPION
+	pop ix
+	ret nc
+	jp ioerr
+ctapi:	push hl
+	push de
+	push bc
+	push ix
+	call XTAPIN
+	pop ix
+	pop bc
+	pop de
+	pop hl
+	ret nc
+	jp ioerr
+; A the next one, carry at the end. The others stay
+getc:	push hl
+	push de
+	push bc
+	bit 0,(ix+5)
+	call nz,refill
+	call bufat
+	ld a,(hl)
+	cp 1Ah
+	scf
+	jr z,gc1
+	inc (ix+6)
+	jr nz,gc2
+	ld (ix+5),1
+gc2:	or a
+gc1:	pop bc
+	pop de
+	pop hl
+	ret
+; The last one's still to come
+ungetc:	dec (ix+6)
+	ld (ix+5),0
+	ret
+refill:	ld (ix+5),0
+	ld (ix+6),0
+	call bufst
+	ld a,(ix+4)
+	or a
+	jr nz,rf2
+	push hl
+	ex de,hl
+	ld hl,256
+	ld b,27h
+	call dio
+	pop de
+	ld a,h
+	or a
+	ret nz
+	add hl,de
+	ld (hl),1Ah
+	ret
+rf2:	call ctapin
+	ld b,0
+rf3:	call ctapi
+	ld (hl),a
+	inc hl
+	djnz rf3
+	jp XTAPIOF
+
+; --- What PRINT, INPUT and the functions do with one
+	chunk
+prfile:	call fopen
+	dec a
+	jp z,badmode
+	ld (PTRFIL),ix
+	call chrgot
+	ret z
+	rst 8
+	db ','
+	ret
+rdfile:	call fopen
+	cp 2
+	jp z,badmode
+	ret
+infile:	call rdfile
+in1:	call chrgot
+	ret z
+	rst 8
+	db ','
+	push ix
+	call ptrnew
+	pop ix
+	push hl
+	push de
+	push ix
+	ld a,(VALTYP)
+	push af
+	call rditem
+	pop af
+	push af
+	cp 3
+	jr z,in2
+	ld c,0
+	ld hl,BUF
+	call getitem
+	jp c,tmerr
+	jr in3
+in2:	call bufstr
+in3:	pop af
+	pop ix
+	pop de
+	push ix
+	call assign
+	pop ix
+	pop hl
+	jr in1
+; The B letters in BUF as a string
+bufstr:	ld hl,DSCTMP
+	ld (hl),b
+	inc hl
+	ld (hl),BUF and 0FFh
+	inc hl
+	ld (hl),BUF/256
+	jp putstr
+; One of type A to BUF
+rditem:	ld d,a
+	ld hl,BUF
+	ld bc,0			; C the quote, when there is one
+ri1:	call getc
+	jp c,pastend
+	cp ' '
+	jr z,ri1
+	cp 13
+	jr z,ri1
+	cp 10
+	jr z,ri1
+	cp '"'
+	jr nz,ri2
+	ld a,d
+	cp 3
+	ld a,'"'
+	jr nz,ri2
+	ld c,a
+ri3:	call getc
+	jr c,ri9
+ri2:	inc c
+	dec c
+	jr nz,ri4
+	cp ','
+	jr z,ri9
+	cp 13
+	jr z,rilf
+	cp ' '
+	jr nz,ri5
+	ld a,d
+	cp 3
+	ld a,' '
+	jr z,ri5
+ri6:	call getc		; what's behind it and in front of the next
+	jr c,ri9
+	cp ' '
+	jr z,ri6
+	cp ','
+	jr z,ri9
+	cp 13
+	jr z,rilf
+	call ungetc
+	jr ri9
+ri4:	cp c
+	jr z,ri6
+ri5:	ld (hl),a
+	inc hl
+	inc b
+	ld a,b
+	inc a
+	jr nz,ri3
+	jr ri9
+rilf:	call eatlf
+ri9:	ld (hl),0
+	ret
+eatlf:	call getc
+	ret c
+	cp 10
+	jp nz,ungetc
+	ret
+linefile:
+	call rdfile
+	call chrgot
+	rst 8
+	db ','
+	push ix
+	call ptrnew
+	pop ix
+	call wantstr
+	push hl
+	push de
+	call rdline
+	jp c,pastend
+	call bufstr
+	pop de
+	ld a,3
+	call assign
+	pop hl
+	ret
+; A line to BUF, B its length. Carry at the end
+rdline:	ld hl,BUF
+	ld b,0
+	call getc
+	ret c
+	jr rl2
+rl1:	call getc
+	jr c,rl9
+rl2:	cp 13
+	jr z,rl3
+	ld (hl),a
+	inc hl
+	inc b
+	ld a,b
+	inc a
+	jr nz,rl1
+	jr rl9
+rl3:	call eatlf
+rl9:	ld (hl),0
+	or a
+	ret
+; INPUT$(n,#file): A how many, HL at the comma
+infilefn:
+	push af
+	rst 10h
+	call rdfile
+	call chrgot
+	rst 8
+	db ')'
+	pop af
+	push hl
+	push af
+	call makestr
+	pop af
+	or a
+	jr z,if2
+	ld b,a
+if1:	call getc
+	jp c,pastend
+	ld (de),a
+	inc de
+	djnz if1
+if2:	call putstr
+	pop hl
+	ret
+eoffn:	call fdac
+	cp 1
+	jr z,eo1
+	cp 4
+	jp nz,badmode
+	ld hl,0
+	jp makint
+eo1:	call getc
+	ld hl,-1
+	jr c,eo2
+	inc hl
+	call ungetc
+eo2:	jp makint
+locfn:	call fdac
+	ld c,33
+	call diskat
+lo2:	ld a,(hl)
+	inc hl
+	ld h,(hl)
+	ld l,a
+	jp fnword
+diskat:	ld a,(ix+4)
+	or a
+	jp nz,fcer
+	jp fcbat
+loffn:	call fdac
+	ld c,16
+	call diskat
+	ld a,(hl)
+	inc hl
+	ld e,(hl)
+	inc hl
+	ld b,(hl)
+	ld l,a
+	ld h,e
+	push bc
+	call fnword
+	pop bc
+	ld a,b
+	or a
+	ret z
+	push bc
+	call frcdbl
+	pop bc
+lf1:	push bc
+	call maf
+	ld hl,n65536
+	call mfm
+	call decadd
+	pop bc
+	djnz lf1
+	ret
+n65536:	db 69,65h,53h,60h,0,0,0,0

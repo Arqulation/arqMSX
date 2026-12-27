@@ -32,6 +32,8 @@ basgo:	ld a,(EXPTBL)
 	jp basic
 	chunk
 basic:	ld sp,(HIMEM)
+	xor a
+	ld (XSLOTS),a
 	ld hl,basinit
 	ld de,ENDPRG
 	ld bc,5
@@ -65,6 +67,7 @@ ba1:	ld (hl),fcerr and 0FFh
 	ld hl,hello
 	call prtext
 	call prfree
+	call diskgo
 	jp ready
 hello:	db "arqMSX BASIC",13,10,0
 prfree:	ld hl,(STKTOP)
@@ -86,9 +89,12 @@ dspfnk0:
 	chunk
 setmem:	push de
 	ld hl,(HIMEM)
-	ld a,(MAXFIL)
-	inc a
+	call isdisk		; (with a disk each has an FCB of its too)
 	ld de,-267
+	jr nz,sm0c
+	ld de,-304
+sm0c:	ld a,(MAXFIL)
+	inc a
 sm1c:	add hl,de
 	dec a
 	jr nz,sm1c
@@ -130,8 +136,11 @@ sm3:	ld (hl),e
 	xor a
 	ld (de),a
 	push hl
+	call isdisk
 	ld hl,265
-	add hl,de
+	jr nz,sm4c
+	ld l,302-256
+sm4c:	add hl,de
 	ex de,hl
 	pop hl
 	djnz sm3
