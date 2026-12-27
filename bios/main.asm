@@ -600,12 +600,14 @@ kd7:	ld a,(hl)
 	ret
 	part
 
+	if PARTS=0
 keysplain:
 	db "0123456789-=",5Ch,"[];",27h,60h,",./",0
 	db "abcdefghijklmnopqrstuvwxyz"
 keysshift:
 	db ")!@#$%^&*(_+|{}:",22h,"~<>?",0
 	db "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+	endif
 keyspecial:
 	db 27,9,0,8,18h,13
 	db 32,11,12h,7Fh,1Dh,1Eh,1Fh,1Ch

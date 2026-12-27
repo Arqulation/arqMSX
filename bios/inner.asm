@@ -123,6 +123,13 @@ kiend:
 	ret
 	hole 0D6Ah
 	jp 9Ch
+	hole 0DA5h		; what the keys say, the keyboard's rows 0 to 5, for those who read the keyboard themselves
+keysplain:
+	db "0123456789-=",5Ch,"[];",27h,60h,",./",0
+	db "abcdefghijklmnopqrstuvwxyz"
+keysshift:
+	db ")!@#$%^&*(_+|{}:",22h,"~<>?",0
+	db "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 	hole 0F3Dh
 	jp 132h
 	hole 0F74h
