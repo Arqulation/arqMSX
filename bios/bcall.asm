@@ -36,7 +36,12 @@ cl3:	ld a,(hl)
 	inc hl
 	djnz cl3
 	jp synerr
-cl4:	xor a
+cl4:	dec de			; (what's behind the name isn't of it: TURBO ON (...) )
+	ld a,(de)
+	cp ' '
+	jr z,cl4
+	inc de
+	xor a
 	ld (de),a
 	push hl
 	ld de,SLTATR+1

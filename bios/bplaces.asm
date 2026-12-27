@@ -19,6 +19,10 @@ ready:	jp ready1
 	jp mainline
 	hole 4253h		; the program's lines are linked anew: HL is its last byte then
 	jp linkall
+; The same from DE on
+	hole 4257h
+	ex de,hl
+	jp linkfrom
 	if MSX2=0
 	hole 4524h
 	jp forstt
@@ -165,6 +169,9 @@ frmqnt:	jp frmqn0
 	jp lineat
 	hole 5912h
 	jp rectat
+; A line from BC and DE to GXPOS and GYPOS
+	hole 593Ch
+	jp lineat
 	hole 59C5h
 	call chrgot
 	jp paintstt
@@ -243,6 +250,9 @@ ptrget:	xor a
 	hole 6AB7h
 	jp openstt
 	endif
+; Opens file A: the device is in D, what for in E, and its name in FILNAM
+	hole 6AFAh
+	jp openfor
 	if MSX2=0
 	hole 6B5Eh
 	jp mergestt
@@ -255,6 +265,8 @@ ptrget:	xor a
 	hole 6C14h
 	jp closestt
 	endif
+	hole 6C1Ch
+	jp closeall
 	if MSX2=0
 	hole 6C2Ah
 	jp lfilesstt
@@ -263,6 +275,8 @@ ptrget:	xor a
 	hole 6C2Fh
 	jp filesstt
 	endif
+	hole 6C48h
+	jp fileout
 	if MSX2=0
 	hole 6E92h
 	jp bsavestt
@@ -353,6 +367,9 @@ ptrget:	xor a
 	hole 7BE2h
 	jp vpokestt
 	endif
+; All from the start
+	hole 7C76h
+	jp cold
 	hole 7D2Fh		; for disks' ROMs: the word here is the routine that shows the start-up picture, and behind it's the message
 	dw 6Ch
 	jp hellomsg

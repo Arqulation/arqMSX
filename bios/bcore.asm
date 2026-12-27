@@ -397,7 +397,7 @@ sl9:	pop de
 	pop de
 	ld h,b
 	ld l,c
-sl8:	call lk1		; (the lines before it stay where they are)
+sl8:	call linkfrom		; (the lines before it stay where they are)
 	jp runc
 omerr2b:
 	jp omerr
@@ -438,7 +438,7 @@ linkall: call links
 	ret
 ; Every line says where the next is
 links:	ld hl,(TXTTAB)
-lk1:	ld e,l
+linkfrom:	ld e,l
 	ld d,h
 	ld a,(hl)
 	inc hl
@@ -455,7 +455,7 @@ lk2:	call skiptok
 	inc hl
 	ld (hl),d
 	ex de,hl
-	jr lk1
+	jr linkfrom
 
 ; --- From text to what's stored: HL's in KBUF, and BC how long it is there with the 0
 	chunk

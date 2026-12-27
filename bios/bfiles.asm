@@ -499,6 +499,30 @@ cl1:	call fnum
 	db ','
 	jr cl1
 
+	chunk
+; For programs: file A, on the device D, for what's in E
+openfor:
+	push hl
+	push de
+	call fileix
+	pop bc
+	ld l,b			; (the drives have the lowest numbers)
+	ld h,b
+	ld a,b
+	cp 9
+	ld a,0
+	jr nc,of11
+	ld h,a
+	jr of12
+of11:	ld l,a
+of12:	ld (FRDEV),hl
+	ld b,c
+	push ix
+	call openf
+	pop hl
+	ld (PTRFIL),hl
+	pop hl
+	ret
 ; OPEN "name" [FOR INPUT, OUTPUT or APPEND] AS [#]n [LEN=m]
 	chunk
 openstt:
