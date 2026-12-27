@@ -77,7 +77,7 @@ static struct retro_core_option_v2_definition optionDefinitions[] = {
 		NULL, "system", { { "auto", "Auto" }, { "msx", "MSX" }, { "msx2", "MSX2" }, { "msx2plus", "MSX2+" }, { "turbor", "MSX turbo R" }, { NULL, NULL } }, "auto" },
 	{ "arq_msx_bios", "BIOS", NULL,
 		"Auto: a Japanese or international MSX BIOS from the system folder, to match the game's name, or an Arabic MSX's "
-		"for the cartridges that need it, else C-BIOS. C-BIOS: the free one built in, which runs most cartridges but not BASIC. arqMSX: our own, for the cartridges of an MSX and an MSX2 so far. Applies on Restart.",
+		"for the cartridges that need it, else C-BIOS. C-BIOS: the free one built in, which runs most cartridges but not BASIC. arqMSX: our own, for the cartridges and disks of an MSX and an MSX2 that need no BASIC. Applies on Restart.",
 		NULL, "system", { { "auto", "Auto" }, { "international", "International" }, { "japanese", "Japanese" }, { "arabic", "Arabic" }, { "cbios", "C-BIOS" }, { "open", "arqMSX" }, { NULL, NULL } }, "auto" },
 	{ "arq_msx_cpu_speed", "CPU Speed", NULL,
 		"How fast the Z80 runs. Faster, games that slow down when much is going on don't. Those that keep time by their "

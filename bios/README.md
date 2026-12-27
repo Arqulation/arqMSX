@@ -1,10 +1,10 @@
 # arqMSX's open BIOS
 
-An MSX's main ROM, and an MSX2's with its sub-ROM, written for arqMSX and under its licence (GPL-2.0-or-later). System > BIOS set to arqMSX uses it, for
-cartridges that need no BASIC. It has none yet, and an MSX2+ or a turbo R doesn't start with it.
+An MSX's main ROM, an MSX2's with its sub-ROM, and a floppy drive's, written for arqMSX and under its licence (GPL-2.0-or-later). System > BIOS set to arqMSX uses it, for
+cartridges and disks that need no BASIC. It has none yet, and an MSX2+ or a turbo R doesn't start with it.
 
     bios/build.sh          makes it, and src/msx/openbios.inc, which is what's built into arqMSX
-    bios/build.sh FOLDER   keeps the three ROMs there as files too
+    bios/build.sh FOLDER   keeps the four ROMs there as files too
 
 That needs Python 3 only: `tools/z80asm.py` is the assembler.
 
@@ -14,6 +14,12 @@ That needs Python 3 only: `tools/z80asm.py` is the assembler.
 | `slots.asm`, `video.asm` | the slots and the video chip, of both machines |
 | `main2.asm`, `video2.asm`, `points2.asm` | what an MSX2's main ROM has more: its entries, its screens, and drawing on them |
 | `sub.asm` | an MSX2's sub-ROM |
+| `multi.asm` | screen 3 |
+| `disk.asm` | the floppy drive's ROM: its entries, and all the files below |
+| `diskboot.asm`, `diskwork.asm` | how it starts, and its work area |
+| `diskdrv.asm`, `diskform.asm` | the drive itself, and formatting |
+| `diskfile.asm`, `diskcon.asm` | MSX-DOS 1's functions: files, and the keyboard and screen |
+| `dosslots.asm`, `slotsub.asm` | what's in page 0 under MSX-DOS: the slot routines and the interrupt. `build.sh` makes `dosslots.inc` of it |
 | `play.asm` | the table of BASIC's statements and the one statement there is, `PLAY` |
 | `work.asm` | the names of the work area at F380h to FFFFh |
 | `font.py` | the 256 characters, drawn for it; it makes `font.asm` |
@@ -35,6 +41,15 @@ showed what has to be where. An MSX2's 297 were played the same way, and its sub
   it on a real one what comes back: 044Eh (nothing that lasts), 0D12h (is there a key), 0F74h (the key click's bit off),
   10B9h (just a return), 1477h and 1504h (a voice's area and its queue), 3193h and 323Ah (a product and a remainder)
 
+The drive's ROM is from the Handbook's chapter 3 and the Data Book's 3.4 and 3.5. Here too disks count on more than the books
+say, which showed in what they did on both:
+
+- MSX-DOS's interrupt has its own stack, and turns interrupts off itself, since programs run it with `RST 38h`
+- a slot call leaves interrupts as the routine it called left them
+- a block read or write leaves how many records it was in BC as well, and one of sectors how many sectors
+- the drive's interrupt routine is at 7900h, and the main ROM clears the screen at 0777h
+- the sub-ROM's copy commands take their block from F562h, whatever HL is
+
 No commercial BIOS is an input to the build, none of its code or data was copied, and C-BIOS's code wasn't used. It wasn't
 made by a team kept apart from everything known about the original, so this is not a certified clean-room development and
 shouldn't be called one.
@@ -42,7 +57,7 @@ shouldn't be called one.
 ## What's missing
 
 - BASIC, but for `PLAY` with its strings in quotes (no variables, `X` or `=`)
-- disks
+- MSX-DOS 2, and disks that start with a program in BASIC
 - an MSX2's `KNJPRT`, light pen and pictures from and to disks
 - an MSX2+'s and a turbo R's own parts
 - `SCANR` and `SCANL` (the two for `PAINT`), touch pads, and the Graph, Code and dead keys

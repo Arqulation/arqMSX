@@ -7,7 +7,7 @@ what's missing).
 ## BIOS
 
 None is needed: C-BIOS, the free one, is built in. It runs cartridges but has no BASIC. arqMSX's own, in `bios`, is
-built in too, for the cartridges of an MSX and an MSX2 so far: System > BIOS chooses it. A real one is used in their place from the system
+built in too, for the cartridges and disks of an MSX and an MSX2 that need no BASIC: System > BIOS chooses it, and disks use it when there's no real one. A real one is used in their place from the system
 folder:
 
 | File | What it is |

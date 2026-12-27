@@ -24,6 +24,7 @@
 //   TYPE=n          the cartridge's kind (cart.h) rather than the one found
 //   PLAY=1          plays: from frame 300 on, now and then a direction, a trigger or a key, on joystick 1
 //                   and the cursor keys and space alike, and 1 and Return. PLAY=n does so n - 1 frames later
+//   AHEAD=n         this BIOS starts what's on a disk n frames sooner than one it's compared with: plays as much sooner
 //   ANSWERS=1       tries each of the pad's buttons as it goes, and tells which did something
 //   ANSWERS=2       looks too for a key that gets a game waiting at a menu to answer the pad, or Q, A, O and P
 //   BOTH=1          the pad is joystick 2 too, for ANSWERS
@@ -425,6 +426,7 @@ int main(int argc, char** argv) {
 	uint8_t* const changes = malloc(changesSize + 1);
 	msx.pal = getenv("PAL") != NULL;
 	int const later = getenv("PLAY") && atoi(getenv("PLAY")) > 0 ? atoi(getenv("PLAY")) - 1 : 0;
+	int const ahead = getenv("AHEAD") ? atoi(getenv("AHEAD")) : 0;
 	bool const playing = getenv("PLAY") != NULL, eachFrame = getenv("FRAMES") != NULL, states = getenv("STATES") != NULL;
 	bool const answering = getenv("ANSWERS") != NULL;
 	answers.exploring = answering && atoi(getenv("ANSWERS")) > 1;
@@ -468,7 +470,7 @@ int main(int argc, char** argv) {
 		}
 		msxMouse(&msx, 0, mouseX, mouseY);
 		if (playing) {
-			play((msx.tape ? frame - lastTape - 1 : frame) - later);  // (300 frames after the tape was last listened to)
+			play((msx.tape ? frame - lastTape - 1 : frame) + ahead - later);  // (300 frames after the tape was last listened to)
 		}
 		if (answering && (msx.tape ? frame - lastTape - 1 : frame) >= 300) {
 			tryPad(frame);
