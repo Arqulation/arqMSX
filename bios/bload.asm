@@ -163,7 +163,7 @@ loaded:	ld a,(FRFLAG)
 	pop af
 	cp 2
 	jr z,runit
-	call runc
+loadrc:	call runc
 				; (the screen stays as it is, and so do the keys that wait: a program may have typed them)
 	jp okmain
 runit:	xor a

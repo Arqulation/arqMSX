@@ -275,6 +275,11 @@ ptrget:	xor a
 	hole 703Fh
 	jp cloadstt
 	endif
+	hole 707Ah		; a program's in, from TXTTAB on: Ok, by way of the main loop's hook
+	call links
+	inc hl
+	ld (VARTAB),hl
+	jp loadrc
 	hole 72D4h		; a byte from the tape
 	jp ctapi
 	hole 72E9h		; the tape runs up to where its bytes begin
