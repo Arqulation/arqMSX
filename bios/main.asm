@@ -1751,7 +1751,7 @@ rdpsg:
 	ret
 	part
 ; What a voice starts with, as VCBA has it: octave 4, notes of a quarter, 120 of those a minute, volume 8
-voice0:	db 0,0,0,0,0,0,0,0,0,0,0,0,1,255,0,4,4,120,8,1
+voice0:	db 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,4,120,88h,255
 	ds 17,0
 
 ; Starts the next of PLAY's pieces, if there is one and nothing plays
@@ -1773,8 +1773,10 @@ strtms:
 	ret
 	part
 
-; Once a frame: the voices of PLAY that play. Their queues hold, for each note, how long it lasts (high byte first), its
-; tone period (the same), its volume, and with 10h as that the envelope's period (low byte first) and shape. 0FFh is the piece's end
+; Once a frame: the voices of PLAY that play. Their queues hold, for each note, two bytes with
+; how long it lasts, high one first, and in the top three bits how many bytes follow. Of those one with its top bit set is the
+; volume, or 10h and the envelope's shape, and has the envelope's period behind it when bit 6 is set, high byte first; one
+; without is the high byte of the tone's period, which has the low one next. 0FFh is the piece's end. Games fill them too
 music:
 	ld a,(MUSICF)
 	or a
@@ -1813,12 +1815,23 @@ muvoice:
 	inc a
 	jr z,muend
 	dec a
+	ld b,a
+	and 1Fh
 	ld h,a
 	call takeq
 	ld l,a
 	call mv1
-	call takeq
+	ld a,b
+	rlca
+	rlca
+	rlca
+	and 7
+	ret z
+	ld b,a
+mv4:	call takeq
 	ld e,a
+	add a,a
+	jr c,mv5
 	ld a,c
 	add a,a
 	inc a
@@ -1828,20 +1841,32 @@ muvoice:
 	ld a,c
 	add a,a
 	call wrtpsg
+	dec b
+	jr mv7
+mv5:	push de
+	jp p,mv6		; (bit 6, which the ADD put on top)
 	call takeq
 	ld e,a
-	bit 4,a
-	jr z,mv3
-	push de
-	ld b,3
-	ld d,11
-mv4:	call takeq
-	ld e,a
-	ld a,d
-	inc d
+	ld a,12
 	call wrtpsg
-	djnz mv4
-	pop de
+	call takeq
+	ld e,a
+	ld a,11
+	call wrtpsg
+	dec b
+	dec b
+mv6:	pop de
+	ld a,e
+	and 1Fh
+	ld e,a
+	call mv3
+	bit 4,e
+	ld a,13
+	call nz,wrtpsg
+mv7:	dec b
+	ret z
+	jp p,mv4
+	ret
 mv3:	ld a,c
 	add a,8
 	jp wrtpsg
@@ -1883,16 +1908,17 @@ takeq:
 	inc a
 	and (hl)
 	inc hl
-	ld b,a
+	ld e,a
 	ld a,(hl)
 	inc hl
 	ld h,(hl)
 	ld l,a
 	ld d,0
 	add hl,de
+	ld a,e
 	ld e,(hl)
 	pop hl
-	ld (hl),b
+	ld (hl),a
 	or 1
 	ld a,e
 tq1:	pop bc
@@ -1931,7 +1957,7 @@ be1:	dec bc
 	ret
 	part
 
-; Queue A's six bytes: where the next goes, and where it's taken from, one put back, the size less one, and where it is
+; Queue A's six bytes: where the last one went, and where the last was taken from, one put back, the size less one, and where it is
 queue:
 	push bc
 	ld b,a
@@ -1967,28 +1993,28 @@ lftq:
 putq:
 	push bc
 	call queue
-	ld b,(hl)		; where it goes
+	ld a,(hl)		; the last that was put there
 	inc hl
-	ld c,(hl)		; the next to be taken
+	ld c,(hl)		; the last that was taken
 	inc hl
 	inc hl
-	ld a,b
 	inc a
 	and (hl)
 	cp c
 	jr z,pq1
-	push hl
+	ld c,a
 	dec hl
 	dec hl
 	dec hl
 	ld (hl),a
-	pop hl
+	inc hl
+	inc hl
+	inc hl
 	inc hl
 	ld a,(hl)
 	inc hl
 	ld h,(hl)
 	ld l,a
-	ld c,b
 	ld b,0
 	add hl,bc
 	ld (hl),e

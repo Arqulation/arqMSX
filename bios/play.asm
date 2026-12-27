@@ -9,13 +9,13 @@
 MLEFT	equ 2
 MAT	equ 3
 MBUSY	equ 5
-MAMP	equ 18
-MPER	equ 13
+MPACK	equ 7		; how long its last note is in the queue, and then the note
+MVOL	equ 18		; the volume or 10h and the envelope's shape, with 40h for a period that isn't in the queue yet
+MPER	equ 19
 MOCT	equ 15
 MLEN	equ 16
 MTEMPO	equ 17
-MSHAPE	equ 12
-MDEEP	equ 20		; how many strings are waiting for the one that's read, and what's left of them
+MDEEP	equ 21		; how many strings are waiting for the one that's read, and what's left of them
 
 	local
 	chunk
@@ -191,7 +191,7 @@ pd2:	inc sp			; (that's the number's end)
 ; A command, A
 pcmd:
 	sub 'A'
-	jr c,pfc2
+	jp c,pfc2
 	cp 7
 	jp c,pnote
 	cp 'N'-'A'
@@ -247,7 +247,7 @@ pcmds:	db 'O'-'A'
 poct:	jr nz,pfc2
 	dec a
 	cp 8
-	jr nc,pfc2
+	jp nc,pfc2
 	ld (ix+MOCT),e
 	ret
 plen:	call plength
@@ -255,21 +255,32 @@ plen:	call plength
 	ret
 ptempo:	jr nz,pfc2
 	cp 32
-	jr c,pfc2
+	jp c,pfc2
 	ld (ix+MTEMPO),e
 	ret
 pvol:	call p16
-	ld (ix+MAMP),a
+	ld b,a
+pv2:	ld a,(ix+MVOL)
+	and 40h
+	or b
+	ld (ix+MVOL),a
 	ret
 pmod:	or d
 	jr z,pfc2
-	ld (ix+MPER),e
+	ld a,(ix+MPER)
+	cp e
+	jr nz,pv3
+	ld a,(ix+MPER+1)
+	cp d
+	ret z
+pv3:	ld (ix+MPER),e
 	ld (ix+MPER+1),d
+	set 6,(ix+MVOL)
 	ret
 pshape:	call p16
-	ld (ix+MSHAPE),a
-	ld (ix+MAMP),10h
-	ret
+	or 10h
+	ld b,a
+	jr pv2
 p16:	jr nz,pfc2
 	cp 16
 	ret c
@@ -278,11 +289,11 @@ p16:	jr nz,pfc2
 ; N: a note by number, of which 0 is a rest
 pnumber:
 	call pnum
-	jr c,pfc2
+	jp c,pfc2
 	call small
 	jp nz,pfc2
 	cp 97
-	jr nc,pfc2
+	jp nc,pfc2
 	ld hl,0
 	or a
 	call nz,pperiod
@@ -353,36 +364,18 @@ ps5:	call pchar
 	jr nz,ps6
 	srl b
 	rr c
-	add hl,bc
+	adc hl,bc
 	jr ps5
 ps6:	call pback
 ps7:	ex de,hl
 	pop hl
+	call packet
 	di
-	push de
-	ld e,d
+ps8:	ld e,(hl)
+	inc hl
 	call pput
-	pop de
-	call pput
-	ld e,h
-	call pput
-	ld e,l
-	call pput
-	ld a,h
-	or l
-	jr z,ps8
-	ld a,(ix+MAMP)
-ps8:	ld e,a
-	call pput
-	bit 4,e
-	jr z,ps9
-	ld e,(ix+MPER)
-	call pput
-	ld e,(ix+MPER+1)
-	call pput
-	ld e,(ix+MSHAPE)
-	call pput
-ps9:	ei
+	djnz ps8
+	ei
 	ret
 
 	chunk

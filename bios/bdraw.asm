@@ -128,15 +128,59 @@ ps3:	inc hl
 	sbc a,d
 	ld b,a
 	jr nc,ps3
+	ld b,h
+	ld c,l
+	ret
+; A note of length DE and tone period HL as it goes into the queue: B bytes at HL
+xpacket:
+	push hl
+	ex de,hl
 	ld a,h
 	or a
-	jr nz,ps4
+	jr nz,xk1
 	ld a,l
 	cp 5			; (the shortest there is)
-	jr nc,ps4
+	jr nc,xk1
 	ld l,5
-ps4:	ld b,h
-	ld c,l
+xk1:	ex de,hl
+	pop hl
+	ld (ix+MPACK+2),e
+	ld c,1
+	ld a,h
+	or l
+	ld a,80h		; (no sound)
+	jr z,xk4
+	ld a,(ix+MVOL)
+	bit 6,a
+	jr z,xk2
+	res 6,(ix+MVOL)
+	ld b,(ix+MPER+1)
+	ld (ix+MPACK+4),b
+	ld b,(ix+MPER)
+	ld (ix+MPACK+5),b
+	ld (ix+MPACK+6),h
+	ld (ix+MPACK+7),l
+	ld c,5
+	jr xk3
+xk2:	ld (ix+MPACK+4),h
+	ld (ix+MPACK+5),l
+	ld c,3
+xk3:	or 80h
+xk4:	ld (ix+MPACK+3),a
+	ld a,c
+	rrca
+	rrca
+	rrca
+	or d
+	ld (ix+MPACK+1),a
+	inc c
+	inc c
+	ld (ix+MPACK),c
+	ld b,c
+	push ix
+	pop hl
+	ld de,MPACK+1
+	add hl,de
 	ret
 ; Both ends to within the screen: a corner of it when they're outside
 clamped:

@@ -35,6 +35,8 @@ pexit:	call xrom
 	dw xpexit
 notelen: call xrom
 	dw xnotelen
+packet:	call xrom
+	dw xpacket
 turned:	call xrom
 	dw xturned
 random:	call xrom
