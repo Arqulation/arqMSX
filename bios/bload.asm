@@ -925,8 +925,7 @@ namestt:
 	add hl,de
 	ex de,hl
 	ld hl,FILNM2
-	ld bc,11
-	ldir
+	call fcbname
 	ld c,17h
 	call fcbdo
 	pop hl

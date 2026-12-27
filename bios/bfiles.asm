@@ -170,32 +170,33 @@ fsa:	ld (hl),' '
 	pop hl
 	ld de,FILNAM
 	inc b
-	or a
-	jr z,fsd
 	if MSX2
 	cp CMEM
 	jr z,fsd
 	endif
-	ld c,11			; others' are as they are (and a tape's only has the first 6 letters)
+	ld c,11			; as they are: what a disk makes of them is fcbname's (and a tape's only has the first 6 letters)
 fsb:	dec b
+	jr z,fs0
+	inc c			; (what's over 8 goes on in the second part, and what's over that is left out)
+	dec c
 	jr z,fs0
 	ld a,(hl)
 	inc hl
 	cp '.'
 	jr z,fsbd
-	inc c
-	dec c
-	jr z,fsb
 	ld (de),a
 	inc de
 	dec c
 	jr fsb
 fsbd:	ld a,c
+	cp 11
+	jp z,badname		; (nothing before it)
 	ld c,3
 	cp c
 	jp c,badname		; (a second one, or too late)
 	ld de,FILNAM+8
 	jr fsb
+	if MSX2
 fsd:	ld c,11			; (what's over 8 goes on in the second part)
 fsc:	dec b
 	jr z,fs0
@@ -231,6 +232,7 @@ fse:	dec c
 	ld (de),a
 	inc de
 	jr fse
+	endif
 fs0:	pop hl
 	jp chrgot
 devices:
@@ -322,14 +324,42 @@ mkfcb:	push ix
 	inc hl
 	ex de,hl
 	ld hl,FILNAM
-	ld bc,11
-	ldir
+	call fcbname
 	ld b,25
 	xor a
 mf1:	ld (de),a
 	inc de
 	djnz mf1
 	ret
+; The name at HL as it is in an FCB, to DE: capitals, * filled up, and no space in the middle of either part
+fcbname:
+	ld b,8
+	call fc1
+	ld b,3
+fc1:	ld c,0
+fc2:	ld a,(hl)
+	inc hl
+	cp '*'
+	jr z,fc5
+	call upper
+	cp ' '
+	jr nz,fc3
+	ld c,1
+	jr fc4
+fc3:	dec c
+	jp z,badname
+	inc c
+fc4:	ld (de),a
+	inc de
+	djnz fc2
+	ret
+fc5:	ld a,'?'
+	ld (de),a
+	inc de
+	dec b
+	ret z
+	inc hl
+	jr fc5
 ; HL where byte C of it is
 fcbat:	ld b,0
 	ld l,(ix+1)
@@ -359,6 +389,14 @@ of1:	ld (hl),a
 	cp ' '
 	jp z,badname
 	call mkfcb
+	ld c,1
+	call fcbat
+	ld b,11
+of2:	ld a,(hl)		; one file, not all that are like it
+	inc hl
+	cp '?'
+	jp z,badname
+	djnz of2
 	ld a,(FRFLAG+1)
 	cp 2
 	jr z,of3
