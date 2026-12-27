@@ -9,7 +9,9 @@ tapname:
 	call ctapon
 	pop af
 	ld b,10
-tn1:	call ctapo
+tn1:	push af
+	call ctapo
+	pop af
 	djnz tn1
 	ld hl,FILNAM
 	ld b,6
@@ -101,8 +103,8 @@ cs2:	ld de,(VARTAB)
 	call ctapo
 	jr cs2
 cs3:	ld b,7
-	xor a
-cs4:	call ctapo
+cs4:	xor a
+	call ctapo
 	djnz cs4
 	pop hl
 	jp XTAPOOF
