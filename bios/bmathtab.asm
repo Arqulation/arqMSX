@@ -52,6 +52,8 @@ mov8hd:	ex de,hl
 	jp ppa
 	hole 2CE1h
 	jp ppf
+	hole 2D00h		; (a cartridge's music player strays to these four, and takes what's there for notes: 0 is a rest)
+	dw 0
 	hole 2E71h
 	jp signof
 	hole 2E82h
@@ -177,14 +179,20 @@ negde:	rlca
 	sub d
 	ld d,a
 	ret
+	hole 3286h
+	dw 0
 	hole 3297h
 	pop hl
 	ret
 	hole 3299h
 	jp fin
+	hole 32B6h
+	dw 0
 	hole 3425h
 	xor a
 	jp pufout
+	hole 3586h
+	dw 0
 	hole 371Ah
 	jp foutb
 	hole 371Eh
