@@ -34,26 +34,7 @@ basgo:	ld a,(EXPTBL)
 basic:	ld sp,(HIMEM)
 	xor a
 	ld (XSLOTS),a
-	ld hl,basinit
-	ld de,ENDPRG
-	ld bc,5
-	ldir
-	ld hl,2C00h+':'
-	ld a,l
-	ld (KBFMIN),a
-	ld a,h
-	ld (BUFMIN),a
-	ld a,1
-	ld (MAXFIL),a
-	ld hl,10
-	ld (AUTINC),hl
-	ld hl,(BOTTOM)
-	ld (hl),0
-	inc hl
-	ld (TXTTAB),hl
-	ld de,200
-	call setmem
-	ld sp,(STKTOP)
+	call basmem
 	ld a,(HSTKE)
 	cp 0C9h
 	call nz,HSTKE
@@ -61,11 +42,13 @@ basic:	ld sp,(HIMEM)
 	call romtext
 	call initxt
 	call dspfnk
-	ld hl,hello
-	call prtext
-	call prfree
+	call hellomsg
 	call diskgo
 	jp ready
+hellomsg:
+	ld hl,hello
+	call prtext
+	jr prfree
 hello:	db "arqMSX BASIC",13,10,0
 prfree:	ld hl,(STKTOP)
 	ld de,(STREND)
@@ -98,6 +81,33 @@ rt5:	ld (VARTAB),hl
 	jp newstt
 	chunk
 basinit: db ':',0,0,0,0
+; BASIC's memory as it is with no program. A real one has it so before it starts cartridges, and some look
+basmem:	pop hl
+	ld (TEMP3),hl
+	ld hl,basinit
+	ld de,ENDPRG
+	ld bc,5
+	ldir
+	ld hl,2C00h+':'
+	ld a,l
+	ld (KBFMIN),a
+	ld a,h
+	ld (BUFMIN),a
+	ld a,1
+	ld (MAXFIL),a
+	ld hl,10
+	ld (AUTINC),hl
+	ld hl,(BOTTOM)
+	ld (hl),0
+	inc hl
+	ld (TXTTAB),hl
+	ld de,200
+	call setmem
+	ld sp,(STKTOP)
+	call scratch
+	ld hl,(TEMP3)
+	jp (hl)
+	chunk
 dspfnk0:
 	ld a,(CNSDFG)
 	or a

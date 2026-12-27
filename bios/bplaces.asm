@@ -350,6 +350,9 @@ ptrget:	xor a
 	hole 7BE2h
 	jp vpokestt
 	endif
+	hole 7D2Fh		; for disks' ROMs: the word here is the routine that shows the start-up picture, and behind it's the message
+	dw 6Ch
+	jp hellomsg
 	if MSX2=0
 	hole 7E4Bh
 	jp maxstt

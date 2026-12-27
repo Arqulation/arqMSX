@@ -3193,6 +3193,8 @@ usr1:	ld (hl),fcerr and 0FFh
 	call inifnk
 	in a,(VDPREG)
 	call init32		; cartridges are started on screen 1, and some use what's left of it
+	call basmem
+	ld sp,0F098h
 	ei
 ; Every cartridge's own start
 	call firstslot
