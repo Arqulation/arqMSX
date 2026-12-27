@@ -1108,6 +1108,7 @@ usrfn:	call usrnum
 	call paren
 	pop de
 	push hl
+	push hl			; (a word that machine code expects there)
 	ld hl,usret
 	push hl
 	push de
@@ -1120,6 +1121,7 @@ usrfn:	call usrnum
 us1b:	ld hl,DAC
 	ret
 usret:	pop hl
+	pop hl
 	ret
 
 	chunk
