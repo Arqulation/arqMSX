@@ -678,7 +678,9 @@ refill:	ld (ix+5),0
 	add hl,de
 	ld (hl),1Ah
 	ret
-rf2:	call ctapin
+rf2:	push hl
+	call ctapin
+	pop hl
 	ld b,0
 rf3:	call ctapi
 	ld (hl),a
