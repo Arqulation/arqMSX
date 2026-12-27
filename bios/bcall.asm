@@ -74,6 +74,7 @@ cl9:	push af
 	pop ix
 	push af
 	pop iy
+	ld b,0			; (some take it for that)
 	call calslt
 	ei
 	pop bc

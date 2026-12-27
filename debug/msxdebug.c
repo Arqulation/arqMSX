@@ -280,12 +280,18 @@ static bool number(const char* s, int64_t* v) {
 	return !*end || (base == 16 && (*end == 'h' || *end == 'H') && !end[1]);
 }
 
+// The last instructions
+enum { HISTORY = 4096 };
+static struct Past { uint16_t pc; uint8_t bytes[4]; } history[HISTORY];
+static unsigned past;
+
 static bool named(const char* name, int64_t* v) {
 	if (reg(name, v, false)) {
 		return true;
 	}
-	int64_t const own[] = { frame, accessAt, accessValue, slotOf(cpu->pc), subslotOf(cpu->pc), o->m.clock };
-	static const char* const names[] = { "frame", "addr", "value", "slot", "sub", "clock" };
+	int64_t const own[] = { frame, accessAt, accessValue, slotOf(cpu->pc), subslotOf(cpu->pc), o->m.clock,
+		past ? history[(past - 1) % HISTORY].pc : cpu->pc };
+	static const char* const names[] = { "frame", "addr", "value", "slot", "sub", "clock", "from" };
 	for (unsigned i = 0; i < sizeof(own) / sizeof(*own); i++) {
 		if (!strcmp(name, names[i])) {
 			*v = own[i];
@@ -456,9 +462,6 @@ static unsigned runSteps = 1, runFrame = ~0u;
 static uint16_t runTo, runStack;
 static bool wasReturn;  // the last instruction was a RET
 
-enum { HISTORY = 4096 };
-static struct Past { uint16_t pc; uint8_t bytes[4]; } history[HISTORY];
-static unsigned past;
 static FILE* trace;
 static uint64_t instructions;
 
@@ -686,7 +689,8 @@ static bool nextLine(char* line, size_t room) {
 static const char help[] =
 	"Addresses and values are hexadecimal (4010, 4010h, $4010; $a where a is the register), .100 is decimal, and so is a\n"
 	"count. An expression has registers (a, hl, af', ixh, iff), symbols, [address] for a byte there and {address} for a\n"
-	"word, frame, slot and sub (the slot of pc), and C's operators. After a watch, addr and value are what it saw.\n"
+	"word, frame, slot and sub (the slot of pc), from (the instruction before this one), and C's operators. After a watch,\n"
+	"addr and value are what it saw.\n"
 	"\n"
 	"  s [count]              step instructions            n          over a call or a repeat\n"
 	"  c [frames]             go on, at most so long       out        until this routine returns\n"

@@ -29,6 +29,9 @@ LGOP	equ 0FB02h
 
 ; --- Where: (x,y), or STEP(x,y) from the last one. BC and DE, which are the last one from then on
 	chunk
+coordat:
+	cp '@'			; (some let that be there)
+	call z,chrgtr
 coord:	cp TSTEP
 	jr nz,co1
 	rst 10h
@@ -197,7 +200,7 @@ linestt:
 	ld bc,(GRPACX)
 	ld de,(GRPACY)
 	cp 0F2h
-	call nz,coord
+	call nz,coordat
 	push bc
 	push de
 	call chrgot
@@ -285,7 +288,7 @@ CAT	equ PARM1+48
 	chunk
 circlestt:
 	call wantgraph
-	call coord
+	call coordat
 	ld (CX),bc
 	ld (CY),de
 	rst 8
@@ -440,7 +443,7 @@ PTOP	equ PARM1+56		; the places still to do, x and y each, are kept above the va
 	chunk
 paintstt:
 	call wantgraph
-	call coord
+	call coordat
 	push bc
 	push de
 	ld a,(FORCLR)
@@ -1306,7 +1309,7 @@ ps1:	push bc
 	db ','
 	cp ','
 	jr z,ps4
-	call coord
+	call coordat
 	push hl
 	ld h,b
 	ld l,c

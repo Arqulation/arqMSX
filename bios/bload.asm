@@ -540,8 +540,8 @@ blret:	ld a,(EXPTBL)		; (some come back with their own slot in page 1)
 dread:	ld b,27h
 	jp dio
 ; Everything's further on by the offset
-bloff:	ld hl,FRBEG
-	ld b,3
+bloff:	ld b,3
+bloffb:	ld hl,FRBEG
 bo1:	push bc
 	ld e,(hl)
 	inc hl
@@ -622,7 +622,8 @@ bt1:	call ctapi
 	ld (hl),a
 	inc hl
 	djnz bt1
-	call bloff
+	ld b,2			; (what a tape starts at stays)
+	call bloffb
 	call howmuch
 	ld b,h
 	ld c,l

@@ -216,7 +216,14 @@ errtidy:
 	ld h,a
 	ld l,a
 	ld (PTRFIL),hl
-	jp fnundo
+	ld a,(LPTPOS)		; (what the printer has begun is ended)
+	or a
+	jr z,et1
+	ld (PRTFLG),a
+	call crlf
+	xor a
+	ld (PRTFLG),a
+et1:	jp fnundo
 ; HL a line: its statements
 gone4:	jp newstt
 

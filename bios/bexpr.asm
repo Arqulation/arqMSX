@@ -17,7 +17,7 @@ fe0:	ld d,0
 ; and as far as what binds more than D
 fe1:	push de
 	push hl
-	ld hl,-160		; there's to be some stack left
+	ld hl,-118		; there's to be some stack left
 	add hl,sp
 	ld de,(STREND)
 	rst 20h
