@@ -77,6 +77,7 @@ if(NOT ANDROID)
 	add_test(NAME openbios2 COMMAND msxdebug -o arq_msx_bios=open -o arq_msx_model=msx2 -x ${CMAKE_CURRENT_SOURCE_DIR}/tests/openbios2.txt)
 	foreach(model msx msx2)
 		add_test(NAME opendisk-${model} COMMAND msxdebug -o arq_msx_bios=open -o arq_msx_model=${model} -x ${CMAKE_CURRENT_SOURCE_DIR}/tests/opendisk.txt ${CMAKE_CURRENT_SOURCE_DIR}/tests/opendisk.m3u)
+		add_test(NAME openbasic-${model} COMMAND msxdebug -o arq_msx_bios=open -o arq_msx_model=${model} -x ${CMAKE_CURRENT_SOURCE_DIR}/tests/openbasic.txt ${CMAKE_CURRENT_SOURCE_DIR}/tests/openbasic.m3u)
 	endforeach()
 endif()
 

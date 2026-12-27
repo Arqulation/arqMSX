@@ -6,13 +6,13 @@ what's missing).
 
 ## BIOS
 
-None is needed: C-BIOS, the free one, is built in. It runs cartridges but has no BASIC. arqMSX's own, in `bios`, is
-built in too, for the cartridges and disks of an MSX and an MSX2 that need no BASIC: System > BIOS chooses it, and disks use it when there's no real one. A real one is used in their place from the system
-folder:
+None is needed: C-BIOS, the free one, is built in. It runs cartridges but has no BASIC. arqMSX's own, in
+`bios`, is built in too, for an MSX and an MSX2, with BASIC: disks and tapes use it when there's no real one, and System >
+BIOS chooses it for all. A real one is used in their place from the system folder:
 
 | File | What it is |
 |---|---|
-| `msx.rom` | An international MSX's BIOS and BASIC, 32 KB: games on tape (`.cas`, `.tsx`) need it, or an MSX2's |
+| `msx.rom` | An international MSX's BIOS and BASIC, 32 KB |
 | `msxj.rom` | A Japanese MSX's |
 | `msx.zip` | Both, under those names |
 | `MSXAR.ROM` and `ARAB1.ROM` | An Arabic MSX's (Sakhr's AX-150), used for the cartridges known to need one |

@@ -60,7 +60,7 @@ basic:	ld sp,(HIMEM)
 	call scratch
 	call romtext
 	call initxt
-	call dspfnk0
+	call dspfnk
 	ld hl,hello
 	call prtext
 	call prfree

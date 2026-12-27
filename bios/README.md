@@ -1,7 +1,7 @@
 # arqMSX's open BIOS
 
-An MSX's main ROM, an MSX2's with its sub-ROM, and a floppy drive's, written for arqMSX and under its licence (GPL-2.0-or-later). System > BIOS set to arqMSX uses it, for
-cartridges and disks that need no BASIC. It has none yet, and an MSX2+ or a turbo R doesn't start with it.
+An MSX's main ROM, an MSX2's with its sub-ROM, and a floppy drive's, written for arqMSX and under its licence (GPL-2.0-or-later). System > BIOS set to arqMSX uses it, and
+disks and tapes do when there's no real one. An MSX2+ or a turbo R doesn't start with it.
 
     bios/build.sh          makes it, and src/msx/openbios.inc, which is what's built into arqMSX
     bios/build.sh FOLDER   keeps the four ROMs there as files too
@@ -20,7 +20,14 @@ That needs Python 3 only: `tools/z80asm.py` is the assembler.
 | `diskdrv.asm`, `diskform.asm` | the drive itself, and formatting |
 | `diskfile.asm`, `diskcon.asm` | MSX-DOS 1's functions: files, and the keyboard and screen |
 | `dosslots.asm`, `slotsub.asm` | what's in page 0 under MSX-DOS: the slot routines and the interrupt. `build.sh` makes `dosslots.inc` of it |
-| `play.asm` | the table of BASIC's statements and the one statement there is, `PLAY` |
+| `play.asm` | `PLAY` |
+| `bcore.asm`, `bflow.asm` | BASIC: its start, the prompt, a line's words made tokens, and the statements for a program's course |
+| `bexpr.asm`, `bmath.asm`, `bfuncs.asm`, `bnumber.asm`, `bout.asm`, `bcoef.py` | expressions, the arithmetic in decimal, the functions, and the numbers those are made with |
+| `bvars.asm` | variables, arrays, strings |
+| `bprint.asm`, `bfiles.asm`, `bload.asm` | `PRINT`, `LIST` and files; programs on tape and disk |
+| `bscreen.asm`, `bdraw.asm`, `bset.asm` | the screen, drawing and sprites, and an MSX2's `SET` and `COPY` |
+| `bthird.asm` | how the main ROM uses its third part, which is behind the cartridges |
+| `bcalls.asm`, `bplaces.asm` | the addresses in BASIC that programs in machine code call |
 | `work.asm` | the names of the work area at F380h to FFFFh |
 | `font.py` | the 256 characters, drawn for it; it makes `font.asm` |
 
@@ -36,7 +43,8 @@ showed what has to be where. An MSX2's 297 were played the same way, and its sub
 - the stack starts below F0A0h, since cartridges keep their data from there to F380h
 - an interrupt ends at 0D02h, with IX on top of the stack
 - the characters are at 1BBFh
-- BASIC's table of statements is at 392Eh
+- BASIC's table of statements is at 392Eh, and about 90 of its routines are where programs call them (`bplaces.asm`)
+- BASIC was compared by running the same programs on both, and what they printed. What its books don't say is in the comments
 - a few cartridges jump or call into the middle of the ROM. Playing 988 of them showed each address they use, and calling
   it on a real one what comes back: 044Eh (nothing that lasts), 0D12h (is there a key), 0F74h (the key click's bit off),
   10B9h (just a return), 1477h and 1504h (a voice's area and its queue), 3193h and 323Ah (a product and a remainder)
@@ -61,8 +69,8 @@ shouldn't be called one.
 
 ## What's missing
 
-- BASIC, but for `PLAY` with its strings in quotes (no variables, `X` or `=`)
-- MSX-DOS 2, and disks that start with a program in BASIC
+- `SET PASSWORD`, and the last digits of `SQR`, `TAN`, `ATN` and `EXP` can differ from a real one's
+- MSX-DOS 2
 - an MSX2's `KNJPRT`, light pen and pictures from and to disks
 - an MSX2+'s and a turbo R's own parts
 - `SCANR` and `SCANL` (the two for `PAINT`), touch pads, and the Graph, Code and dead keys

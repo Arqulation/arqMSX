@@ -56,7 +56,7 @@ ph3:	inc b
 ; A the column that what's printed is at, from 0
 outcol:	call isflio
 	jr z,oc5
-	ld a,11			; (nobody knows for a file: a comma is always 3 spaces there, and TAB nothing)
+	ld a,0			; (nobody knows for a file: a comma is always 14 spaces there, and TAB all of its own)
 	ret
 oc5:	ld a,(PRTFLG)
 	or a
