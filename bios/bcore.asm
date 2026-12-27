@@ -340,6 +340,7 @@ sl6:	ld a,l
 	pop hl
 	pop bc
 	pop de
+	push hl
 	inc hl
 	ld (hl),h		; (not 0, for links)
 	inc hl
@@ -350,10 +351,13 @@ sl6:	ld a,l
 	ex de,hl
 	ld hl,KBUF
 	ldir
+	pop hl
 	jr sl8
-sl9:	pop bc
+sl9:	pop de
 	pop de
-sl8:	call links
+	ld h,b
+	ld l,c
+sl8:	call lk1		; (the lines before it stay where they are)
 	jp runc
 omerr2b:
 	jp omerr

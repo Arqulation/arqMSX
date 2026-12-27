@@ -305,6 +305,7 @@ po3:	ld a,(ix+MOCT)		; twelve to an octave
 	cp 64
 	jp nc,psound
 	ld c,e
+	jp psound
 
 	chunk
 ; A note of period HL (0: a rest) and length C into the queue, as long as the dots after it say

@@ -510,6 +510,18 @@ PINV	equ PARM1+58
 ; The free points around the one at BC, DE are painted: PX has the first and PRUN how many. Z when it's not free itself
 xpaintrun:
 	ld (PX),bc
+	ld a,(SCRMOD)
+	cp 6
+	jr nz,xp1
+	ld hl,(PBORD)		; (its points have two bits)
+	ld a,h
+	and 3
+	ld h,a
+	ld a,l
+	and 3
+	ld l,a
+	ld (PBORD),hl
+xp1:
 	call xpmap
 	push de
 	call xwidth
@@ -582,6 +594,10 @@ xb1:	scf
 ; From where the graphics cursor is, HL gets how many points to the right are like the first, DE at most, and NZ when
 ; they're free: neither the border's colour nor the paint's. The cursor's behind them. BC stays
 xspan:	push bc
+	if MSX2
+	call bigscreen
+	jp nc,xbspan
+	endif
 	call xbits
 	jr c,xs5
 	call xfree
@@ -685,7 +701,22 @@ xfree:	push hl
 xf1:	pop hl
 	ret
 ; HL gets how many free points there are on the left of the cursor's, DE at most
-xspanl:	call xbits
+xspanl:
+	if MSX2
+	call bigscreen
+	jr c,xl0
+	xor a
+	ld (PINV),a
+	ld b,4
+	call xnearest		; (the furthest right of the two)
+	ex de,hl
+	ld hl,(CLOC)
+	or a
+	sbc hl,de
+	ret
+xl0:
+	endif
+	call xbits
 	jr c,xl4
 	ld hl,0
 xl1:	ld a,d
@@ -785,3 +816,105 @@ xdone:	and 0Fh
 	cp (hl)
 	ret
 RDVRM2	equ 4Ah
+
+	if MSX2
+; The same on a screen whose points are bytes' parts: the video chip has a command that looks for a colour
+xbspan:	push de
+	ld hl,(CLOC)
+	push hl
+	call xfree
+	push af
+	jr z,xbb
+	ld a,0FFh
+	ld (PINV),a
+	ld b,0
+	call xnearest
+	jr xbe
+xbb:	ld b,2			; as far as it's this colour, then if the next is one of them too
+	call xsearch
+	ld (CLOC),hl
+	ex de,hl
+	call xwidth
+	rst 20h
+	ex de,hl
+	jr z,xbe
+	call xfree
+	jr z,xbb
+xbe:	pop af
+	pop de			; where it was
+	push af
+	or a
+	sbc hl,de
+	ex de,hl
+	pop af
+	ex (sp),hl		; HL the most
+	push af
+	rst 20h
+	jr nc,xbf
+	ld e,l
+	ld d,h
+xbf:	pop af
+	pop hl
+	push af
+	add hl,de
+	ld (CLOC),hl
+	ex de,hl
+	pop af
+	pop bc
+	ret
+; The nearest point that's the border's colour or the paint's, B 0 to the right, 4 to the left: HL its x, on the left 1 more
+xnearest:
+	ld a,(PBORD)
+	call xsearch
+	push hl
+	ld hl,(PBORD)		; (and PCOL)
+	ld a,h
+	cp l
+	pop hl
+	ret z
+	push hl
+	call xsearch
+	pop de
+	rst 20h			; C when HL is less
+	ld a,b
+	jr nc,xn1
+	xor 4
+xn1:	or a
+	ret nz
+	ex de,hl
+	ret
+; Colour A, or with B 2 one that isn't that
+xsearch:
+	push bc
+	ld (BLK+12),a
+	push bc
+	call pointat
+	pop bc
+	ld a,b
+	ld (BLK+13),a
+	ld a,60h
+	ld (BLK+14),a
+	ld hl,BLK
+	call command
+	call cmdwait
+	ld a,2
+	call vdpsta
+	pop bc
+	and 10h
+	jr z,xs11
+	ld a,8
+	call vdpsta
+	ld l,a
+	ld a,9
+	call vdpsta
+	and 1
+	ld h,a
+	jr xs12
+xs11:	bit 2,b
+	jp z,xwidth
+	ld hl,-1
+xs12:	bit 2,b
+	ret z
+	inc hl
+	ret
+	endif

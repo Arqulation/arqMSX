@@ -4,6 +4,8 @@
 	local
 	hole 4C64h
 frmevl:	jp fe0
+	hole 4EF8h
+	ret			; (loaders that leave their screen address on the stack go here)
 	hole 517Ah		; the number in DAC gets the type A: programs in machine code use it, and 73ACh too
 	jp totype
 	hole 521Ch
