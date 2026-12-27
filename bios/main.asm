@@ -3403,24 +3403,22 @@ triggers:
 	cpl
 	and c
 	ret z
+	ld c,a
 	ld hl,TRSTRIG
 	rrca
-	push af
 	call c,happened
-	pop af
-	rrca
-	rrca
-	rrca
-	ld b,4
+	bit 4,c			; STRIG(1) and (2) are the ports' first triggers, (3) and (4) their second ones
+	call tg1
+	bit 6,c
+	call tg1
+	bit 5,c
+	call tg1
+	bit 7,c
 tg1:	inc hl
 	inc hl
 	inc hl
-	rrca
-	push af
-	call c,happened
-	pop af
-	djnz tg1
-	ret
+	ret z
+	jr happened
 interval:
 	ld hl,TRINT
 	call happened
