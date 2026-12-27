@@ -114,6 +114,8 @@ fcerr:	jp fcer
 	endif
 	hole 4C64h
 frmevl:	jp frmev0
+	hole 4D86h		; compilers' programs call what's in page 0 by way of this
+	jp (hl)
 	hole 4EF8h
 	ret			; (loaders that leave their screen address on the stack go here)
 	if MSX2=0
@@ -333,9 +335,8 @@ ptrget:	xor a
 	hole 7766h
 	jp locatestt
 	endif
-	hole 7810h		; (which ON it is, for a compiler: none that it can do)
-	scf
-	ret
+	hole 7810h
+	jp whichon
 	if MSX2=0
 	hole 786Ch
 	jp keystt

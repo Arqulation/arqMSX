@@ -942,41 +942,24 @@ stoptrap:
 	ld de,TRSTOP
 	jr trapset
 ; ON KEY, STRIG, SPRITE, STOP and INTERVAL GOSUB: carry when it was one
-ontrap:	ld de,TKEY
-	ld b,10
-	cp 0CCh
-	jr z,ot1
-	ld de,TRSPR
-	ld b,1
-	cp 0C7h
-	jr z,ot1
-	ld de,TRSTOP
-	cp TSTOP
-	jr z,ot1
-	cp 0FFh
-	jr nz,ot9
-	inc hl
-	ld a,(hl)
-	dec hl
-	ld de,TRSTRIG
-	ld b,5
-	cp 0A3h
-	jr z,ot0
-	cp 85h
-	jr nz,ot9
-	call isinterval
-	jr nz,ot9
+ontrap:	call whichon
+	jr nc,ot0
 	call chrgot
-	rst 8
-	db TEQ
-	call frmqnt
-	ld (INTVAL),de
-	ld (INTCNT),de
-	ld de,TRINT
-	ld b,1
-	dec hl
-	jr ot1
-ot0:	inc hl
+	or a
+	ret
+ot0:
+	push hl			; three bytes for each
+	ld l,b
+	ld h,0
+	ld e,l
+	ld d,h
+	add hl,hl
+	add hl,de
+	ld de,TKEY
+	add hl,de
+	ex de,hl
+	pop hl
+	ld b,c
 ot1:	rst 10h
 	rst 8
 	db TGOSUB
@@ -1014,8 +997,42 @@ ot4:	pop de
 	rst 10h
 	djnz ot2
 	jp synerr
-ot9:	call chrgot
-	or a
+	chunk
+; Which of them is at HL, for compilers too: B the first one's number, C how many there are, and carry when it's none.
+; HL is at the last of it, and for INTERVAL that's its time, in DE too
+whichon:
+	ld bc,10
+	cp 0CCh
+	ret z
+	ld bc,0A01h
+	cp TSTOP
+	ret z
+	inc b
+	cp 0C7h
+	ret z
+	cp 0FFh
+	jr nz,wo2
+	inc hl
+	ld a,(hl)
+	ld bc,0C05h
+	cp 0A3h
+	ret z
+	dec hl
+	cp 85h
+	jr nz,wo2
+	call isinterval
+	jr nz,wo2
+	call chrgot
+	rst 8
+	db TEQ
+	call frmqnt
+	ld (INTVAL),de
+	ld (INTCNT),de
+	ld bc,1101h
+	dec hl
+	xor a
+	ret
+wo2:	scf
 	ret
 ; HL at INT, ER and VAL: behind it, with Z
 isinterval:
