@@ -2269,6 +2269,8 @@ ti2:	inc a
 	ret c
 	jr ti1
 ti3:	call half
+	inc c			; (that was silence)
+	jr z,ti1
 	ld d,8
 	ld l,0
 ti4:	call half
