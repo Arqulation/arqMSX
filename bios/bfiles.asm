@@ -997,7 +997,8 @@ if1:	call getc
 if2:	call putstr
 	pop hl
 	ret
-eoffn:	call fdac
+eoffn:	ld b,14
+	call dvfn
 	cp 1
 	jr z,eo1
 	cp 4
@@ -1010,7 +1011,8 @@ eo1:	call getc
 	inc hl
 	call ungetc
 eo2:	jp makint
-locfn:	call fdac
+locfn:	ld b,10
+	call dvfn
 	ld c,33
 	call diskat
 lo2:	ld a,(hl)
@@ -1030,7 +1032,8 @@ diskat:	ld a,(ix+4)
 	else
 	jp fcer
 	endif
-loffn:	call fdac
+loffn:	ld b,12
+	call dvfn
 	ld c,16
 	call diskat
 	ld a,(hl)

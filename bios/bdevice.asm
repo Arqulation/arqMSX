@@ -115,3 +115,18 @@ devio:	push hl
 	pop de
 	pop hl
 	ret
+; EOF, LOC, LOF and FPOS: IX the file, and A what it's open for. One on a cartridge's device is asked for by B, and then
+; its answer's in DAC already and the function's done
+	chunk
+fposfn:	ld b,16
+	call dvfn
+	jp fcer
+dvfn:	push bc
+	call fdac
+	pop bc
+	call cartdev
+	ld a,(ix+0)
+	ret nc
+	pop hl
+	ld a,b
+	jp devio
