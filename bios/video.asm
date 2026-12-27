@@ -279,7 +279,7 @@ init32:
 	ld hl,T32NAM
 	call usetabs
 	call chgclr
-	call clrspr		; (first: the font may be where the sprites' patterns are)
+	call hidespr		; (their patterns stay)
 	call putfont
 	call clstext
 	call sett32
@@ -304,7 +304,7 @@ ig1:	out (VDPDAT),a
 	jr nz,ig1
 	djnz ig1
 	call clsgrp
-	call clrspr
+	call hidespr
 	call chgclr
 	call setgrp
 	jp enascr
@@ -483,6 +483,8 @@ clrspr:
 	ld bc,2048
 	xor a
 	call filvrm
+; None is seen, and they have patterns of their own
+hidespr:
 	ld hl,(ATRBAS)
 	call setwrt
 	ld bc,2000h
@@ -490,8 +492,9 @@ cp1:	ld a,209
 	out (VDPDAT),a
 	push bc
 	pop bc
-	xor a
-	out (VDPDAT),a
+	in a,(VDPDAT)		; (where it is across stays)
+	push bc
+	pop bc
 	ld a,(RG1SAV)
 	and 2
 	ld a,c

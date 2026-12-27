@@ -1272,15 +1272,7 @@ ps1:	push bc
 	push hl
 	ld h,b
 	ld l,c
-	ld bc,256
-	ld a,(SCRMOD)
-	cp 6
-	jr z,ps2
-	cp 7
-	jr nz,ps3
-ps2:	srl h
-	rr l
-ps3:	ld a,(PARM1+65)
+	ld a,(PARM1+65)
 	and 7Fh
 	bit 7,h
 	jr z,ps5

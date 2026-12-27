@@ -302,7 +302,7 @@ nm1:	push bc
 	add hl,de
 	call usetabs
 	call clsany
-	call clrspr
+	call hidespr2
 	call chgclr
 	jp enascr
 	chunk 0
@@ -486,6 +486,7 @@ clrspr2:
 	ld bc,2048
 	xor a
 	call filvrm
+hidespr2:
 	ld hl,(ATRBAS)
 	ld de,-512
 	add hl,de

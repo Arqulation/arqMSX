@@ -24,7 +24,7 @@ im3:	out (VDPDAT),a
 	dec d
 	jr nz,im1
 	call clsmlt
-	call clrspr
+	call hidespr
 	call chgclr
 	call setmlt
 	jp enascr
