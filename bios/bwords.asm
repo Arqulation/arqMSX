@@ -189,3 +189,91 @@ words:
 	db 0			; X
 	db 0			; Y
 	db 0			; Z
+
+; The word of BASIC's at HL: carry, its number in A, and HL behind it
+	local
+xlookup2:
+	ld de,words
+	ld a,(hl)
+	call upper
+	sub 'A'
+	ld b,a
+	jr z,lw2
+lw1:	ld a,(de)		; over the letters before it
+	inc de
+	or a
+	jr nz,lw1
+	djnz lw1
+lw2:	push hl
+	inc hl
+lw3:	ld a,(de)
+	or a
+	jr z,lw9
+	ld c,a
+	and 7Fh
+	ld b,a
+	ld a,(hl)
+	call upper
+	cp b
+	jr nz,lw5
+	inc hl
+	inc de
+	bit 7,c
+	jr z,lw3
+	ld a,(de)
+	pop de
+	scf
+	ret
+lw5:	ld a,(de)		; not this one
+	inc de
+	rla
+	jr nc,lw5
+	inc de
+	pop hl
+	jr lw2
+lw9:	pop hl
+	or a
+	ret
+; The word whose number is C to WORDB: the last one has its top bit set. Carry when there's none
+xwordof:
+	push hl
+	push de
+	push bc
+	ld hl,words
+	ld b,'A'
+xw1:	ld a,(hl)
+	or a
+	jr z,xw4
+	push hl
+xw2:	ld a,(hl)
+	inc hl
+	rla
+	jr nc,xw2
+	ld a,(hl)
+	inc hl
+	cp c
+	jr z,xw5
+	pop de
+	jr xw1
+xw4:	inc hl
+	inc b
+	ld a,b
+	cp 'Z'+1
+	jr nz,xw1
+	scf
+	jr xw7
+xw5:	pop hl
+	ld de,WORDB
+	ld a,b
+	ld (de),a
+xw6:	inc de
+	ld a,(hl)
+	inc hl
+	ld (de),a
+	rla
+	jr nc,xw6
+	or a
+xw7:	pop bc
+	pop de
+	pop hl
+	ret

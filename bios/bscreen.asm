@@ -382,7 +382,7 @@ circarg:
 	ld a,(hl)
 	or c
 	ld (hl),a
-cr1:	ld hl,turninv
+cr1:	ld hl,oneturn
 	call timesc
 	ld hl,(CN)
 	add hl,hl
@@ -393,7 +393,7 @@ cr1:	ld hl,turninv
 	pop hl
 	call hltodac
 	call decmul
-	ld hl,half5
+	ld hl,onehalf
 	call plusc
 	call frcint
 	ex de,hl
@@ -404,6 +404,8 @@ cr1:	ld hl,turninv
 	pop hl
 	call chrgot
 	ret
+oneturn: db 64,15h,91h,54h,94h,30h,91h,90h	; 1 by 2 pi
+onehalf: db 64,50h,0,0,0,0,0,0
 root2:	db 64,70h,71h,06h,78h,11h,86h,55h
 n256:	db 67,25h,60h,0,0,0,0,0
 ; --- PAINT (x,y),colour,border
@@ -953,8 +955,7 @@ argnext:
 	db ','
 	jr z,an2
 	cp ','
-	scf
-	ret z
+	jr z,an3
 	call getb
 	or a
 	ld a,e
@@ -964,7 +965,9 @@ argnext:
 an1:	ccf
 	ccf
 	ret
-an2:	jp z,synerr
+an2:	jp synerr
+an3:	or a			; (not Z)
+	scf
 	ret
 
 colorstt:
@@ -1144,10 +1147,13 @@ ky8:	xor a
 	call c,0C9h
 	pop hl
 	ret
-ky1:	call 0CFh
+ky1:	push hl
+	call 0CFh
 	jr ky4
-ky2:	call 0CCh
-ky4:	rst 10h
+ky2:	push hl
+	call 0CCh
+ky4:	pop hl
+	rst 10h
 	ret
 keyat:	add a,a			; DE where key A's text is
 	add a,a

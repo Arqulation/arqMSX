@@ -1019,31 +1019,11 @@ pw1b:	ld a,(hl)
 	inc hl
 	jr z,pw9
 	djnz pw1b
-	ld hl,words
-	ld b,'A'
-pw2b:	ld a,(hl)
-	or a
-	jr z,pw5b
-	push hl
-pw3b:	ld a,(hl)
-	inc hl
-	rla
-	jr nc,pw3b
+	call wordof
+	jr c,pw8
+	ld hl,WORDB
 	ld a,(hl)
 	inc hl
-	cp c
-	jr z,pw6
-	pop af
-	jr pw2b
-pw5b:	inc hl
-	inc b
-	ld a,b
-	cp 'Z'+1
-	jr nz,pw2b
-	pop hl
-	ret
-pw6:	pop hl
-	ld a,b
 pw7:	rst 18h
 	ld a,(hl)
 	inc hl
@@ -1051,7 +1031,7 @@ pw7:	rst 18h
 	jr z,pw7
 	and 7Fh
 pw9:	rst 18h
-	pop hl
+pw8:	pop hl
 	ret
 signs2:	db 0EEh,'>',TEQ,'=',0F0h,'<',0F1h,'+',0F2h,'-',0F3h,'*',0F4h,'/',0F5h,'^',0FCh,5Ch,0E6h,27h
 signs2n	equ 10

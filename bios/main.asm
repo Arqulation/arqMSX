@@ -3010,6 +3010,14 @@ cr5:	ld (BOTTOM),hl
 ; Cartridges keep things of their own from about F0A0h to F380h, and some leave the
 ; stack where it is, so it starts below that
 	ld sp,0F098h
+; USR's ten addresses: a disk's start can set them
+	ld hl,USRTAB
+	ld b,10
+usr1:	ld (hl),fcerr and 0FFh
+	inc hl
+	ld (hl),fcerr/256
+	inc hl
+	djnz usr1
 ; The chips, and the screen
 	ld a,(EXPTBL)
 	ld (CGPNT),a
@@ -3036,6 +3044,8 @@ sl1:	ld h,40h
 	cp 0C9h
 	call nz,HSTKE
 	ei
+	ld a,0C9h		; (a disk's start can set it once more: see basic)
+	ld (HSTKE),a
 	ld hl,(HIMEM)		; BASIC's memory: what programs take from there is where they put their stack
 	ld bc,-218h		; (its buffers for two files)
 	add hl,bc
@@ -3147,8 +3157,42 @@ cartridge:
 	call slotword		; its device
 	push de
 	call slotword		; a program in BASIC
-	pop af
-	pop hl
+	ld b,0			; which of these it has: for CALL, and for BASIC as it starts
+	ld a,d
+	or e
+	jr z,cart1
+	set 7,b
+cart1:	pop de
+	ld a,d
+	or e
+	jr z,cart2
+	set 6,b
+cart2:	pop de
+	ld a,d
+	or e
+	jr z,cart3
+	set 5,b
+cart3:	ld a,c
+	and 3
+	rlca
+	rlca
+	rlca
+	rlca
+	ld e,a
+	ld a,c
+	and 0Ch
+	or e
+	ld e,a
+	ld a,h
+	rlca
+	rlca
+	and 3
+	or e
+	ld e,a
+	ld d,0
+	ld hl,SLTATR
+	add hl,de
+	ld (hl),b
 	pop hl
 	push bc
 	ld a,h
@@ -3256,7 +3300,6 @@ outd2:	pop af
 	include "bnumber.asm"
 	include "bcore.asm"
 	chunk
-	include "bwords.asm"
 	include "bflow.asm"
 	include "bexpr.asm"
 	include "bvars.asm"
@@ -3264,6 +3307,10 @@ outd2:	pop af
 	include "bscreen.asm"
 	include "bstub.asm"
 	include "bthird.asm"
+	include "bcall.asm"
+	if MSX2
+	include "bset.asm"
+	endif
 	include "bfiles.asm"
 	include "bload.asm"
 	chunk 0
@@ -3371,5 +3418,6 @@ joybits:
 	include "bfuncs.asm"
 	include "bout.asm"
 	include "bdraw.asm"
+	include "bwords.asm"
 	include "bmsgs.asm"
 	hole 0C000h

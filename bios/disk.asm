@@ -6,7 +6,7 @@
 
 	org 4000h
 	db "AB"
-	dw init,0,0,0,0,0,0
+	dw init,statement,0,0,0,0,0
 	jp dskio		; 4010: the driver, for PHYDIO and those who call it here
 	jp dskchg
 	jp getdpb

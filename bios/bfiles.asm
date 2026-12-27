@@ -66,7 +66,7 @@ bdos:	push ix
 ; The one at HL to FILNAM, and FRDEV
 	chunk
 fspec:	call frmevl
-	push hl
+fspec1:	push hl
 	call frestr
 	ld b,(hl)
 	inc hl
@@ -439,6 +439,8 @@ closeall:
 	rlca
 	ret c
 	push hl
+	push de
+	push bc
 	push ix
 	ld a,(MAXFIL)
 ca1:	push af
@@ -448,6 +450,8 @@ ca1:	push af
 	dec a
 	jp p,ca1
 	pop ix
+	pop bc
+	pop de
 	pop hl
 	ret
 closestt:

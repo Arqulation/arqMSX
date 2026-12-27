@@ -6,6 +6,7 @@ XHL	equ PARM1+90
 XSP	equ PARM1+92
 XSLOTS	equ PARM1+94		; what was in A8h, or 0 while the RAM's there
 XSTACK	equ BUF+258
+WORDB	equ PARM1+16
 	chunk
 tangent:	call xrom
 	dw xtangent
@@ -45,6 +46,23 @@ fillrect:	call xrom
 	dw xfillrect
 circle:	call xrom
 	dw xcircle
+wordof:	call xrom
+	dw xwordof
+	chunk 0
+; This one's text can be all of BUF: so the stack's elsewhere
+lookup2:
+	di
+	ld (XSP),sp
+	ld sp,0F74Eh+100	; (PARM2: nothing's worked out now)
+	in a,(SLTSEL)
+	ld (XSLOTS),a
+	and 0CFh
+	out (SLTSEL),a
+	call xlookup2
+	call xout
+	ld sp,(XSP)
+	ei
+	ret
 	chunk 0
 xrom:	ld (XHL),hl
 	pop hl

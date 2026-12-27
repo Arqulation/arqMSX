@@ -51,16 +51,12 @@ basic:	ld sp,(HIMEM)
 	ld (hl),0
 	inc hl
 	ld (TXTTAB),hl
-	ld hl,USRTAB
-	ld b,10
-ba1:	ld (hl),fcerr and 0FFh
-	inc hl
-	ld (hl),fcerr/256
-	inc hl
-	djnz ba1
 	ld de,200
 	call setmem
 	ld sp,(STKTOP)
+	ld a,(HSTKE)
+	cp 0C9h
+	call nz,HSTKE
 	call scratch
 	call initxt
 	call dspfnk0
@@ -899,47 +895,3 @@ lineafter:
 	db 89h,8Dh,0DAh,0A1h,8Ch,0A7h,8Eh,8Ah,93h,9Eh,0A8h,0AAh,0A9h,0E1h
 lineaftern equ 14
 
-; The word of BASIC's at HL: carry, its number in A, and HL behind it
-	chunk
-lookup2:
-	ld de,words
-	ld a,(hl)
-	call upper
-	sub 'A'
-	ld b,a
-	jr z,lw2
-lw1:	ld a,(de)		; over the letters before it
-	inc de
-	or a
-	jr nz,lw1
-	djnz lw1
-lw2:	push hl
-	inc hl
-lw3:	ld a,(de)
-	or a
-	jr z,lw9
-	ld c,a
-	and 7Fh
-	ld b,a
-	ld a,(hl)
-	call upper
-	cp b
-	jr nz,lw5
-	inc hl
-	inc de
-	bit 7,c
-	jr z,lw3
-	ld a,(de)
-	pop de
-	scf
-	ret
-lw5:	ld a,(de)		; not this one
-	inc de
-	rla
-	jr nc,lw5
-	inc de
-	pop hl
-	jr lw2
-lw9:	pop hl
-	or a
-	ret

@@ -309,7 +309,7 @@ sv1:	ld (FRFLAG),a
 	pop hl
 	ld (hl),0
 	jr nz,svfull
-sv2:	ld (ix+0),4		; (nothing at its end)
+savedone:	ld (ix+0),4		; (nothing at its end)
 	call closef
 	pop hl
 	ret
@@ -388,7 +388,7 @@ bs2:	ld (FRFLAG),a
 	call howmuch
 	call dwrite
 	jr nz,bsfull
-	jp sv2
+	jp savedone
 bsfull:	jp diskfull
 bs3:	ld hl,(FRBEG)
 bs4:	call bufst		; from the video memory, 256 at a time
@@ -397,7 +397,7 @@ bs4:	call bufst		; from the video memory, 256 at a time
 	ld hl,(FREND)
 	or a
 	sbc hl,bc
-	jp c,sv2
+	jp c,savedone
 	ld a,h
 	or a
 	ld hl,256
@@ -429,7 +429,7 @@ bs6:	push bc
 	call dwrite
 	jr nz,bsfull
 	pop af
-	jp z,sv2		; (it went round)
+	jp z,savedone		; (it went round)
 	jr bs4
 bstape:	inc a
 	jp nz,badmode
@@ -682,7 +682,12 @@ fd1:	call chrgot
 	ld e,50
 	jp error
 ; GET and PUT [#]n[,record]
-getstt:	ld a,27h
+getstt:
+	if MSX2
+	call isdate
+	jp nc,getdate
+	endif
+	ld a,27h
 	db 1			; (over the next)
 putrec:	ld a,26h
 	push af
@@ -936,14 +941,51 @@ copystt:
 	if MSX2
 	cp '('
 	jp z,copybox
+	call isalpha
+	jr nc,cy0
+	push hl			; an array, or a string
+	ld a,1
+	ld (SUBFLG),a
+	call getname
+	xor a
+	ld (SUBFLG),a
+	pop hl
+	ld a,(VALTYP)
+	cp 3
+	jp nz,copybox
+cy0:
+	endif
+	if MSX2
+	ld (CPTEXT),hl
 	endif
 	call fondisk
 	call keepname
 	ld bc,(FRDEV)
 	push bc
 	jr z,cy1
+	if MSX2
+	cp ','
+	jp z,cypict
+	endif
 	rst 8
 	db TTO
+	if MSX2
+	cp '('
+	jp z,cypict
+	call isalpha
+	jr nc,cy0b
+	push hl
+	ld a,1
+	ld (SUBFLG),a
+	call getname
+	xor a
+	ld (SUBFLG),a
+	pop hl
+	ld a,(VALTYP)
+	cp 3
+	jp nz,cypict
+cy0b:
+	endif
 	call fspec
 	ld a,(FRDEV+1)
 	or a
@@ -955,6 +997,12 @@ copystt:
 	call swapname
 	call keepname
 	pop hl
+	if MSX2
+	jr cy1
+cypict:	pop bc			; it's a picture: from the start again
+	ld hl,(CPTEXT)
+	jp copybox
+	endif
 cy1:	pop bc
 	push hl
 	ld de,(FRDEV)
@@ -1075,9 +1123,11 @@ diskgo:	call isdisk
 	ld (0F327h),hl
 	ld hl,0F346h
 	ld a,(hl)
+	ld (hl),2		; (once)
+	cp 3
+	jr z,dg1
 	dec a
 	ret nz
-	inc (hl)		; (once)
 	ld hl,autoname
 	ld de,FILNAM
 	ld bc,11
@@ -1089,7 +1139,28 @@ diskgo:	call isdisk
 	ld c,0Fh
 	call fcbdo
 	ret nz
-	ld a,2
+	jr dg4
+dg1:	ld hl,BUF		; from MSX-DOS: the name's there
+	ld b,-1 and 0FFh
+	push hl
+dg2:	inc b
+	ld a,(hl)
+	inc hl
+	or a
+	jr z,dg3
+	cp 13
+	jr nz,dg2
+	dec hl
+	ld (hl),0
+dg3:	pop hl
+	ld a,b
+	or a
+	ret z
+	call bufstr
+	ld hl,ENDPRG		; (nothing behind it)
+	inc hl
+	call fspec1
+dg4:	ld a,2
 	jp ld2
 autoname: db "AUTOEXECBAS"
 	chunk 0

@@ -77,6 +77,8 @@ RAMAD1	equ 0F342h
 RAMAD2	equ 0F343h
 RAMAD3	equ 0F344h
 BOOTED	equ 0F346h
+DOSRAN	equ 0F345h		; not 0 once MSX-DOS was there: CALL SYSTEM goes back to it
+PROCNM	equ 0FD89h
 DRIVES	equ 0F347h
 ROMSLT	equ 0F348h
 DSKLOW	equ 0F349h

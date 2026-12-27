@@ -5,9 +5,7 @@ putstt:	cp 0C7h			; (SPRITE)
 	jp putrec
 fposfn:
 attrfn:
+	if MSX2=0
 setstt:
-callstt:
-colorset:
-colorspr:
-copybox:
+	endif
 	jp fcer

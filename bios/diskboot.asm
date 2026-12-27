@@ -379,6 +379,7 @@ bt1:	ld hl,ERRHAN
 	xor a
 	call 0C01Eh
 ; It didn't take over: MSX-DOS, when there's RAM in all four parts
+todos:
 	ld hl,RAMAD0
 	ld b,3
 bt4:	ld a,(hl)
@@ -552,8 +553,74 @@ isr2:	push bc
 ; that page 0 jumps to. build.sh makes them
 	include "dosslots.inc"
 
+; CALL SYSTEM and CALL FORMAT: carry when PROCNM's another. HL is where BASIC goes on
+statement:
+	push hl
+	ld de,sysname
+	call isproc
+	jr z,callsys
+	call isproc
+	pop hl
+	scf
+	ret nz
+	push hl
+	call format
+	pop hl
+	or a
+	ret
+callsys:
+	ld a,(DOSRAN)
+	or a
+	jr nz,cz1
+	ld e,5
+	ld ix,406Fh		; (BASIC's error)
+	jp 159h
+cz1:	ld a,1			; (and it can come back with a program's name)
+	ld (BOOTED),a
+	ld sp,0C200h
+	jp todos
+isproc:	ld hl,PROCNM		; Z when it's what DE has; DE's behind that
+	ld c,0
+ir1:	ld a,(de)
+	cp (hl)
+	jr z,ir2
+	inc c
+ir2:	inc de
+	inc hl
+	or a
+	jr nz,ir1
+	ld a,c
+	or a
+	ret
+sysname: db "SYSTEM",0,"FORMAT",0
 nodisk:	ld a,2			; (BASIC looks for AUTOEXEC.BAS when it's 1)
 	ld (BOOTED),a
 nobasic:
+	ld a,(0)		; from MSX-DOS, BASIC can have been given a program's name: that's at 80h, after its length
+	cp 0C3h
+	jr nz,nb3
+	ld (DOSRAN),a
+	ld hl,80h
+	ld b,(hl)
+	ld de,BUF
+nb1:	inc hl
+	ld a,(hl)
+	cp ' '
+	jr nz,nb2
+	djnz nb1
+nb2:	ld a,b
+	dec a
+	cp 40
+	jr nc,nb3
+nb4:	ld a,(hl)
+	inc hl
+	ld (de),a
+	inc de
+	djnz nb4
+	xor a
+	ld (de),a
+	ld a,3
+	ld (BOOTED),a
+nb3:
 	ld ix,1B3h
 	jp bios

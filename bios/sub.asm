@@ -137,6 +137,12 @@ INRAM	equ 0
 	db 0
 	jp wrtclk
 	db 0
+; These are for our own BASIC
+	jp setclock		; 01FD
+	jp getclock		; 0200
+	jp setname		; 0203
+	jp setscreen		; 0206
+	jp setadjust		; 0209
 
 	include "slots.asm"
 	include "slotsub.asm"
@@ -711,6 +717,230 @@ wrtclk:
 	pop af
 	out (CLKDAT),a
 	ret
+; Where a date's and a time's digits are, 0FFh for what's between them
+dateregs: db 12,11,0FFh,10,9,0FFh,8,7
+timeregs: db 5,4,0FFh,3,2,0FFh,1,0
+; C 0 for the date, 1 for the time and 2 more for the alarm: IX their registers, and B what's added to them. HL stays
+clockset:
+	ld ix,dateregs
+	bit 0,c
+	jr z,ck1
+	ld ix,timeregs
+ck1:	ld b,0
+	bit 1,c
+	ret z
+	ld b,10h
+	ret
+; Z when the register's one the alarm doesn't have, or a mark between two. A is the register
+noreg:	ld a,(ix+0)
+	inc ix
+	cp 0FFh
+	ret z
+	bit 4,b
+	jr z,nr1
+	cp 2
+	jr c,nr2
+	cp 9
+	jr nc,nr2
+nr1:	or b
+	ld c,a
+	or 1
+	ret
+nr2:	xor a
+	ret
+; From the 8 characters at HL. Carry when they aren't one
+setclock:
+	call clockset
+	push hl
+	push ix
+	ld d,8
+kc1:	call noreg
+	ld a,(hl)
+	inc hl
+	jr z,kc2
+	sub '0'
+	cp 10
+	ccf
+	jr c,kc3
+kc2:	dec d
+	jr nz,kc1
+	or a
+kc3:	pop ix
+	pop hl
+	ret c
+	ld a,1			; 24 hours
+	ld c,1Ah
+	call wrtclk
+	ld d,8
+kc4:	call noreg
+	ld a,(hl)
+	inc hl
+	jr z,kc6
+	sub '0'
+	bit 4,b
+	jr nz,kc5
+	ld e,a
+	ld a,c
+	cp 12
+	ld a,e
+	jr nz,kc5
+	sub 8			; from 1980 on
+	jr nc,kc5
+	add a,10
+kc5:	call wrtclk
+kc6:	dec d
+	jr nz,kc4
+	or a
+	ret
+getclock:
+	bit 0,c
+	ld e,'/'
+	jr z,gk1
+	ld e,':'
+gk1:	call clockset
+	ld d,8
+gk2:	call noreg
+	jr nz,gk3
+	ld a,(ix-1)
+	inc a
+	ld a,e
+	jr z,gk5
+	ld a,'0'
+	jr gk5
+gk3:	call redclk
+	ld (hl),a
+	ld a,c
+	cp 12
+	ld a,(hl)
+	jr nz,gk4
+	add a,8
+	cp 10
+	jr c,gk4
+	sub 10
+gk4:	add a,'0'
+gk5:	ld (hl),a
+	inc hl
+	dec d
+	jr nz,gk2
+	ret
+; The title (A 0, and C its colour) or the prompt (A 2): B characters at HL
+setname:
+	push af
+	push bc
+	or a
+	jr nz,sn3
+	ld a,c
+	dec a
+	and 3
+	ld c,2Bh
+	call wrtclk
+sn3:	pop bc
+	pop af
+	ld c,30h
+	call wrtclk
+	ld d,6
+sn1:	ld a,b
+	or a
+	jr z,sn2
+	ld a,(hl)
+	inc hl
+	dec b
+sn2:	inc c
+	ld e,a
+	call wrtclk
+	ld a,e
+	rrca
+	rrca
+	rrca
+	rrca
+	inc c
+	call wrtclk
+	dec d
+	jr nz,sn1
+	ret
+; What the screen is like, for the next start
+setscreen:
+	ld c,20h
+	ld a,0Ah
+	call wrtclk
+	ld a,(0FCB0h)		; (OLDSCR)
+	inc c
+	inc c
+	inc c
+	call wrtclk
+	ld a,(0F3B0h)		; (LINLEN)
+	inc c
+	call wrtclk
+	rrca
+	rrca
+	rrca
+	rrca
+	inc c
+	call wrtclk
+	ld hl,0F3E9h		; (FORCLR and the two after it)
+	ld b,3
+ss1:	ld a,(hl)
+	inc hl
+	inc c
+	call wrtclk
+	djnz ss1
+	ld a,(CNSDFG)
+	or a
+	jr z,ss2
+	ld a,1
+ss2:	ld e,a
+	ld a,(0F3DBh)		; (CLIKSW)
+	or a
+	jr z,ss3
+	set 1,e
+ss3:	ld a,(0F417h)		; (NTMSXP)
+	or a
+	jr z,ss4
+	set 2,e
+ss4:	ld a,(0F406h)		; (LOW)
+	cp 53h
+	jr z,ss5
+	set 3,e
+ss5:	ld a,e
+	inc c
+	jp wrtclk
+; The picture is D to the right and E down, -7 to 8. Carry when that's too far
+setadjust:
+	ld a,d
+	add a,7
+	cp 16
+	ccf
+	ret c
+	ld a,e
+	add a,7
+	cp 16
+	ccf
+	ret c
+	ld a,0Ah
+	ld c,20h
+	call wrtclk
+	xor a
+	sub d
+	and 0Fh
+	ld d,a
+	inc c
+	call wrtclk
+	xor a
+	sub e
+	and 0Fh
+	inc c
+	call wrtclk
+	add a,a
+	add a,a
+	add a,a
+	add a,a
+	or d
+	ld b,a
+	ld c,18
+	call wrtvdp
+	or a
+	ret
+
 clkat:
 	ld a,13
 	out (CLKADR),a

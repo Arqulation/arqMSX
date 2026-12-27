@@ -243,6 +243,7 @@ upright:
 	ld (BLK+8),hl
 	jp fillbox
 
+	if INSUB
 	chunk 0
 ; PATWRK's 8 by 8 points at CLOC, in the two colors
 quickly:
@@ -376,3 +377,19 @@ la1:	push bc
 	pop bc
 	djnz la1
 	ret
+	else
+	chunk 0
+grpbig:	push ix
+	push hl
+	push de
+	push bc
+	push af
+	ld ix,89h
+	call extrom
+	pop af
+	pop bc
+	pop de
+	pop hl
+	pop ix
+	ret
+	endif
