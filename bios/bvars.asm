@@ -1123,8 +1123,9 @@ us1b:	ld hl,DAC
 	ex af,af'
 	ld a,(VALTYP)
 	ret
-usret:	pop hl
-	pop hl
+usret:	pop hl			; (machine code may have moved it past more of the text)
+	inc sp
+	inc sp
 	ret
 
 	chunk
