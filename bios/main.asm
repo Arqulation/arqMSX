@@ -3370,5 +3370,6 @@ joybits:
 	hole 8000h
 	include "bfuncs.asm"
 	include "bout.asm"
+	include "bdraw.asm"
 	include "bmsgs.asm"
 	hole 0C000h

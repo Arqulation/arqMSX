@@ -37,6 +37,14 @@ fouth:	call xrom
 	dw xfouth
 saymsg:	call xrom
 	dw xsaymsg
+aline:	call xrom
+	dw xaline
+rect:	call xrom
+	dw xrect
+fillrect:	call xrom
+	dw xfillrect
+circle:	call xrom
+	dw xcircle
 	chunk 0
 xrom:	ld (XHL),hl
 	pop hl
