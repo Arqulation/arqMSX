@@ -1001,11 +1001,9 @@ dl1:	push bc
 	dec l
 	call setlink
 	inc l
-	push hl
-	call readline
-	dec l
-	call writeline
-	pop hl
+	ld e,l
+	dec e
+	call copyline
 	pop bc
 	djnz dl1
 blank:
@@ -1045,38 +1043,50 @@ il1:	push bc
 	inc l
 	call setlink
 	dec l
-	push hl
-	call readline
-	inc l
-	call writeline
-	pop hl
+	ld e,l
+	inc e
+	call copyline
 	pop bc
 	djnz il1
 	pop hl
 	jr blank
 	part
-readline:
+; Line L's characters go to line E too, 40 at a time: LINWRK has no room for more, BOTTOM comes behind it
+copyline:
 	push hl
 	ld h,1
+	ld d,h
+	ld a,(LINLEN)
+co1:	push af
+	cp 41
+	jr c,co2
+	ld a,40
+co2:	ld c,a
+	ld b,0
+	push hl
+	push de
+	push bc
 	call textadr
 	ld de,LINWRK
-	ld a,(LINLEN)
-	ld c,a
-	ld b,0
 	call ldirmv
+	pop bc
 	pop hl
-	ret
-writeline:
 	push hl
-	ld h,1
 	call textadr
 	ex de,hl
 	ld hl,LINWRK
-	ld a,(LINLEN)
-	ld c,a
-	ld b,0
 	call ldirvm
+	pop de
 	pop hl
+	ld a,h
+	add a,40
+	ld h,a
+	ld d,a
+	pop af
+	sub 40
+	jr c,co3
+	jr nz,co1
+co3:	pop hl
 	ret
 	part
 
@@ -1378,28 +1388,33 @@ dspfnk:
 	call delline
 	ld hl,CSRY
 	dec (hl)
-df1:	ld hl,LINWRK
-	ld b,40
-df2:	ld (hl),' '
-	inc hl
-	djnz df2
+df1:	ld a,(CRTCNT)
+	ld l,a
+	ld h,1
+	push hl
+	call blankfrom
 	ld hl,FNKSTR
 	ld a,(NEWKEY+6)
 	rrca
 	jr c,df3
 	ld hl,FNKSTR+80
 df3:	ld a,(LINLEN)
+	inc a
 	ld c,-1
 df4:	inc c
 	sub 5
 	jr nc,df4
 	ld a,c			; a fifth of the line each, less a space
-	ld de,LINWRK
+	cp 2
+	pop de
+	ret c
 	ld b,5
 df5:	push bc
 	push hl
 	push de
+	ld de,LINWRK
 	ld b,c
+	ld c,0
 	dec b
 df6:	ld a,(hl)
 	inc hl
@@ -1410,19 +1425,27 @@ df6:	ld a,(hl)
 	ld a,' '
 df7:	ld (de),a
 	inc de
+	inc c
 	djnz df6
-df8:	pop hl
-	ld b,0
-	add hl,bc
+df8:	pop hl			; (where on the screen)
+	push hl
+	call textadr
 	ex de,hl
+	ld hl,LINWRK
+	ld b,0
+	ld a,c
+	or a
+	call nz,ldirvm
+	pop de
 	pop hl
 	ld bc,16
 	add hl,bc
 	pop bc
+	ld a,d
+	add a,c
+	ld d,a
 	djnz df5
-	ld a,(CRTCNT)
-	ld l,a
-	jp writeline
+	ret
 	part
 erafnk:
 	call HERAF
@@ -3303,7 +3326,11 @@ wi1:	ld a,d
 	jp (ix)
 	dw fcerr,fcerr,fcerr,fcerr,fcerr,fcerr,fcerr,fcerr,fcerr,fcerr
 	db 37,29,37,24,14	; (an international MSX has 37 columns, for televisions)
+	if MSX2
+	dw 0,0800h,0800h,0,0
+	else
 	dw 0,0,0800h,0,0
+	endif
 	dw 1800h,2000h,0,1B00h,3800h
 	dw 1800h,2000h,0,1B00h,3800h
 	dw 0800h,0,0,1B00h,3800h

@@ -577,7 +577,7 @@ bo1:	push bc
 	ld hl,(FREXE)
 	ld (0FCBFh),hl
 	ret
-bl4:	call howmuch		; to the video memory: HL is how much is left
+bl4:	call howmuch2		; to the video memory: HL is how much is left
 bl5:	push hl
 	call bufst
 	ex de,hl
@@ -608,14 +608,26 @@ bl6:	push bc
 	ld hl,(FRBEG)
 	ex de,hl
 	ld b,a
-bl8:	ld a,(hl)
-	inc hl
-	ex de,hl
+bl8:	ex de,hl
 	push bc
+	if MSX2
+	ld a,(SCRMOD)		; 16 KB that go round, or all of it
+	cp 4
+	jr nc,bl9
+	res 7,h
+	res 6,h
+	endif
+bl9:	ld a,(de)
 	call WVRAM
 	pop bc
+	inc de
 	inc hl
 	ex de,hl
+	if MSX2
+	ld a,d
+	or e
+	jr z,blwrap
+	endif
 	djnz bl8
 	ld (FRBEG),de
 	pop de
@@ -624,6 +636,11 @@ bl8:	ld a,(hl)
 	sbc hl,de
 	jp z,blend
 	jr bl5
+	if MSX2
+blwrap:	pop de
+	pop hl
+	jp blend
+	endif
 bltape:	inc a
 	jp nz,badmode
 	ld a,(FRFLAG)
