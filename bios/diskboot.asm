@@ -1,3 +1,4 @@
+; Copyright (c) 2026 Magnominus. SPDX-License-Identifier: GPL-2.0-or-later
 ; The disk's ROM: how it starts, what it leaves in memory, and the start of a disk
 
 ; The slot this is in: what's at 4000h

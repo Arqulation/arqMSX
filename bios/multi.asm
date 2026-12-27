@@ -1,3 +1,4 @@
+; Copyright (c) 2026 Magnominus. SPDX-License-Identifier: GPL-2.0-or-later
 ; Screen 3. (Apart from video.asm, as it wouldn't fit before the main ROM's next fixed address)
 inimlt:
 	call disscr

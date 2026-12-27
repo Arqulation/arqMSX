@@ -1,3 +1,4 @@
+; Copyright (c) 2026 Magnominus. SPDX-License-Identifier: GPL-2.0-or-later
 ; MSX-DOS's kernel: the disk, its FAT and directory, and the files. IY is always the drive's parameters (the DPB)
 
 ; Every function that has to do with a disk is called by way of this: what comes after the call is where it is. A is what

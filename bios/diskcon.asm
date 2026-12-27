@@ -1,3 +1,4 @@
+; Copyright (c) 2026 Magnominus. SPDX-License-Identifier: GPL-2.0-or-later
 ; MSX-DOS's kernel: the screen, the keyboard, the printer and the clock
 
 bios:	ld iy,(EXPTBL-1)

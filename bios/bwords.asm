@@ -1,3 +1,4 @@
+; Copyright (c) 2026 Magnominus. SPDX-License-Identifier: GPL-2.0-or-later
 ; BASIC's words, by their first letter and without it: the last one has its top bit set, and then comes the number the
 ; MSX2 Technical Handbook's table 2.20 gives it, less 80h for those with an FFh in front. Longer ones come before what they start with
 words:

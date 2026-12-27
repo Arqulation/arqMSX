@@ -1,3 +1,4 @@
+; Copyright (c) 2026 Magnominus. SPDX-License-Identifier: GPL-2.0-or-later
 ; The Math-Pack's entries, where the MSX2 Technical Handbook's appendix 2 has them. What's behind them is in bmath.asm and
 ; bnumber.asm, wherever there's room
 	hole 268Ch

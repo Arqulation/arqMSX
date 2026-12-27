@@ -1,3 +1,4 @@
+; Copyright (c) 2026 Magnominus. SPDX-License-Identifier: GPL-2.0-or-later
 ; BASIC's part of the work area, as the MSX2 Technical Handbook's appendix 4 lays it out
 USRTAB	equ 0F39Ah
 CLMLST	equ 0F3B2h

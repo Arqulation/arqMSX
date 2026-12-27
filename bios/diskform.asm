@@ -1,3 +1,4 @@
+; Copyright (c) 2026 Magnominus. SPDX-License-Identifier: GPL-2.0-or-later
 ; Formatting: 80 tracks of nine sectors on one side or both, a boot sector that starts MSX-DOS, the FATs and the directory
 
 choice:	ld hl,sides

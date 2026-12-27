@@ -1,3 +1,4 @@
+; Copyright (c) 2026 Magnominus. SPDX-License-Identifier: GPL-2.0-or-later
 ; The driver, as the MSX Technical Data Book (3.5) has it
 
 ; A the drive, B sectors from DE on, to or from HL, C the kind of disk, carry to write. Carry and A when it goes wrong,

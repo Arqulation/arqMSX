@@ -1,3 +1,4 @@
+; Copyright (c) 2026 Magnominus. SPDX-License-Identifier: GPL-2.0-or-later
 ; The disks' work area, F197h to F37Fh: what the books or the programs give an address keeps it
 DPBA	equ 0F197h		; the drives' parameters, 21 bytes each
 DPBB	equ 0F1ACh

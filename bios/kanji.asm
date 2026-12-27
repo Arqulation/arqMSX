@@ -1,3 +1,4 @@
+; Copyright (c) 2026 Magnominus. SPDX-License-Identifier: GPL-2.0-or-later
 ; KNJPRT: the kanji BC, by its JIS code, where the graphics cursor is, in the colour ATRBYT and with the operation LOGOPR. A is
 ; 0 for all of it, 1 for its even lines and 2 for its odd ones
 knjprt:

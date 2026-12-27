@@ -1,3 +1,4 @@
+; Copyright (c) 2026 Magnominus. SPDX-License-Identifier: GPL-2.0-or-later
 ; The work area, as the MSX Technical Data Book (2.2.2) lays it out
 RDPRIM	equ 0F380h
 WRPRIM	equ 0F385h

@@ -11,23 +11,25 @@ That needs Python 3 only: `tools/z80asm.py` is the assembler.
 | File | |
 |---|---|
 | `main.asm` | the entries at 0000h to 015Bh and all behind them |
-| `slots.asm`, `video.asm` | the slots and the video chip, of both machines |
+| `slots.asm`, `slotwr.asm`, `video.asm` | the slots and the video chip, of both machines |
 | `main2.asm`, `video2.asm`, `points2.asm` | what an MSX2's main ROM has more: its entries, its screens, and drawing on them |
-| `sub.asm` | an MSX2's sub-ROM |
+| `sub.asm`, `kanji.asm`, `memdisk.asm` | an MSX2's sub-ROM, with `PUT KANJI` and the RAM disk |
 | `multi.asm` | screen 3 |
 | `disk.asm` | the floppy drive's ROM: its entries, and all the files below |
 | `diskboot.asm`, `diskwork.asm` | how it starts, and its work area |
 | `diskdrv.asm`, `diskform.asm` | the drive itself, and formatting |
 | `diskfile.asm`, `diskcon.asm` | MSX-DOS 1's functions: files, and the keyboard and screen |
-| `dosslots.asm`, `slotsub.asm` | what's in page 0 under MSX-DOS: the slot routines and the interrupt. `build.sh` makes `dosslots.inc` of it |
+| `dosslots.asm`, `slotsub.asm`, `diskslot.asm` | what's in page 0 under MSX-DOS: the slot routines and the interrupt. `build.sh` makes `dosslots.inc` of it |
 | `play.asm` | `PLAY` |
-| `bcore.asm`, `bflow.asm` | BASIC: its start, the prompt, and the statements for a program's course |
+| `bcore.asm`, `bcold.asm`, `bflow.asm`, `bskip.asm`, `brenum.asm` | BASIC: its start, the prompt, and the statements for a program's course; `RENUM` |
+| `baswork.asm`, `bwords.asm`, `bmsgs.asm`, `bstub.asm` | BASIC's memory, its words, its messages, and the way to what's in other parts |
 | `bexpr.asm`, `bmath.asm`, `bfuncs.asm`, `bnumber.asm`, `bout.asm`, `bcoef.py` | expressions, the arithmetic in decimal, the functions, and the numbers those are made with |
 | `bvars.asm`, `bcrunch.asm` | variables, arrays, strings; a line's words made tokens |
 | `bprint.asm`, `bfiles.asm`, `bdevice.asm`, `bload.asm` | `PRINT`, `LIST` and files, those on a cartridge's device too; programs on tape and disk |
 | `bscreen.asm`, `bdraw.asm`, `bset.asm` | the screen, drawing and sprites, and an MSX2's `SET` and `COPY` |
 | `bthird.asm` | how the main ROM uses its third part, which is behind the cartridges |
-| `bcalls.asm`, `bplaces.asm` | the addresses in BASIC that programs in machine code call |
+| `bcall.asm` | `CALL` |
+| `bcalls.asm`, `bplaces.asm`, `bmathtab.asm`, `inner.asm`, `inner2.asm` | the addresses in BASIC that programs in machine code call |
 | `work.asm` | the names of the work area at F380h to FFFFh |
 | `font.py` | the 256 characters, drawn for it; it makes `font.asm` |
 
