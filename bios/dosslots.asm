@@ -3,6 +3,7 @@
 ; It's right below what programs that stay in memory have: build.sh makes it for two addresses to see what depends on that
 	include "work.asm"
 INRAM	equ 1
+INSUB	equ 0
 	include "diskwork.asm"
 lowrd	equ 3Bh			; (dosub in diskboot.asm)
 lowwr	equ 48h

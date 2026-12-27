@@ -34,6 +34,11 @@
 	hole 2A72h
 	call inpage1
 	dw logarith
+	if MSX2=0
+; LEFTC, on an even page: one cartridge starts in its own data, which reads the upper half of this address
+	hole 2A78h
+leftcj:	jp leftc
+	endif
 	hole 2AFFh
 	call inpage1
 	dw sqroot

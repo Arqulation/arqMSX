@@ -4,6 +4,13 @@
 ; --- Slots. A slot is E000SSPP: its primary, and its secondary with E
 
 rdslt:
+	if INSUB
+	ex af,af'
+	ld a,h
+	cp 40h
+	jr c,rdmain
+	ex af,af'
+	endif
 	di
 	call slbits
 	bit 7,b
@@ -22,6 +29,26 @@ rdpri:
 	ld a,e
 	ret
 	part
+	if INSUB
+; Where the sub-ROM is itself: the main ROM reads it, as this would be gone when both are in the same primary slot
+rdmain:	push ix
+	ld ix,0Ch
+	ld de,rdmain1
+	push de
+	di
+	in a,(SLTSEL)
+	push af
+	and 0FCh
+	ld e,a
+	ld a,(EXPTBL)
+	and 3
+	or e
+	jp CLPRIM
+rdmain1:
+	pop ix
+	ret
+	part
+	endif
 rdlow:
 	call RDPRIM
 	ld a,e

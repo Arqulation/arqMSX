@@ -134,7 +134,7 @@ INRAM	equ 0
 	if MSX2
 	jp leftc2
 	else
-	jp leftc
+	jp leftcj
 	endif
 	if MSX2
 	jp upc2
@@ -3301,6 +3301,15 @@ cart3:	ld a,c
 	ld b,c
 	push bc
 	pop iy
+	if MSX2=0
+	ex de,hl		; (as a real one has them: there are cartridges that run into their own data at first)
+	ld a,d
+	and 0C0h
+	ld h,a
+	ld l,4
+	ld b,0
+	ld a,c
+	endif
 	call calslt
 ct9:	pop bc
 	ei

@@ -317,6 +317,10 @@ ptrget:	xor a
 	hole 703Fh
 	jp cloadstt
 	endif
+	if MSX2=0
+	hole 7070h		; (it's read by the one that strays to 7FD9h, before that)
+	ret
+	endif
 	hole 707Ah		; a program's in, from TXTTAB on: Ok, by way of the main loop's hook
 	call links
 	inc hl
@@ -410,3 +414,8 @@ playplace:		; (the table's too: compilers' programs go where it says, and with t
 ; MAXFILES = A
 	hole 7E6Bh
 	jp maxfiles
+; Another cartridge's text runs as code first, and strays to here
+	if MSX2=0
+	hole 7FD9h
+	ret
+	endif
