@@ -66,7 +66,7 @@ statements:
 	dw drawstt     ; BEh DRAW
 	dw paintstt    ; BFh PAINT
 	dw beepstt     ; C0h BEEP
-	dw playstt     ; C1h PLAY
+	dw playplace     ; C1h PLAY
 	dw psetstt     ; C2h PSET
 	dw presetstt   ; C3h PRESET
 	dw soundstt    ; C4h SOUND

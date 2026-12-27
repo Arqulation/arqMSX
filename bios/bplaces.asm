@@ -336,6 +336,7 @@ ptrget:	xor a
 	jp soundstt
 	endif
 	hole 73E5h
+playplace:		; (the table's too: compilers' programs go where it says, and with this page only)
 	call chrgot
 	jp playstt
 	if MSX2=0
