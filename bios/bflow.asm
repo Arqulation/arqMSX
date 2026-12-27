@@ -279,13 +279,23 @@ contstt:
 	ret
 
 ; --- Lines' numbers
+	chunk
+; DE where a line is, or the byte before it, as programs saved while they ran have it: its number
+lnumat:	push hl
+	ld hl,3
+	add hl,de
+	ld e,(hl)
+	inc hl
+	ld d,(hl)
+	pop hl
+	ret
 ; DE the number at HL: digits, or as they're stored. HL behind it, with no spaces gone over
 	chunk
 linget:	ld a,(hl)
 	cp 0Eh
 	jr z,lg4
 	cp 0Dh
-	jr z,lg4
+	jr z,lg6
 	ld de,0
 lg5:	ld a,(hl)
 	call isdigit
@@ -316,6 +326,8 @@ lg4:	inc hl
 	ld d,(hl)
 	inc hl
 	ret
+lg6:	call lg4
+	jp lnumat
 isline:	ld a,(hl)		; Z when there's one
 	cp 0Eh
 	ret z

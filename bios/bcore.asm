@@ -106,7 +106,11 @@ sm1c:	add hl,de
 	ld a,d
 	or e
 	jr z,sm2c
-	inc d
+	push hl
+	ld hl,160
+	add hl,de
+	ex de,hl
+	pop hl
 	rst 20h
 	jr c,omerr2
 sm2c:	pop hl

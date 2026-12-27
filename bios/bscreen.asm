@@ -18,6 +18,8 @@ JUPC	equ 102h
 JDOWNC	equ 108h
 JSCALXY	equ 10Eh
 JMAPXYC	equ 111h
+JFETCHC	equ 114h
+JSTOREC	equ 117h
 DRWFLG	equ 0FCBBh
 DRWSCL	equ 0FCBCh
 DRWANG	equ 0FCBDh
@@ -432,6 +434,7 @@ PBORD	equ PARM1+50
 PCOL	equ PARM1+51
 PX	equ PARM1+52
 PRUN	equ PARM1+54
+PLEFT	equ PARM1+88
 PTOP	equ PARM1+56		; the places still to do, x and y each, are kept above the variables
 	chunk
 paintstt:
@@ -458,13 +461,13 @@ pa1:	ld a,e
 	ld (PTOP),hl
 	call JSCALXY
 	jp nc,fcer
-	push hl
 	call pnew
-	pop hl
-pa2:	ld hl,(PTOP)
+	jp panext
+	chunk
+panext:	ld hl,(PTOP)
 	ld de,(STREND)
 	rst 20h
-	jp z,pa9
+	jr z,pa9
 	dec hl
 	ld e,(hl)
 	dec hl
@@ -474,130 +477,54 @@ pa2:	ld hl,(PTOP)
 	ld (PTOP),hl
 	ld d,0
 	push de
-	ld (PX),bc
-	call JMAPXYC
-	call pfree
+	call paintrun
 	jr z,pa8
-; To the left as far as it goes
-pa3:	ld hl,(PX)
-	ld a,h
-	or l
-	jr z,pa5
-	dec hl
-	ld (PX),hl
-	call JLEFTC
-	call pfree
-	jr nz,pa3
-	ld hl,(PX)
-	inc hl
-	ld (PX),hl
-	call JRIGHTC
-; and to the right, with the colour
-pa5:	ld hl,0
-	ld (PRUN),hl
-pa6:	call pfree
-	jr z,pa7
-	call JSETC
-	ld hl,(PRUN)
-	inc hl
-	ld (PRUN),hl
-	ld de,(PX)
-	add hl,de
-	call atedge
-	jr nc,pa7
-	call JRIGHTC
-	jr pa6
 ; The lines above and below: where there's something to do again
-pa7:	pop de
+	pop de
 	push de
 	ld a,e
 	or a
-	jr z,pa7b
 	dec e
-	call pline
-pa7b:	pop de
+	call nz,pline
+	pop de
 	push de
 	inc e
-	ld a,(SCRMOD)
-	cp 5
-	ld a,212
-	jr nc,pa7c
-	ld a,(SCRMOD)
-	cp 3
-	ld a,192
-	jr nz,pa7c
-	ld a,48
-pa7c:	cp e
+	call prows
+	cp e
 	call nz,pline
 	call breakx
 	jr nc,pa8
 	pop de
-	pop hl
-	ret
-pa8:	pop de
-	jp pa2
 pa9:	pop hl
 	ret
-; Carry while HL is on the screen
-atedge:	ld a,(SCRMOD)
-	cp 3
-	jr nz,ae1
-	ld a,l
-	cp 64
-	ret
-ae1:	ld de,256
-	cp 6
-	jr z,ae2
-	cp 7
-	jr nz,ae3
-ae2:	ld de,512
-ae3:	rst 20h
-	ret
-; Z when it's the border's or done
-pfree:	call JREADC
-	ld hl,PBORD
-	cp (hl)
-	ret z
-	inc hl
-	cp (hl)
-	ret
+pa8:	pop de
+	jr panext
+	chunk
 pline:	ld bc,(PX)
-	push de
-	push bc
-	call JMAPXYC
-	pop bc
-	pop de
+	call pmap
 	ld hl,(PRUN)
-	xor a			; whether the one before was free
-pn1:	push hl
-	push af
-	call pfree
-	jr z,pn3
-	pop af
-	or a
-	call z,pnew
-	ld a,1
-	jr pn4
-pn3:	pop af
-	xor a
-pn4:	push af
-	push bc
+pn1:	ld (PLEFT),hl
 	push de
-	call JRIGHTC
+	ex de,hl
+	call span		; HL how far it's the same, NZ when it's free
 	pop de
-	pop bc
-	inc bc
-	pop af
+	call nz,pnew
+	push hl
+	add hl,bc
+	ld b,h
+	ld c,l
 	pop hl
-	dec hl
-	inc h
-	dec h
-	jr nz,pn1
-	inc l
-	dec l
+	push de
+	ex de,hl
+	ld hl,(PLEFT)
+	or a
+	sbc hl,de
+	pop de
 	jr nz,pn1
 	ret
-pnew:	ld hl,(PTOP)
+	chunk
+pnew:	push hl
+	ld hl,(PTOP)
 	ld (hl),c
 	inc hl
 	ld (hl),b
@@ -605,19 +532,15 @@ pnew:	ld hl,(PTOP)
 	ld (hl),e
 	inc hl
 	ld (PTOP),hl
+	push bc
 	ld bc,100
-	push hl
 	add hl,bc
+	pop bc
 	or a
 	sbc hl,sp
 	pop hl
-	jp nc,omerr
-	ld bc,-3
-	add hl,bc
-	ld c,(hl)
-	inc hl
-	ld b,(hl)
-	ret
+	ret c
+	jp omerr
 
 ; --- DRAW. Its string is read as a voice's is, with IX
 DVOICE	equ PARM1+58		; to +37

@@ -2525,11 +2525,45 @@ sc7:	pop bc
 	pop de
 	pop hl
 	ret
+; All eight points of the byte at HL
+allset:	push de
+	push hl
+	call coloradr
+	call rdvrm
+	ld c,a
+	ld a,(ATRBYT)
+	and 0Fh
+	ld e,a
+	xor c
+	and 0Fh
+	xor c			; (the other points' colour, with this one for the rest)
+	ld d,a
+	ld a,c
+	rrca
+	rrca
+	rrca
+	rrca
+	and 0Fh
+	cp e
+	ld b,0FFh
+	jr z,as1
+	inc b
+	ld a,d
+	cp c
+	call nz,wrtvrm
+as1:	pop hl
+	pop de
+	ld a,b
+	jp wrtvrm
+	chunk 0
 nsetcx:
 	ex de,hl
 	call fetchc
 	push af
 	push hl
+	ld a,(SCRMOD)
+	cp 3
+	jr nz,nx3		; there a byte has up to eight at once
 	ex de,hl
 nx1:	ld a,h
 	or l
@@ -2543,6 +2577,41 @@ nx1:	ld a,h
 nx2:	pop hl			; and back to where it was
 	pop af
 	jp storec
+nx3:	ld a,d
+	or e
+	jr z,nx2
+	call fetchc
+	ld bc,8
+	rlca
+	jr nc,nx4
+	ld a,e			; all of it?
+	sub c
+	ld a,d
+	sbc a,b
+	jr c,nx4
+	ex de,hl
+	sbc hl,bc
+	ex de,hl
+	call allset
+	jr nx8
+nx4:	ld a,(CMASK)
+	ld c,a
+nx5:	ld a,b
+	or c
+	ld b,a
+	dec de
+	ld a,d
+	or e
+	jr z,nx7
+	srl c
+	jr nc,nx5
+nx7:	ld a,b
+nx6:	ld (CMASK),a
+	call setc
+nx8:	ld a,80h
+	call columns8
+	call storec
+	jr nx3
 rightc:
 	push hl
 	call fetchc

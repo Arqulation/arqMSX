@@ -1091,7 +1091,8 @@ ln2:	cp 1Dh
 	jr z,ln6
 	cp 0Ch
 	jr z,ln7
-	cp 0Dh			; (a line's address isn't used here)
+	cp 0Dh
+	call z,lnumat
 ln3:	push hl
 	call prde
 ln4:	pop hl

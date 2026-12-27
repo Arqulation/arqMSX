@@ -48,6 +48,14 @@ fillrect:	call xrom
 	dw xfillrect
 circle:	call xrom
 	dw xcircle
+paintrun:	call xrom
+	dw xpaintrun
+pmap:	call xrom
+	dw xpmap
+span:	call xrom
+	dw xspan
+prows:	call xrom
+	dw xprows
 wordof:	call xrom
 	dw xwordof
 	chunk 0

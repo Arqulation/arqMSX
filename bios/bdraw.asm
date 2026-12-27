@@ -504,3 +504,284 @@ radius:	call maf
 	jp c,minushl
 	ret
 twopi:	db 65,62h,83h,18h,53h,07h,17h,96h
+
+; --- What PAINT needs
+PINV	equ PARM1+58
+; The free points around the one at BC, DE are painted: PX has the first and PRUN how many. Z when it's not free itself
+xpaintrun:
+	ld (PX),bc
+	call xpmap
+	push de
+	call xwidth
+	or a
+	sbc hl,bc
+	ex de,hl
+	call xspan
+	pop de
+	ret z
+	ld (PRUN),hl
+	push de
+	call xpmap
+	ld de,(PX)
+	call xspanl
+	ex de,hl
+	ld hl,(PX)
+	or a
+	sbc hl,de
+	ld (PX),hl
+	ld b,h
+	ld c,l
+	ld hl,(PRUN)
+	add hl,de
+	ld (PRUN),hl
+	pop de
+	call xpmap
+	call JNSETCX
+	or 1
+	ret
+xpmap:	push hl
+	push de
+	push bc
+	call JMAPXYC
+	pop bc
+	pop de
+	pop hl
+	ret
+; HL how wide the screen is, A how many lines it has
+xwidth:	ld a,(SCRMOD)
+	ld hl,64
+	cp 3
+	ret z
+	ld hl,256
+	cp 6
+	jr z,xw1
+	cp 7
+	ret nz
+xw1:	ld hl,512
+	ret
+xprows:	ld a,(SCRMOD)
+	cp 5
+	ld a,212
+	ret nc
+	ld a,(SCRMOD)
+	cp 3
+	ld a,48
+	ret z
+	ld a,192
+	ret
+; C when it's screen 2 or 4, whose points are bits
+xbits:	ld a,(SCRMOD)
+	cp 2
+	jr z,xb1
+	cp 4
+	jr z,xb1
+	or a
+	ret
+xb1:	scf
+	ret
+; From where the graphics cursor is, HL gets how many points to the right are like the first, DE at most, and NZ when
+; they're free: neither the border's colour nor the paint's. The cursor's behind them. BC stays
+xspan:	push bc
+	call xbits
+	jr c,xs5
+	call xfree
+	push af
+	ld b,0
+	jr z,xs1
+	inc b
+xs1:	ld hl,0
+xs2:	inc hl
+	dec de
+	call xright
+	ld a,d
+	or e
+	jr z,xs4
+	call xfree
+	ld a,0
+	jr z,xs3
+	inc a
+xs3:	cp b
+	jr z,xs2
+xs4:	pop af
+	pop bc
+	ret
+xs5:	push de
+	xor a
+	ld (PINV),a
+	call JFETCHC
+	ld c,a
+	call xbyte
+	ld a,b
+	and c
+	push af			; NZ when it isn't free
+	jr z,xs6
+	ld a,0FFh
+	ld (PINV),a
+	xor b
+	ld b,a
+xs6:	ld a,b			; C the point's bit, B those that are different
+	and c
+	jr nz,xs9
+	dec de
+	ld a,d
+	or e
+	jr z,xs8
+	srl c
+	jr nc,xs6
+xs7:	ld bc,8
+	add hl,bc
+	ld c,80h
+	call xbyte
+	ld a,b
+	or a
+	jr nz,xs6
+	ld a,d
+	or a
+	jr nz,xs7b
+	ld a,e
+	cp 9
+	jr c,xs6
+xs7b:	push hl
+	ld hl,-8
+	add hl,de
+	ex de,hl
+	pop hl
+	jr xs7
+xs8:	srl c			; the cursor goes behind the last
+	jr nc,xs9
+	ld bc,8
+	add hl,bc
+	ld c,80h
+xs9:	ld a,c
+	call JSTOREC
+	pop af
+	pop hl
+	push af
+	or a
+	sbc hl,de
+	pop af
+	pop bc
+	ld a,1
+	jr z,xs10
+	xor a
+	ret
+xs10:	or a
+	ret
+xright:	push hl
+	push de
+	push bc
+	call JRIGHTC
+	pop bc
+	pop de
+	pop hl
+	ret
+xfree:	push hl
+	call JREADC
+	ld hl,PBORD
+	cp (hl)
+	jr z,xf1
+	inc hl
+	cp (hl)
+xf1:	pop hl
+	ret
+; HL gets how many free points there are on the left of the cursor's, DE at most
+xspanl:	call xbits
+	jr c,xl4
+	ld hl,0
+xl1:	ld a,d
+	or e
+	ret z
+	push hl
+	push de
+	call JLEFTC
+	call xfree
+	pop de
+	pop hl
+	ret z
+	inc hl
+	dec de
+	jr xl1
+xl4:	push de
+	xor a
+	ld (PINV),a
+	call JFETCHC
+	ld c,a
+	call xbyte
+xl5:	ld a,d
+	or e
+	jr z,xl9
+	sla c
+	jr nc,xl8
+xl6:	ld bc,-8
+	add hl,bc
+	ld c,1
+	call xbyte
+	ld a,b
+	or a
+	jr nz,xl8
+	ld a,d
+	or a
+	jr nz,xl7
+	ld a,e
+	cp 9
+	jr c,xl8
+xl7:	push hl
+	ld hl,-8
+	add hl,de
+	ex de,hl
+	pop hl
+	jr xl6
+xl8:	ld a,b
+	and c
+	jr nz,xl9
+	dec de
+	jr xl5
+xl9:	pop hl
+	or a
+	sbc hl,de
+	ret
+; B: which points of the byte at HL are the border's or the paint's, turned round when PINV has FFh
+xbyte:	push hl
+	push de
+	push bc
+	call RDVRM2
+	ld d,a
+	push de
+	ld de,(GRPCGP)
+	or a
+	sbc hl,de
+	ld de,(GRPCOL)
+	add hl,de
+	pop de
+	call RDVRM2
+	ld e,a
+	rrca
+	rrca
+	rrca
+	rrca
+	call xdone
+	ld c,0
+	jr nz,xy1
+	ld c,d
+xy1:	ld a,e
+	call xdone
+	ld a,0
+	jr nz,xy2
+	ld a,d
+	cpl
+xy2:	or c
+	ld hl,PINV
+	xor (hl)
+	pop bc
+	ld b,a
+	pop de
+	pop hl
+	ret
+xdone:	and 0Fh
+	ld hl,PBORD
+	cp (hl)
+	ret z
+	inc hl
+	cp (hl)
+	ret
+RDVRM2	equ 4Ah

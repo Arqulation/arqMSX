@@ -171,6 +171,8 @@ fsb:	dec b
 	jr z,fs0
 	ld a,(hl)
 	inc hl
+	cp '.'			; (what's behind a dot isn't looked at)
+	jr z,fs0
 	ld (de),a
 	inc de
 	jr fsb
