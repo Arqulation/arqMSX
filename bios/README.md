@@ -49,6 +49,10 @@ say, which showed in what they did on both:
 - a block read or write leaves how many records it was in BC as well, and one of sectors how many sectors
 - the drive's interrupt routine is at 7900h, and the main ROM clears the screen at 0777h
 - the sub-ROM's copy commands take their block from F562h, whatever HL is
+- the sub-ROM's `SETPAG` waits for the lower border first
+- before a boot sector runs the disk is taken to be an F9h one, whatever its FAT says
+- a function MSX-DOS 1 hasn't got leaves HL as it was
+- F3E8h has all five triggers, F1h when none is pressed
 
 No commercial BIOS is an input to the build, none of its code or data was copied, and C-BIOS's code wasn't used. It wasn't
 made by a team kept apart from everything known about the original, so this is not a certified clean-room development and
