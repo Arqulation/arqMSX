@@ -5,6 +5,7 @@
 XHL	equ PARM1+90
 XSP	equ PARM1+92
 XSLOTS	equ PARM1+94		; what was in A8h, or 0 while the RAM's there
+ROMVARS	equ PARM1+96		; where a cartridge's program has its variables, when that's C000h or more
 XSTACK	equ BUF+258
 WORDB	equ PARM1+16
 	chunk

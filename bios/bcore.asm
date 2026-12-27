@@ -80,10 +80,14 @@ rt4:	ld (TXTTAB),de
 	ld a,c
 	call enaslt
 	ei
-	ld hl,0C000h
 	jp rt5
 	chunk
-rt5:	ld (VARTAB),hl
+rt5:	ld hl,(ROMVARS)
+	ld a,h
+	cp 0C0h
+	jr nc,rt6
+	ld hl,0C000h
+rt6:	ld (VARTAB),hl
 	call runc
 	jp newstt
 	chunk

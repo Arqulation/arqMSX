@@ -3105,6 +3105,8 @@ sl1:	ld h,40h
 	ld (ARYTAB),hl
 	ld (STREND),hl
 	call HRUNC		; a drive's ROM starts its disk where BASIC would begin with something
+	ld hl,(VARTAB)		; (a cartridge with more of its program in RAM says here where that ends)
+	ld (ROMVARS),hl
 	ei
 	jp basgo
 	part
