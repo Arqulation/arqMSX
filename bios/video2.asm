@@ -401,6 +401,7 @@ sp2:	push af
 	ret
 	endif
 
+	if INSUB
 	chunk 0
 ; A as a byte of its points: two of screen 5 or 7, four of 6, or one of 8
 fillbyte:
@@ -438,6 +439,7 @@ fb1:	ld b,a			; (either half of a color of four bits)
 	or b
 	ret
 
+	endif
 	chunk 0
 chgclr2:
 	ld a,(BDRCLR)
@@ -445,6 +447,7 @@ chgclr2:
 	ld c,7
 	jp wrtvdp
 
+	if INSUB
 ; The page that's drawn on, all in the background's colour
 cls2:
 	ld hl,0
@@ -461,6 +464,12 @@ cls2:
 	ld (BLK+13),a
 	ld a,0C0h
 	ld (BLK+14),a
+	else
+cls2:	push ix
+	ld ix,115h
+	jp subrom
+	chunk 0
+	endif
 ; The command in BLK, on the page that's drawn on
 topage:
 	ld a,(ACPAGE)

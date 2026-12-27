@@ -196,6 +196,9 @@ ptrget:	xor a
 	hole 6286h
 	jp new
 	endif
+; What RUN begins with: no variables, and HL before the program's first line
+	hole 629Ah
+	jp runc
 	if MSX2=0
 	hole 63C9h
 	jp restorestt
@@ -357,3 +360,6 @@ ptrget:	xor a
 	hole 7E4Bh
 	jp maxstt
 	endif
+; MAXFILES = A
+	hole 7E6Bh
+	jp maxfiles

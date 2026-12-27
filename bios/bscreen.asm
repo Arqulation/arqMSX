@@ -1671,15 +1671,27 @@ maxstt:	rst 8			; MAXFILES=
 	push af
 	call closeall
 	pop af
-	ld (MAXFIL),a
+	call mf1
+	pop hl
+	jp clearc
+; For programs: MAXFILES = A, and the stack's where it's to be then
+maxfiles:
+	pop hl
+	ld (TEMP3),hl
+	call mf1
+	ld hl,(STKTOP)
+	ld sp,hl
+	ld de,0
+	push de
+	ld hl,(TEMP3)
+	jp (hl)
+mf1:	ld (MAXFIL),a
 	ld hl,(MEMSIZ)
 	ld de,(STKTOP)
 	or a
 	sbc hl,de
 	ex de,hl
-	call setmem
-	pop hl
-	jp clearc
+	jp setmem
 runstt:	jr z,ru1
 	call isline
 	jp nz,runfile
