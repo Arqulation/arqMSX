@@ -460,6 +460,7 @@ lowrd:	out (SLTSEL),a
 	cpl
 	ld b,a
 	ret
+	ds 48h-$		; (where dosslots.asm has it)
 lowwr:	ld a,h
 	out (SLTSEL),a
 	ld a,l

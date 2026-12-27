@@ -5,7 +5,7 @@
 INRAM	equ 1
 	include "diskwork.asm"
 lowrd	equ 3Bh			; (dosub in diskboot.asm)
-lowwr	equ 46h
+lowwr	equ 48h
 	org RES
 ; The interrupt is what's first: there are programs that have their stack below where 38h jumps to. As with the real one no
 ; more than a few registers go on the program's stack, and the rest on one of its own, which is there: some have little
