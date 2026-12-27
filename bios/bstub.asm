@@ -9,3 +9,8 @@ attrfn:
 setstt:
 	endif
 	jp fcer
+; What others give BASIC
+cmdstt:	call 0FE0Dh		; (H.CMD)
+	jp fcer
+iplstt:	call 0FE03h		; (H.IPL)
+	jp fcer

@@ -88,5 +88,5 @@ statements:
 	dw killstt     ; D4h KILL
 	dw fcer        ; D5h IPL
 	dw copystt     ; D6h COPY
-	dw fcer        ; D7h CMD
+	dw cmdstt      ; D7h CMD
 	dw locatestt   ; D8h LOCATE

@@ -153,6 +153,8 @@ omerr2:	jp omerr
 
 ; NEW, and with no program all of it: no variables and nothing going on
 	chunk
+runat:	call runc
+	jp 4601h
 new:	ret nz
 scratch:
 	ld hl,(TXTTAB)
@@ -209,6 +211,8 @@ FNLEV	equ PRMSTK
 error:	jp errgo
 	hole 409Bh
 ready:	jp ready1
+	hole 4173h		; a line at HL + 1 as if it had been typed: there are programs that go here
+	jp mainline
 	chunk
 ready1:	ld sp,(SAVSTK)
 	ld a,(EXPTBL)
@@ -260,6 +264,7 @@ mn4:	pop hl
 	jr mn5
 mn3:	call pinlin
 	jr c,main1
+mainline:
 	rst 10h
 	or a
 	jr z,main1

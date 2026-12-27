@@ -333,10 +333,13 @@ boot:	di
 	ld sp,0C200h
 	ei
 	ld a,(BOOTED)		; (once)
+	cp 4
+	jr z,bt6
 	or a
 	jp nz,nobasic
 	inc a
 	ld (BOOTED),a
+bt6:
 	ld hl,RAMAD0		; where each page's RAM is: a boot sector can ask for it there
 	ld de,0
 bt2:	push hl
@@ -374,7 +377,12 @@ bt5:	ld (hl),a
 	cp 0E9h
 	jp nz,nobasic
 ; (Its FAT isn't looked at yet. A boot sector that reads others gets them as an F9h disk has them, whatever the FAT says)
-bt1:	ld hl,ERRHAN
+bt1:	ld hl,BOOTED
+	ld a,(hl)
+	ld (hl),1
+	cp 4			; (CALL SYSTEM)
+	jr z,todos
+	ld hl,ERRHAN
 	ld de,TOROM
 	xor a
 	call 0C01Eh
@@ -425,9 +433,13 @@ vt2:	ld hl,dosub
 	ldir
 	ld hl,ERRHAN
 	ld de,TOROM
-	xor a
+	ld a,1
+	ld (DOSRAN),a
+	dec a
 	scf
 	call 0C01Eh
+	xor a			; (it isn't on this disk)
+	ld (DOSRAN),a
 	jp nobasic
 
 dosub:	phase 3Bh
@@ -575,10 +587,9 @@ callsys:
 	ld e,5
 	ld ix,406Fh		; (BASIC's error)
 	jp 159h
-cz1:	ld a,1			; (and it can come back with a program's name)
+cz1:	ld a,4
 	ld (BOOTED),a
-	ld sp,0C200h
-	jp todos
+	jp boot
 isproc:	ld hl,PROCNM		; Z when it's what DE has; DE's behind that
 	ld c,0
 ir1:	ld a,(de)
@@ -599,9 +610,11 @@ nobasic:
 	ld a,(0)		; from MSX-DOS, BASIC can have been given a program's name: that's at 80h, after its length
 	cp 0C3h
 	jr nz,nb3
-	ld (DOSRAN),a
 	ld hl,80h
-	ld b,(hl)
+	ld a,(hl)
+	or a
+	jr z,nb3
+	ld b,a
 	ld de,BUF
 nb1:	inc hl
 	ld a,(hl)

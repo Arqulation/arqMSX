@@ -76,8 +76,8 @@ RAMAD0	equ 0F341h
 RAMAD1	equ 0F342h
 RAMAD2	equ 0F343h
 RAMAD3	equ 0F344h
-BOOTED	equ 0F346h
-DOSRAN	equ 0F345h		; not 0 once MSX-DOS was there: CALL SYSTEM goes back to it
+BOOTED	equ 0FD09h		; (the main ROM's own part of SLTWRK)
+DOSRAN	equ 0F346h		; not 0 once MSX-DOS was there: CALL SYSTEM goes back to it
 PROCNM	equ 0FD89h
 DRIVES	equ 0F347h
 ROMSLT	equ 0F348h

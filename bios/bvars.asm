@@ -314,6 +314,8 @@ ptrget:	xor a
 	jp ptrnew
 	hole 67D0h
 	jp frestr
+	hole 73ACh		; the program at TXTTAB runs
+	jp runat
 	chunk
 ptrnew:	call getname
 	jp c,arrayat

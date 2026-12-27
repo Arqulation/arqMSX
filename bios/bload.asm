@@ -468,6 +468,13 @@ howmuch:
 	jp c,fcer
 	inc hl
 	ret
+howmuch2:
+	ld de,(FRBEG)
+	ld hl,(FREND)
+	or a
+	sbc hl,de
+	inc hl
+	ret
 bloadstt:
 	call fnamed0
 	ld de,0
@@ -514,7 +521,7 @@ bl2:	ld (FRFLAG),a
 	ld a,(FRFLAG)
 	cp 2
 	jr z,bl4
-	call howmuch
+	call howmuch2		; (one that ends before it starts goes on to the file's end)
 	call dread
 blend:	call file0
 	call closef
@@ -1121,7 +1128,7 @@ diskgo:	call isdisk
 	ret nz
 	ld hl,diskerr
 	ld (0F327h),hl
-	ld hl,0F346h
+	ld hl,0FD09h
 	ld a,(hl)
 	ld (hl),2		; (once)
 	cp 3
