@@ -226,6 +226,13 @@ usetabs:
 	ld (PATBAS),de
 	ret
 
+	if INSUB
+	else
+	ds 777h-$
+	jp clsany		; three disks call this address, in the middle of the first BIOS, to clear the screen
+grpjmp:	jp grpprt		; (what's at 008Fh is this address's upper half, and one disk runs into it: 07h does nothing)
+	endif
+
 initxt:
 	call disscr
 	xor a
@@ -289,36 +296,6 @@ ig1:	out (VDPDAT),a
 	call chgclr
 	call setgrp
 	jp enascr
-inimlt:
-	call disscr
-	ld a,3
-	ld (SCRMOD),a
-	if MSX2
-	call setmlt
-	endif
-	ld hl,MLTNAM
-	call usetabs
-	ld hl,(MLTNAM)
-	call setwrt
-	ld de,0600h		; six times four rows of the same 32 names
-im1:	ld c,4
-im2:	ld a,e
-	ld b,32
-im3:	out (VDPDAT),a
-	inc a
-	nop
-	djnz im3
-	dec c
-	jr nz,im2
-	ld e,a
-	dec d
-	jr nz,im1
-	call clsmlt
-	call clrspr
-	call chgclr
-	call setmlt
-	jp enascr
-
 putfont:
 	ld hl,(CGPNT+1)
 	ld de,(CGPBAS)

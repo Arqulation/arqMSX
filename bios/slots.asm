@@ -125,14 +125,19 @@ calsub:
 	exx
 	jp CLPRIM
 calback:
-	di
 	ex af,af'
 	exx
 	pop hl
+	ld a,i			; interrupts stay as what was called left them: programs wait for one after a call
+	di
+	push af
 	in a,(SLTSEL)
 	ld d,a
 	call subput
-	exx
+	pop af
+	jp po,cb1
+	ei
+cb1:	exx
 	ex af,af'
 	ret
 

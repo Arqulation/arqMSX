@@ -2,6 +2,8 @@
 ; Copyright (c) 2026 Magnominus. SPDX-License-Identifier: GPL-2.0-or-later
 ; Its entries are those of the MSX2 Technical Handbook's appendix 1, and of its appendix 3 the ones without a disk
 	include "work.asm"
+INSUB	equ 1
+COPYAT	equ 0F562h
 INRAM	equ 0
 
 	org 0
@@ -139,6 +141,7 @@ INRAM	equ 0
 	include "slots.asm"
 	include "slotsub.asm"
 	include "video.asm"
+	include "multi.asm"
 	include "video2.asm"
 	include "points2.asm"
 
@@ -198,8 +201,6 @@ chgmdp:
 ; --- Copies. HL is where the numbers are, in the order of the chip's registers
 
 bltvv:
-	ld de,BLK
-	ld bc,14
 	call toblk
 	ld a,(BLK+14)
 	and 0Fh
@@ -209,15 +210,19 @@ bltvv:
 	call command
 	or a
 	ret
-; What's at HL to BLK, when it isn't there already
+; The block that says what's copied, to BLK. It's always at COPYAT, where HL should be too: there are programs that have
+; something else in HL. HL is that afterwards
 toblk:
-	or a
+	push de
+	push bc
+	ld hl,COPYAT
 	push hl
-	sbc hl,de
-	pop hl
-	ret z
+	ld de,BLK
 	ld bc,15
 	ldir
+	pop hl
+	pop bc
+	pop de
 	ret
 
 ; How many points of a screen are in a byte, as a shift in C, and what's one of them in B
@@ -236,9 +241,8 @@ pr1:	cp 6
 
 ; A picture in memory, its width and height first, to the screen
 bltvm:
-	push hl
-	ld de,BLK
 	call toblk
+	push hl
 	ld hl,(BLK)
 	ld e,(hl)
 	inc hl
@@ -527,7 +531,6 @@ uk2:	rlca
 
 ; From the screen to memory
 bltmv:
-	ld de,BLK
 	call toblk
 	ld hl,(BLK+4)
 	ld de,(BLK+8)

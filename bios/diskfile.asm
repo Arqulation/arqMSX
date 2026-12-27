@@ -1174,7 +1174,12 @@ bk7:	call fcbout
 	jr z,bk8
 	inc a
 bk8:	call inregs
-	jp fnbac3
+	ld b,h			; how many again, and the upper half of where it's now: programs count on BC
+	ld c,l
+	ld de,(FRAND+2)
+	pop iy
+	pop ix
+	ret
 
 ; RECS records of BC bytes from record POS on. HL is how many of them there were, the last filled up with zeros
 records:
@@ -1860,7 +1865,13 @@ ab5:	pop af
 	ld bc,(FNHL)
 	ld hl,(DMA)
 	call sectors
+	ld bc,(FNHL+1)		; (how many, here too)
+	ld b,0
+	pop hl			; (the return to fnback)
+	ld hl,0
 	xor a
+	pop iy
+	pop ix
 	ret
 ab4:	pop af
 	jp nofile

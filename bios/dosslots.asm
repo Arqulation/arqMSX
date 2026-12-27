@@ -7,16 +7,22 @@ INRAM	equ 1
 lowrd	equ 3Bh			; (dosub in diskboot.asm)
 lowwr	equ 46h
 	org RES
-; The interrupt is what's first: there are programs that have their stack below where 38h jumps to
-dosint:	push af
+; The interrupt is what's first: there are programs that have their stack below where 38h jumps to. As with the real one no
+; more than a few registers go on the program's stack, and the rest on one of its own, which is there: some have little
+; room, and one looks at what it never set, which is what was there before
+dosint:	di			; (some programs come here by themselves, with interrupts on)
+	push ix
+	push iy
 	push hl
 	push de
+	push bc
+	push af
 	ld hl,0
 	add hl,sp
 	ld a,h
-	cp 0C0h
-	jr nc,di1
-	ld sp,RES		; (page 0 is about to go, and a hook may put its ROM in page 1 or 2)
+	cp (RES-1)/256		; it's in here already: another one came while a hook had them on
+	jr z,di1
+	ld sp,RES
 di1:	push hl
 	in a,(SLTSEL)
 	push af
@@ -32,9 +38,12 @@ di1:	push hl
 	out (SLTSEL),a
 	pop hl
 	ld sp,hl
+	pop af
+	pop bc
 	pop de
 	pop hl
-	pop af
+	pop iy
+	pop ix
 	ei
 	ret
 	include "slots.asm"
