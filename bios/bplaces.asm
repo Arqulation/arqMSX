@@ -275,6 +275,8 @@ ptrget:	xor a
 	jp mergestt
 	endif
 	if MSX2=0
+	hole 6B9Ch		; a program's there, up to HL
+	jp ldbin
 	hole 6BA3h
 	jp savestt
 	endif
@@ -298,9 +300,13 @@ ptrget:	xor a
 	hole 6E92h
 	jp bsavestt
 	endif
-	hole 6EC6h		; BLOAD, with what follows it at HL
-	call chrgot
-	jp bloadstt
+	hole 6EC6h		; BLOAD, with what follows it at HL (a cartridge takes 6EC9h on the stack for it)
+	call fspec
+	jp blname
+	hole 6EF4h		; its end: it runs when there's an R in FCBEh
+	ld a,(0FCBEh)
+	cp 'R'
+	jp blgo
 	if MSX2=0
 	hole 6FB7h
 	jp csavestt

@@ -4,6 +4,8 @@
 
 HREADY	equ 0FF07h
 HMAIN	equ 0FF0Ch
+HDIRD	equ 0FF11h
+HBINL	equ 0FE76h
 HERRO	equ 0FFB1h
 HNEWS	equ 0FF3Eh
 TTHEN	equ 0DAh
@@ -328,6 +330,7 @@ mn5:	call crunch
 	jr main1
 direct:	ld hl,KBFMIN
 	ld (hl),':'
+	call HDIRD
 	jp newstt
 okmsg:	db "Ok",13,10,0
 

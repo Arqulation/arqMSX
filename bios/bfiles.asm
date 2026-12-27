@@ -74,6 +74,11 @@ fspec1:	push hl
 	ld e,(hl)
 	inc hl
 	ld d,(hl)
+	ex de,hl
+	ld e,b
+	call hpard
+	ld b,e
+	ex de,hl
 	push de
 	push bc
 	ld c,0
@@ -171,17 +176,25 @@ fsa:	ld (hl),' '
 	cp CMEM
 	jr z,fsd
 	endif
-	ld c,7			; a tape's has 6 letters, as they are
+	ld c,11			; others' are as they are (and a tape's only has the first 6 letters)
 fsb:	dec b
-	jr z,fs0
-	dec c
 	jr z,fs0
 	ld a,(hl)
 	inc hl
-	cp '.'			; (what's behind a dot isn't looked at)
-	jr z,fs0
+	cp '.'
+	jr z,fsbd
+	inc c
+	dec c
+	jr z,fsb
 	ld (de),a
 	inc de
+	dec c
+	jr fsb
+fsbd:	ld a,c
+	ld c,3
+	cp c
+	jp c,badname		; (a second one, or too late)
+	ld de,FILNAM+8
 	jr fsb
 fsd:	ld c,11			; (what's over 8 goes on in the second part)
 fsc:	dec b
@@ -226,6 +239,9 @@ devices:
 	db CMEM,"MEM"
 	endif
 	db 0
+; Cartridges can take what they know off a name of E letters at HL, and look 3 places down the stack for who has it
+hpard:	call 0FEB2h
+	ret
 ; One that has to have a name
 fnamed:	call fspec
 	ld a,(FILNAM)
@@ -611,7 +627,12 @@ op3:	push bc
 op4:	pop bc
 	push hl
 	call openf
+	call noptr
 	pop hl
+	ret
+; A cartridge's device leaves its file there
+noptr:	ld hl,0
+	ld (PTRFIL),hl
 	ret
 
 ; --- A character at a time

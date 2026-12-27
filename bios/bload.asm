@@ -205,8 +205,15 @@ ld3:	call file0
 	ld a,(FRFLAG)
 	cp 3
 	call nz,scratch
+	push ix			; a cartridge's device says it's a stored program: puts it there itself, and goes on at 6B9Ch
+	pop hl
+	ld bc,7
+	add hl,bc
+	ld a,(hl)
+	or a
+	call m,HBINL
 	call getc
-	jr c,ld8
+	jp c,ld8
 	inc a
 	jr nz,ldtext
 	ld a,(FRFLAG)
@@ -234,17 +241,19 @@ ld3:	call file0
 	call unload
 	call scratch
 	jp omerr
+ldbin:	ld (VARTAB),hl		; HL is behind it
 ld4:	call unload
 	jp loaded
 unload:	call file0
 	call closef
+	call noptr
 	xor a
 	ld (NLONLY),a
 	ret
 ldtext:	call ungetc
 ld5:	call file0
 	call rdline		; (nothing may be on the stack: storeline's end empties it)
-	jr c,ld8
+	jp c,ld8
 	ld hl,BUF
 	call spaces
 	or a
@@ -270,6 +279,7 @@ ld8:	call unload
 	jp ready
 fnamed0:
 	call fspec
+fname1:
 	ld a,(FRDEV+1)
 	or a
 	ld a,(FILNAM)
@@ -478,8 +488,8 @@ howmuch2:
 	sbc hl,de
 	inc hl
 	ret
-bloadstt:
-	call fnamed0
+bloadstt: jp 6EC6h
+blname:	call fname1
 	ld de,0
 	ld (FROFF),de
 	ld a,0
@@ -530,14 +540,14 @@ blend:	call file0
 	call closef
 	ld a,(FRFLAG)
 	dec a
-	pop hl
+blgo:	pop hl
 	ret nz
 	push hl
 	dec sp			; (as deep as a real one, and nothing's written: programs load over the stack)
 	dec sp
 	ld hl,blret
 	push hl
-	ld hl,(FREXE)
+	ld hl,(0FCBFh)
 	jp (hl)
 blret:	ld a,(EXPTBL)		; (some come back with their own slot in page 1)
 	pop hl
