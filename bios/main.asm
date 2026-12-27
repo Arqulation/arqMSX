@@ -645,25 +645,21 @@ snsmat:
 	ret
 	part
 
+; Stop first and then Ctrl: a program may look at A, which has Stop's bit when nothing's down
 breakx:
-	push bc
+	in a,(PORTC)
+	and 0F0h
+	or 7
+	out (PORTC),a
+	in a,(KEYCOL)
+	and 10h			; Stop is bit 4 of row 7
+	ret nz
 	in a,(PORTC)
 	and 0F0h
 	or 6
-	ld b,a
 	out (PORTC),a
 	in a,(KEYCOL)
-	ld c,a			; Ctrl is bit 1 of row 6
-	inc b
-	ld a,b
-	out (PORTC),a
-	in a,(KEYCOL)
-	rrca			; and Stop bit 4 of row 7
-	rrca
-	rrca
-	or c
-	pop bc
-	and 2
+	and 2			; and Ctrl bit 1 of row 6
 	ret nz
 	scf
 	ret

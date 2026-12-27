@@ -243,7 +243,10 @@ negde:	rlca
 	call inpage1
 	dw power
 	hole 37FDh		; (inside it, where there's no more to multiply)
-	ld b,d
+	jp bm1
+	ret			; 3800h: a cartridge's game leaves an address too many on the stack, and returns to here
+	chunk 4000h
+bm1:	ld b,d
 	ld c,e
 	ld hl,1
 	ret

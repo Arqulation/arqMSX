@@ -70,7 +70,7 @@ pvoice:
 	ld a,(VOICEN)
 	call lftq
 	ld a,l
-	cp 16
+	cp 8			; (as a real one: it's what a PLAY waits for)
 	ret c
 	call pchar
 	jr c,pv1
