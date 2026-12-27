@@ -9,12 +9,12 @@
 MLEFT	equ 2
 MAT	equ 3
 MBUSY	equ 5
-MAMP	equ 12
+MAMP	equ 18
 MPER	equ 13
 MOCT	equ 15
 MLEN	equ 16
 MTEMPO	equ 17
-MSHAPE	equ 19
+MSHAPE	equ 12
 MDEEP	equ 20		; how many strings are waiting for the one that's read, and what's left of them
 
 	local
@@ -74,7 +74,9 @@ pvoice:
 	jr c,pv1
 	call pcmd
 	jr pvoice
-pv1:	ld e,0FFh
+pv1:	call pexit
+	jr nz,pvoice
+	ld e,0FFh
 	call pput
 	ld (ix+MBUSY),0
 	ret
@@ -88,12 +90,8 @@ pput:	ld a,(VOICEN)
 ; The string's next character, a capital: carry when it's at its end
 pchar:	ld a,(ix+MLEFT)
 	sub 1
-	jr nc,pc0
-	call pexit
-	jr nz,pchar
-	scf
-	ret
-pc0:	ld (ix+MLEFT),a
+	ret c
+	ld (ix+MLEFT),a
 	push hl
 	ld l,(ix+MAT)
 	ld h,(ix+MAT+1)
@@ -107,10 +105,8 @@ pc0:	ld (ix+MLEFT),a
 	cp 'a'
 	ccf
 	ret nc
-	cp 'z'+1
-	ret nc
-	sub 32
-	or a
+	sub 32			; (and one with its top bit set is as good, which there's a tape that needs)
+	and 7Fh
 	ret
 ; And back to it
 pback:	push hl
@@ -123,7 +119,7 @@ pback:	push hl
 	inc (ix+MLEFT)
 	ret
 
-; A number in DE: carry when there's none
+; A number in DE, with the ; behind it: carry when there's none
 pnum:	call pchar
 	ret c
 	cp '='
@@ -135,11 +131,28 @@ pnum:	call pchar
 	pop hl
 	or a
 	ret
-pn0:	call pback
+pn0:	cp '+'
+	jr z,pn2
+	cp '-'
+	jr nz,pn3
+pn2:	push af
+	call pnum
+	jr c,pfc
+	pop af
+	cp '-'
+	jp z,dneg
+	or a
+	ret
+pn3:	call pback
 	ld de,0
 	call pdigit
 	ret c
 pn1:	push hl
+	ld l,a
+	ld a,d
+	cp 1Ah			; (past 65535)
+	jr nc,pfc
+	ld a,l
 	ld h,d
 	ld l,e
 	add hl,hl
@@ -155,8 +168,11 @@ pn1:	push hl
 	jr nc,pn1
 	or a
 	ret
+pfc:	jp fcer
 pdigit:	call pchar
 	ret c
+	cp ';'
+	jr z,pd2
 	sub '0'
 	jr c,pd1
 	cp 10
@@ -165,19 +181,22 @@ pdigit:	call pchar
 pd1:	call pback
 	scf
 	ret
+pd2:	inc sp			; (that's the number's end)
+	inc sp
+	ret
 
 	chunk
-; A command, A. What isn't one is passed over
+; A command, A
 pcmd:
-	cp 'A'
-	ret c
-	cp 'H'
+	sub 'A'
+	jr c,pfc2
+	cp 7
 	jp c,pnote
-	cp 'N'
+	cp 'N'-'A'
 	jp z,pnumber
-	cp 'R'
+	cp 'R'-'A'
 	jp z,prest
-	cp 'X'
+	cp 'X'-'A'
 	jp z,pexec
 	ld hl,pcmds
 	ld b,6
@@ -186,89 +205,113 @@ pc1:	cp (hl)
 	jr z,pc2
 	inc hl
 	inc hl
-	djnz pc1
-	ret
-pc2:	ld a,(hl)
 	inc hl
-	ld h,(hl)
-	ld l,a
+	djnz pc1
+pfc2:	jp fcer
+pc2:	ld e,(hl)
+	inc hl
+	ld d,(hl)
+	inc hl
+	ld l,(hl)		; what it is without a number
+	push de
 	push hl
 	call pnum
-	ret nc
-	pop hl			; (without its number it does nothing)
+	pop hl
+	jr nc,small
+	ld e,l
+	ld d,0
+small:	ld a,d
+	or a
+	ld a,e
 	ret
-pcmds:	db 'O'
+pcmds:	db 'O'-'A'
 	dw poct
-	db 'L'
+	db 4
+	db 'L'-'A'
 	dw plen
-	db 'T'
+	db 4
+	db 'T'-'A'
 	dw ptempo
-	db 'V'
+	db 120
+	db 'V'-'A'
 	dw pvol
-	db 'M'
+	db 8
+	db 'M'-'A'
 	dw pmod
-	db 'S'
+	db 255
+	db 'S'-'A'
 	dw pshape
-poct:	ld a,e
+	db 1
+poct:	jr nz,pfc2
 	dec a
 	cp 8
-	ret nc
+	jr nc,pfc2
 	ld (ix+MOCT),e
 	ret
-plen:	ld a,e
-	dec a
-	cp 64
-	ret nc
+plen:	call plength
 	ld (ix+MLEN),e
 	ret
-ptempo:	ld a,e
+ptempo:	jr nz,pfc2
 	cp 32
-	ret c
+	jr c,pfc2
 	ld (ix+MTEMPO),e
 	ret
-pvol:	ld a,e
-	and 15
+pvol:	call p16
 	ld (ix+MAMP),a
 	ret
-pmod:	ld (ix+MPER),e
+pmod:	or d
+	jr z,pfc2
+	ld (ix+MPER),e
 	ld (ix+MPER+1),d
 	ret
-pshape:	ld a,e
-	and 15
+pshape:	call p16
 	ld (ix+MSHAPE),a
 	ld (ix+MAMP),10h
 	ret
+p16:	jr nz,pfc2
+	cp 16
+	ret c
+	jp pfc2
 
 ; N: a note by number, of which 0 is a rest
 pnumber:
 	call pnum
-	ret c
-	ld a,e
+	jr c,pfc2
+	call small
+	jp nz,pfc2
 	cp 97
-	ret nc
+	jr nc,pfc2
+	ld hl,0
 	or a
-	jr z,pr1
-	call pperiod
-	ld c,(ix+MLEN)
-	jp psound
+	call nz,pperiod
+	jr pnlen
 prest:	call pnum
-	ld a,4
-	jr c,pr2
-	ld a,e
+	ld c,4
+	ld hl,0
+	jp c,psound
+pn5:	call small
+	call plength
+	ld c,e
+	jp psound
+plength:
+	jp nz,pfc2
 	dec a
 	cp 64
-	ld a,4
-	jr nc,pr2
-	ld a,e
-	jr pr2
-pr1:	ld a,(ix+MLEN)
-pr2:	ld c,a
-	ld hl,0
-	jp psound
+	ret c
+	jp pfc2
+; How long the note is
+pnlen:	push hl
+	call pnum
+	pop hl
+	ld c,(ix+MLEN)
+	jp c,psound
+	ld a,d
+	or e
+	jp z,psound
+	jr pn5
 
 	chunk
-pnote:	sub 'A'
-	ld e,a
+pnote:	ld e,a
 	ld d,0
 	ld hl,psemis
 	add hl,de
@@ -295,17 +338,7 @@ po3:	ld a,(ix+MOCT)		; twelve to an octave
 	add a,a
 	add a,b
 	call pperiod
-	push hl
-	call pnum
-	pop hl
-	ld c,(ix+MLEN)
-	jp c,psound
-	ld a,e
-	dec a
-	cp 64
-	jp nc,psound
-	ld c,e
-	jp psound
+	jp pnlen
 
 	chunk
 ; A note of period HL (0: a rest) and length C into the queue, as long as the dots after it say

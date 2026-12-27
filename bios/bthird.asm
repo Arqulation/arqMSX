@@ -28,6 +28,8 @@ power:	call xrom
 	dw xpower
 intexp:	call xrom
 	dw xintexp
+turned:	call xrom
+	dw xturned
 random:	call xrom
 	dw xrandom
 pufout:	call xrom

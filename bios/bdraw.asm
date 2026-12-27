@@ -1,5 +1,58 @@
 ; arqMSX's open BIOS: BASIC's lines, boxes and circles. Copyright (c) 2026 Magnominus. SPDX-License-Identifier: GPL-2.0-or-later
 	local
+; DRAW's way BC and DE, times the scale and turned: where it ends
+xturned:	ld h,d
+	ld l,e
+	call dtimes
+	ex de,hl
+	ld h,b
+	ld l,c
+	call dtimes
+	ld a,(DRWANG)
+	inc a
+dt1:	dec a
+	jr z,dt2
+	ex de,hl		; a quarter round: x is y, and y is x below zero
+	push af
+	ex de,hl
+	call minushl
+	ex de,hl
+	pop af
+	jr dt1
+dt2:	ld bc,(GRPACX)
+	add hl,bc
+	push hl
+	ld hl,(GRPACY)
+	add hl,de
+	ex de,hl
+	pop bc
+	ret
+; HL times the scale by 4
+dtimes:	ld a,(DRWSCL)
+	or a
+	ret z
+	push de
+	push bc
+	push hl
+	call neghl
+	ld b,h
+	ld c,l
+	ld a,(DRWSCL)
+	ld e,a
+	ld d,0
+	call mul16
+	srl c
+	rr h
+	rr l
+	srl c
+	rr h
+	rr l
+	pop af
+	rla
+	call c,minushl
+	pop bc
+	pop de
+	ret
 ; Both ends to within the screen: a corner of it when they're outside
 clamped:
 	ld bc,(LINEX1)

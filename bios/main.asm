@@ -1706,7 +1706,7 @@ rdpsg:
 	ret
 	part
 ; What a voice starts with, as VCBA has it: octave 4, notes of a quarter, 120 of those a minute, volume 8
-voice0:	db 0,0,0,0,0,0,0,0,0,0,0,0,8,255,0,4,4,120,8,1
+voice0:	db 0,0,0,0,0,0,0,0,0,0,0,0,1,255,0,4,4,120,8,1
 	ds 17,0
 
 ; Starts the next of PLAY's pieces, if there is one and nothing plays

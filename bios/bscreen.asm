@@ -581,9 +581,7 @@ dw0:	xor a
 	ld (LGOP),a
 dw1:	ld (DPREF),a
 dw2:	call pchar
-	jr c,dw9
-	cp ';'
-	jr z,dw2
+	jr c,dw8
 	ld hl,dcmds
 	ld b,dcmdsn
 dw3:	cp (hl)
@@ -601,19 +599,23 @@ dw4:	ld a,(hl)
 	push de
 	push hl
 	ld a,b
-	ld de,1
 	cp 5			; (B, N, M and X have none)
-	call nc,pnum1
+	ret c
+	push bc
+	call pnum
+	pop bc
+	jp nc,small
+	ld a,b			; it's 1 when there's none, but for A, C and S
+	cp 8
+	jr c,dfc
+	ld de,1
 	ret
+dfc:	jp fcer
 dw5:	xor a
 	jr dw1
-dw9:	pop hl
-	ret
-pnum1:	push de
-	call pnum
+dw8:	call pexit
+	jr nz,dw1
 	pop hl
-	ret nc
-	ex de,hl
 	ret
 dcmds:	db 'U'
 	dw dup
@@ -646,16 +648,18 @@ dcmds:	db 'U'
 	db 'X'
 	dw pexec
 dcmdsn	equ 15
-dangle:	ld a,e
-	and 3
+dangle:	jr nz,dfc
+	cp 4
+	jr nc,dfc
 	ld (DRWANG),a
 	ret
-dcolor:	ld a,e
+dcolor:	jr nz,dfc
 	call JSETATR
+	jr c,dfc
 	ld a,1
 	ld (DRWFLG),a
 	ret
-dscale:	ld a,e
+dscale:	jr nz,dfc
 	ld (DRWSCL),a
 	ret
 dblank:	ld b,1
@@ -700,58 +704,23 @@ dneg:	ex de,hl
 	ret
 dmove:	call pchar
 	jp c,fcer
-	cp '+'
-	jr z,dm1
-	cp '-'
-	jr z,dm1
+	push af
 	call pback
-	call pnum
-	jp c,fcer
+	call dcoord
 	push de
-	call dcomma
-	call pnum
-	jp c,fcer
-	pop bc
-	jr dabs
-dm1:	call dsigned
-	push de
-	call dcomma
 	call pchar
 	jp c,fcer
-	cp '+'
-	jr z,dm2
-	cp '-'
-	jr z,dm2
-	call pback
-	ld a,'+'
-dm2:	call dsigned
+	cp ','
+	jp nz,fcer
+	call dcoord
 	pop bc
-; By BC across and DE down, times the scale and turned
-drel:	ld h,d
-	ld l,e
-	call dtimes
-	ex de,hl
-	ld h,b
-	ld l,c
-	call dtimes
-	ld a,(DRWANG)
-	inc a
-dt1:	dec a
-	jr z,dt2
-	ex de,hl		; a quarter round: x is y, and y is x below zero
-	push af
-	ex de,hl
-	call minushl
-	ex de,hl
 	pop af
-	jr dt1
-dt2:	ld bc,(GRPACX)
-	add hl,bc
-	push hl
-	ld hl,(GRPACY)
-	add hl,de
-	ex de,hl
-	pop bc
+	cp '+'			; (that's how far, when the first has a sign)
+	jr z,drel
+	cp '-'
+	jr nz,dabs
+; By BC across and DE down, times the scale and turned
+drel:	call turned
 ; To BC and DE
 dabs:	push bc
 	push de
@@ -775,44 +744,12 @@ da1:	pop de
 	ld (GXP),bc
 	ld (GYP),de
 	ret
-dcomma:	call pchar
+dcoord:	call pnum
+	ret nc
+	call pchar
 	jp c,fcer
-	cp ','
-	ret z
-	jp fcer
-dsigned:
-	push af
-	call pnum
-	jp c,fcer
-	pop af
-	cp '-'
-	jp z,dneg
-	ret
-; HL times the scale by 4
-dtimes:	ld a,(DRWSCL)
-	or a
-	ret z
-	push de
-	push bc
-	push hl
-	call neghl
-	ld b,h
-	ld c,l
-	ld a,(DRWSCL)
-	ld e,a
-	ld d,0
-	call mul16
-	srl c
-	rr h
-	rr l
-	srl c
-	rr h
-	rr l
-	pop af
-	rla
-	call c,minushl
-	pop bc
-	pop de
+	call pback
+	ld de,0
 	ret
 
 ; --- The screen itself
