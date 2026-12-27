@@ -7,7 +7,7 @@ a screen:
 build/msxdebug -s ~/bios -o arq_msx_model=msx2 program.rom
 ```
 
-`-s` is the folder with the BIOS files (C-BIOS without it), `-w` one for saves (nothing is saved without it), `-o` sets a
+`-s` is the folder with the BIOS files (C-BIOS or our own without it), `-w` one for saves (nothing is saved without it), `-o` sets a
 core option, `-t` has an MSX2's clock start at the real time (else it's always 1 January 1990), and `-x` runs a script first. It starts stopped before the first instruction; Ctrl-C stops it again.
 With no program it has a cartridge that only waits, to write one into memory with `e`.
 `help` lists the commands.
