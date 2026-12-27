@@ -183,7 +183,12 @@ us6:	ld a,(UF)
 	and 10h
 	jr z,us9
 	dec hl
+	ld a,(2Ch)
+	and 0F0h
 	ld (hl),'$'
+	jr nz,cu1
+	ld (hl),5Ch		; (in Japan)
+cu1:
 us9:	ld a,(UF)
 	and 4
 	jr nz,us10

@@ -382,13 +382,19 @@ uk1:	ccf
 ufield:	ld bc,0
 	cp '!'
 	jr z,uf1
-	cp '@'
+	ld d,a
+	call abroad
+	ld a,d
+	jr z,uf6
+	cp '&'			; whole, and between two \ of a length; in Japan @ and &
 	jr z,uf2
-	cp '&'
-	jr z,uf3
 	cp 5Ch
 	jr z,uf3
 	jr ufnum
+uf6:	cp '@'
+	jr z,uf2
+	cp '&'
+	jr nz,ufnum
 uf1:	inc b
 uf1b:	ld a,0FEh
 	or a
@@ -396,7 +402,7 @@ uf1b:	ld a,0FEh
 uf2:	ld a,0FFh
 	or a
 	ret
-uf3:	ld d,a			; two of it with spaces between
+uf3:				; two of it with spaces between
 	ld a,(UOFF)
 	ld e,a
 	ld b,2
@@ -426,9 +432,7 @@ ufnum:	ld d,a
 	jr c,unno
 un2:	cp '*'
 	jr z,un3
-	cp 5Ch
-	jr z,un4
-	cp '$'
+	call iscurr
 	jr z,un4
 	cp '#'
 	jr z,un6
@@ -455,7 +459,7 @@ un3:	call upeek
 	ld b,2
 	call upeek
 	jr c,un20
-	cp '$'
+	call iscurr
 	jr nz,un7
 	call ugetc
 	inc b
@@ -520,6 +524,28 @@ un20:	ld a,d
 	pop de
 	or a
 	ret
+	chunk
+; Z in Japan
+abroad:	ld a,(2Ch)
+	and 0F0h
+	ret
+	chunk
+; The sign for money: Z when A is it
+iscurr:	push bc
+	ld b,a
+	call currency
+	cp b
+	ld a,b
+	pop bc
+	ret
+	chunk
+currency:
+	call abroad
+	ld a,5Ch
+	ret z
+	ld a,'$'
+	ret
+	chunk
 ; The string in DAC in B characters, or whole
 ustring:
 	push af

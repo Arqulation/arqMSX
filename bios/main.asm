@@ -1281,32 +1281,20 @@ kiend:
 
 
 inifnk:
-	ld hl,fnkinit
-	ld de,FNKSTR
-	ld bc,160
-	ldir
+	ld a,i
+	push af
+	di
+	in a,(SLTSEL)
+	push af
+	and 0CFh		; (the third part, where RAM is)
+	out (SLTSEL),a
+	call xinifnk
+	pop af
+	out (SLTSEL),a
+	pop af
+	ret po
+	ei
 	ret
-fnkinit:
-	db "color "
-	ds 10
-	db "auto "
-	ds 11
-	db "goto "
-	ds 11
-	db "list "
-	ds 11
-	db "run",13
-	ds 12
-	db "color 15,4,4",13
-	ds 3
-	db "cload",22h
-	ds 10
-	db "cont",13
-	ds 11
-	db "list.",13,1Eh,1Eh
-	ds 8
-	db 12,"run",13
-	ds 11
 
 fnksb:
 	ld a,(CNSDFG)
@@ -3415,6 +3403,38 @@ joybits:
 	ret
 
 	hole 8000h
+xinifnk:
+	ld hl,fnkinit
+	ld de,FNKSTR
+	ld bc,160
+	ldir
+	ld a,(2Ch)
+	and 0F0h
+	ret nz
+	ld a,'7'		; (in Japan the edge of the screen is another blue)
+	ld (FNKSTR+5*16+11),a
+	ret
+fnkinit:
+	db "color "
+	ds 10
+	db "auto "
+	ds 11
+	db "goto "
+	ds 11
+	db "list "
+	ds 11
+	db "run",13
+	ds 12
+	db "color 15,4,4",13
+	ds 3
+	db "cload",22h
+	ds 10
+	db "cont",13
+	ds 11
+	db "list.",13,1Eh,1Eh
+	ds 8
+	db 12,"run",13
+	ds 11
 	include "bfuncs.asm"
 	include "bout.asm"
 	include "bdraw.asm"
