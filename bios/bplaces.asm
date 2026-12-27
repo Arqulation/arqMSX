@@ -1,6 +1,11 @@
 ; arqMSX's open BIOS: where programs in machine code find BASIC. Copyright (c) 2026 Magnominus. SPDX-License-Identifier: GPL-2.0-or-later
 ; The places are those that MSXs' own tables of statements and functions say, or that programs use. A statement has what follows it at HL
 
+	hole 4000h		; programs find BASIC's slot by its first three bytes: E5h, CDh and 39h
+	push hl
+	call basfirst
+	pop hl
+	ret
 	if MSX2=0
 	hole 4016h
 	jp outstt
@@ -9,6 +14,8 @@
 	hole 401Ch
 	jp waitstt
 	endif
+	hole 4039h
+basfirst: ret
 	hole 4055h
 	jp synerr
 	hole 406Fh
