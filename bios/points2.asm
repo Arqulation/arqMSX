@@ -122,6 +122,10 @@ upbig:
 	ld (CMASK),a
 	or a
 	ret
+; One disk's program calls this address, and goes on with A 0
+	ds 289Fh-$,0FFh
+	xor a
+	ret
 ; HL points to the right
 nsetbig:
 	ld a,h

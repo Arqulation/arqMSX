@@ -48,6 +48,7 @@ say, which showed in what they did on both:
 - a slot call leaves interrupts as the routine it called left them
 - a block read or write leaves how many records it was in BC as well, and one of sectors how many sectors
 - the drive's interrupt routine is at 7900h, and the main ROM clears the screen at 0777h
+- one disk's program calls 289Fh and goes on with A as 0
 - the sub-ROM's copy commands take their block from F562h, whatever HL is
 - the sub-ROM's `SETPAG` waits for the lower border first
 - before a boot sector runs the disk is taken to be an F9h one, whatever its FAT says
