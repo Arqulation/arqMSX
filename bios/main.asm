@@ -3465,6 +3465,7 @@ outd1:	pop af
 outd2:	pop af
 	jp fileout
 	include "bcalls.asm"
+	include "bplaces.asm"
 	include "play.asm"
 	include "bmath.asm"
 	include "bnumber.asm"

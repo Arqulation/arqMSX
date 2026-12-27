@@ -53,6 +53,69 @@ dtimes:	ld a,(DRWSCL)
 	pop bc
 	pop de
 	ret
+; Back to the string that had an X in it: Z when there's none
+xpexit:	ld a,(ix+MDEEP)
+	or a
+	ret z
+	dec a
+	ld (ix+MDEEP),a
+	push hl
+	push bc
+	ld c,a
+	add a,a
+	add a,c
+	push ix
+	pop hl
+	ld c,a
+	ld b,0
+	add hl,bc
+	ld bc,MDEEP+1
+	add hl,bc
+	ld a,(hl)
+	inc hl
+	ld (ix+MLEFT),a
+	ld a,(hl)
+	inc hl
+	ld (ix+MAT),a
+	ld a,(hl)
+	ld (ix+MAT+1),a
+	pop bc
+	pop hl
+	or 1
+	ret
+; How long a note of length C is at a voice's tempo: BC and HL
+xnotelen:
+	ld e,(ix+MTEMPO)
+	ld d,0
+	ld hl,0
+	ld b,c
+ps1:	add hl,de
+	djnz ps1
+	ex de,hl
+	ld a,(ROMID)		; 60 frames a second are 14400 for a whole note at a quarter a minute, 50 are 12000
+	rla
+	ld bc,14400
+	jr nc,ps2
+	ld bc,12000
+ps2:	ld hl,-1		; BC divided by DE
+ps3:	inc hl
+	ld a,c
+	sub e
+	ld c,a
+	ld a,b
+	sbc a,d
+	ld b,a
+	jr nc,ps3
+	ld a,h
+	or a
+	jr nz,ps4
+	ld a,l
+	cp 5			; (the shortest there is)
+	jr nc,ps4
+	ld l,5
+ps4:	ld b,h
+	ld c,l
+	ret
 ; Both ends to within the screen: a corner of it when they're outside
 clamped:
 	ld bc,(LINEX1)

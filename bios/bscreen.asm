@@ -1811,35 +1811,6 @@ pexec:	call pname
 	ld (ix+MDEEP),b
 	ret
 ; The string's done: Z when it was the first one, else what was left is
-pexit:	ld a,(ix+MDEEP)
-	or a
-	ret z
-	dec a
-	ld (ix+MDEEP),a
-	push hl
-	push bc
-	ld c,a
-	add a,a
-	add a,c
-	push ix
-	pop hl
-	ld c,a
-	ld b,0
-	add hl,bc
-	ld bc,MDEEP+1
-	add hl,bc
-	ld a,(hl)
-	inc hl
-	ld (ix+MLEFT),a
-	ld a,(hl)
-	inc hl
-	ld (ix+MAT),a
-	ld a,(hl)
-	ld (ix+MAT+1),a
-	pop bc
-	pop hl
-	or 1
-	ret
 ; What the name up to a semicolon has, to DAC
 pname:	ld de,FBUFFR
 	ld b,40

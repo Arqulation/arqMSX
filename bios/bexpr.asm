@@ -2,17 +2,8 @@
 
 ; The expression at HL, to DAC and VALTYP. HL is at what follows it
 	local
-	hole 4C64h
-frmevl:	jp fe0
-	hole 4EF8h
-	ret			; (loaders that leave their screen address on the stack go here)
-	hole 517Ah		; the number in DAC gets the type A: programs in machine code use it, and 73ACh too
-	jp totype
-	hole 521Ch
-getbyt:	jp getb
-	hole 542Fh
-frmqnt:	jp fq0
 	chunk
+frmev0:
 fe0:	ld d,0
 ; and as far as what binds more than D
 fe1:	push de
@@ -676,6 +667,7 @@ getb1:	push hl
 	pop de
 	ld a,e
 	ret
+frmqn0:
 fq0:	call frmevl
 	push hl
 	call frcadr

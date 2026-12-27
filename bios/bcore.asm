@@ -235,16 +235,6 @@ cc0:	ld (hl),a
 FNLEV	equ PRMSTK
 
 ; --- The prompt
-	hole 4055h
-	jp synerr
-	hole 406Fh
-error:	jp errgo
-	hole 409Bh
-ready:	jp ready1
-	hole 4173h		; a line at HL + 1 as if it had been typed: there are programs that go here
-	jp mainline
-	hole 4253h		; the program's lines are linked anew: HL is its last byte then
-	jp linkall
 	chunk
 ready1:	ld sp,(SAVSTK)
 	ld a,(EXPTBL)

@@ -2,13 +2,8 @@
 
 ; --- One statement after the other, from HL: at a colon, or the 0 at a line's end
 	local
-	hole 4601h
-newstt:	jp ns0
-	hole 4666h
-	jp chrgtr
-	hole 475Ah
-fcerr:	jp fcer
 	chunk
+newst0:
 ns0:	ld (SAVTXT),hl
 	ld (SAVSTK),sp
 	ei
