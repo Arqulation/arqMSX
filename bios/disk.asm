@@ -154,9 +154,11 @@ entry:	ld a,c
 	ld l,a
 	ex (sp),hl
 	ret
-bd1:	xor a
+bd1:	xor a			; (HL stays: a program that asks for MSX-DOS 2 has its size there)
 	ld b,a
+	ret
 none:	xor a
+	ld b,a
 	ld l,a
 	ld h,a
 	ret
