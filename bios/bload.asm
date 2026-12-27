@@ -614,6 +614,9 @@ bl8:	ex de,hl
 	ld a,(SCRMOD)		; 16 KB that go round, or all of it
 	cp 4
 	jr nc,bl9
+	ld a,(MODE)		; (a program can say that they don't)
+	and 8
+	jr nz,bl9
 	res 7,h
 	res 6,h
 	endif

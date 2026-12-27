@@ -29,7 +29,11 @@ whereami:
 	or c
 	ret
 
-init:	call whereami
+; (A cartridge with a drive's ROM of its own comes first: then the drives are that one's, and these aren't there)
+init:	ld a,(DRVTBL)
+	or a
+	ret nz
+	call whereami
 	ld (DRVTBL+1),a
 	ld e,a
 	ld a,2

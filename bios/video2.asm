@@ -26,7 +26,7 @@ kk4:	pop bc
 	ret
 
 	chunk 0
-; HL to read from or to write to. Screens 0 to 3 have 16 KB, as an MSX's; 5 to 8 the page that's drawn on
+; HL to read from or to write to. Screens 0 to 3 have 16 KB, as an MSX's, while bit 3 of MODE is 0; 5 to 8 the page that's drawn on
 setrd2:
 	push bc
 	ld b,0
@@ -36,8 +36,10 @@ setwrt2:
 	ld b,40h
 sw1:	ld a,(SCRMOD)
 	cp 4
-	ld a,0
-	jr c,sw3
+	jr nc,sw2
+	ld a,(MODE)		; (a program can say that they have more)
+	and 8
+	jr z,sw3
 sw2:	call pagebits
 	ld c,a
 	ld a,h
@@ -79,6 +81,7 @@ setwrt14:
 	ld b,40h
 	xor a
 	jr sw3
+	out (VDPREG),a		; (nobody gets here: programs look for the first OUT behind SETWRT's jump, for its port)
 	chunk 0
 rdvrm14:
 	call setrd14
