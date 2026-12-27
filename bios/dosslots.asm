@@ -1,6 +1,6 @@
 ; arqMSX's open BIOS: what MSX-DOS has in page 0 instead of the main ROM: its slot routines, and the interrupt, which goes
 ; there. Copyright (c) 2026 Magnominus. SPDX-License-Identifier: GPL-2.0-or-later
-; It's at RES, which depends on how many drives there are, so build.sh makes it for both
+; It's right below what programs that stay in memory have: build.sh makes it for two addresses to see what depends on that
 	include "work.asm"
 INRAM	equ 1
 	include "diskwork.asm"
@@ -19,8 +19,12 @@ dosint:	di			; (some programs come here by themselves, with interrupts on)
 	push af
 	ld hl,0
 	add hl,sp
+	ld de,RES
+	or a
+	sbc hl,de
 	ld a,h
-	cp (RES-1)/256		; it's in here already: another one came while a hook had them on
+	add hl,de
+	inc a			; it's in here already: another one came while a hook had them on
 	jr z,di1
 	ld sp,RES
 di1:	push hl
@@ -65,8 +69,11 @@ subwr:	ld a,h
 	ld a,l
 	ld (0FFFFh),a
 	ret
-	ds RES+DOSLEN-$
-; Where page 0 jumps to
+rslt:
+	include "diskslot.asm"
+rend:
+; Where page 0 jumps to, after how long it is, and where the last part is
+	dw rend-RES,rslt-RES
 	db 0Ch
 	dw rdslt
 	db 14h

@@ -8,12 +8,34 @@ cd "$(dirname "$0")"
 to=${1:-$(mktemp -d)}
 python3 font.py > font.asm
 python3 bcoef.py > bcoef.asm
-for d in "2 0xDDA9" "1 0xE3BF"; do
-	python3 ../tools/z80asm.py dosslots.asm "$to/dos${d% *}.bin" RES=${d#* } >&2
-	echo "dosrm${d% *}:"
-	python3 -c 'import sys; b=open(sys.argv[1],"rb").read(); [print("	db "+",".join(map(str,b[i:i+24]))) for i in range(0,len(b),24)]' "$to/dos${d% *}.bin"
-	rm "$to/dos${d% *}.bin"
-done > dosslots.inc
+python3 ../tools/z80asm.py dosslots.asm "$to/dos1.bin" RES=0x4000 >&2
+python3 ../tools/z80asm.py dosslots.asm "$to/dos2.bin" RES=0xD123 >&2
+python3 - "$to" > dosslots.inc <<'P'
+import sys
+a, b = (open(f"{sys.argv[1]}/dos{n}.bin", "rb").read() for n in (1, 2))
+word = lambda d, i: d[i] + 256 * d[i + 1]
+size, last = next((word(a, i), word(a, i + 2)) for i in range(len(a) - 4) if word(a, i) == i and i > 256)
+out, fix, at, i = bytearray(a[:size]), [], 0, 0
+while i < size:
+	if a[i] != b[i]:
+		assert (word(b, i) - word(a, i)) & 0xFFFF == 0xD123 - 0x4000 and 0 < i - at < 256
+		v = word(a, i) - 0x4000
+		out[i], out[i + 1] = v & 255, v >> 8 & 255
+		fix.append(i - at)
+		at = i
+		i += 1
+	i += 1
+jumps, i = [], size + 4
+while a[i]:
+	v = word(a, i + 1) - 0x4000
+	jumps += [a[i], v & 255, v >> 8]
+	i += 3
+print(f"DOSRLN	equ {size}\nDOSRSL	equ {last}\ndosrm:")
+for d in out, fix + [0], jumps + [0]:
+	for i in range(0, len(d), 24):
+		print("	db " + ",".join(map(str, d[i:i + 24])))
+P
+rm "$to/dos1.bin" "$to/dos2.bin"
 python3 ../tools/z80asm.py main.asm "$to/open1.rom" MSX2=0
 python3 ../tools/z80asm.py main.asm "$to/open2.rom" MSX2=1
 python3 ../tools/z80asm.py sub.asm "$to/open2sub.rom" MSX2=1

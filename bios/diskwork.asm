@@ -105,9 +105,7 @@ DIRBU	equ 0EB97h
 FATA	equ 0E597h		; (with a byte before each that says it's to be written)
 FATB	equ 0DF96h
 LOWEST	equ 0DF95h
-RESORG	equ 0DDA9h		; what MSX-DOS has instead of the main ROM's slot routines
 DOSEND	equ 0DD09h
-DOSLEN	equ LOWEST-RESORG
 ONEUP	equ 616h		; how much higher they are with one drive: its FAT's 601h, and 21 bytes of parameters
 ; The controller
 FDCCMD	equ 7FF8h

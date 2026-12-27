@@ -49,10 +49,7 @@ init:	call whereami
 	ld bc,FCB-FREEHK
 	call fill
 	push de
-	ld hl,resid2
-	ld de,SLOTC
-	ld bc,resend-resid2
-	ldir
+	call hookslt
 	pop de
 	ld bc,ERRHAN-FCB
 	call clear
@@ -213,9 +210,11 @@ rpr2:	add a,'$'
 rtorom:	push af
 	ld a,(ROMSLT)
 	jp rslot
+rtorom2	equ $-2
 rtoram:	push af
 	ld a,(RAMAD1)
 	jp rslot
+rtoram2	equ $-2
 rnoaux:	ld a,1Ah
 	ret
 	ret
@@ -225,71 +224,19 @@ rbreak:	call rtorom
 	jp nobasic
 	dephase
 resid2:	phase SLOTC
-; Slot A in page 1. MSX-DOS's slot routines may be gone: there are programs that fill the memory they're in. So it's done
-; here when it can be, which it can when the slot isn't expanded, or it's in the same primary one as the memory
-rslot:	push bc
-	push hl
-	ld b,a
-	ld a,i
-	push af
-	di
-	in a,(SLTSEL)
-	ld c,a
-	rlca
-	rlca
-	xor b
-	and 3
-	ld l,a
-	ld a,b
-	add a,a
-	jr nc,rsl2
-	inc l
-	dec l
-	jr nz,rsl4
-	ld a,b
-	and 0Ch
-	ld l,a
-	ld a,(0FFFFh)
-	cpl
-	and 0F3h
-	or l
-	ld (0FFFFh),a
-	ld l,a
-	ld a,b
-	and 3
-	push de
-	ld e,a
-	ld d,0
-	ld a,l
-	ld hl,SLTTBL
-	add hl,de
-	pop de
-	ld (hl),a
-rsl2:	ld a,b
-	and 3
-	add a,a
-	add a,a
-	ld l,a
-	ld a,c
-	and 0F3h
-	or l
-	out (SLTSEL),a
-rsl3:	pop af
-	jp po,rsl1
-	ei
-rsl1:	pop hl
-	pop bc
-	pop af
-	ret
-rsl4:	push de
-	ld a,b
-	ld h,40h
-	call 24h
-	pop de
-	jr rsl3
+	include "diskslot.asm"
 	dephase
 resend:
 
+hookslt:
+	ld hl,resid2
+	ld de,SLOTC
+	ld bc,resend-resid2
+	ldir
+	ld hl,SLOTC
+	ld (rtorom2),hl
+	ld (rtoram2),hl
+	ret
 ; Z with one drive
 onedrv:	ld a,(DRIVES)
 	dec a
@@ -364,10 +311,13 @@ bt5:	ld (hl),a
 	ld b,1
 	ld c,0F9h
 	ld de,0
-	ld hl,(SECBUF)
-	call dskio
+	ld hl,(DIRBUF)
+	or a
+	call 0FFA7h		; (dskio, by its hook: programs that come back from CALL SYSTEM have theirs there)
 	jp c,nodisk
-	ld hl,(SECBUF)
+	ld a,0FFh		; (which has no part of the directory now)
+	ld (DSDRV),a
+	ld hl,(DIRBUF)
 	ld de,0C000h
 	ld bc,100h
 	ldir
@@ -399,38 +349,85 @@ bt4:	ld a,(hl)
 	ld a,(RAMAD2)
 	ld h,80h
 	call 24h
-	ld hl,dosrm2
-	ld de,RESORG
-	call onedrv
-	jr nz,bt3
-	ld hl,dosrm1
-	ld de,RESORG+ONEUP
-bt3:	ld bc,DOSLEN
+	ld hl,(DSKLOW)		; where they go: programs that stay in memory have what's above
+	ld de,-DOSRLN
+	add hl,de
+	push hl
+	ex de,hl
+	ld hl,dosrm
+	ld bc,DOSRLN
 	ldir
-	push hl			; (the addresses are next)
+	pop de
+	push de
+	ld b,0
+bt3:	ld a,(hl)		; the words in it that are addresses, by how far one is from the next
+	inc hl
+	or a
+	jr z,btb
+	push hl
+	ld l,a
+	ld h,b
+	add hl,de
+	ld e,l
+	ld d,h
+	pop hl
+	ex (sp),hl		; (where they went, and the list)
+	ld a,(de)
+	add a,l
+	ld (de),a
+	inc de
+	ld a,(de)
+	adc a,h
+	ld (de),a
+	dec de
+	ex (sp),hl
+	jr bt3
+btb:	pop de
+	push hl			; (what page 0 has is next)
+	push de
+	ld hl,DOSRSL		; the disks' own is there too, so that the hooks are free
+	add hl,de
+	ld (rtorom2),hl
+	ld (rtoram2),hl
+	ld hl,SLOTC
+	ld bc,resend-resid2
+	ld a,0C9h
+	call fill
 	ld a,(RAMAD0)
 	ld h,0
 	call 24h
 	ld hl,0
 	ld bc,100h
 	call clear
+	pop de
 	pop hl
 vt1:	ld a,(hl)
 	inc hl
 	or a
 	jr z,vt2
-	ld e,a
-	ld d,0
+	ld c,a
+	ld b,0
 	ld a,0C3h
-	ld (de),a
-	inc de
-	ldi
-	ldi
+	ld (bc),a
+	inc bc
+	ld a,(hl)
+	inc hl
+	add a,e
+	ld (bc),a
+	inc bc
+	ld a,(hl)
+	inc hl
+	adc a,d
+	ld (bc),a
 	jr vt1
 vt2:	ld hl,dosub
 	ld de,3Bh
 	ld bc,dosube-dosub
 	ldir
+	ld hl,(DSKLOW)
+	ld de,-28Ch
+	add hl,de
+	ld (DOSTOP),hl
 	ld hl,ERRHAN
 	ld de,TOROM
 	ld a,1
@@ -440,6 +437,7 @@ vt2:	ld hl,dosub
 	call 0C01Eh
 	xor a			; (it isn't on this disk)
 	ld (DOSRAN),a
+	call hookslt
 	jp nobasic
 
 dosub:	phase 3Bh
@@ -561,8 +559,8 @@ isr2:	push bc
 	pop bc
 	ret
 
-; What MSX-DOS has in page 0 instead of the main ROM, by dosslots.asm, for two drives and for one: 1ECh bytes, and the addresses
-; that page 0 jumps to. build.sh makes them
+; What MSX-DOS has in page 0 instead of the main ROM, from dosslots.asm: as if it were at 0, the words in it that are
+; addresses, and what page 0 jumps to. build.sh makes it
 	include "dosslots.inc"
 
 ; CALL SYSTEM and CALL FORMAT: carry when PROCNM's another. HL is where BASIC goes on
@@ -607,7 +605,19 @@ sysname: db "SYSTEM",0,"FORMAT",0
 nodisk:	ld a,2			; (BASIC looks for AUTOEXEC.BAS when it's 1)
 	ld (BOOTED),a
 nobasic:
-	ld a,(0)		; from MSX-DOS, BASIC can have been given a program's name: that's at 80h, after its length
+	ld a,(DOSRAN)
+	or a
+	jr z,nb5
+	ld hl,(DSKLOW)		; (programs that stay in memory have lowered it: BASIC's memory and MSX-DOS's end there)
+	push hl
+	ld de,DOSRSL-DOSRLN	; (the disks' own slot code is right below)
+	add hl,de
+	ld (HIMEM),hl
+	pop hl
+	ld de,-28Ch
+	add hl,de
+	ld (DOSTOP),hl
+nb5:	ld a,(0)		; from MSX-DOS, BASIC can have been given a program's name: that's at 80h, after its length
 	cp 0C3h
 	jr nz,nb3
 	ld hl,80h

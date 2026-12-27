@@ -84,6 +84,8 @@ xrom:	ld (XHL),hl
 	ld a,(HTIMI)		; (a program's own may be where this ROM is now)
 	cp 0C3h
 	jr z,xrom1
+	cp 0CDh
+	jr z,xrom1
 	ei
 xrom1:	pop af
 	ld hl,xback
