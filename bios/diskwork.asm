@@ -18,6 +18,7 @@ DSDIRT	equ 0F24Bh
 BSECT	equ 0F24Ch		; the same for the data's
 BSDRV	equ 0F24Eh
 FREEHK	equ 0F24Fh		; hooks, to F2B7h. Programs put their own in the first, where one drive asks for the other disk
+DOSGAP	equ 90h			; free above MSX-DOS's slot routines: programs have their stack at HIMEM, right there
 SLOTC	equ 0F25Eh		; here those from this on are for slot code
 FCB	equ 0F2B8h		; the FCB a function works on
 FNAME	equ FCB+1

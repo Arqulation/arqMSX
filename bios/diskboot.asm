@@ -88,8 +88,8 @@ init:	call whereami
 	ld (DAY),hl
 	call ctrl
 	call z,single
-	ld hl,(DSKLOW)
-	call fcbroom
+	ld hl,(DSKLOW)		; (BASIC's files' FCBs only go below it when BASIC starts)
+	ld (HIMEM),hl
 	ld a,(ROMSLT)		; SLTWRK says where the drives' part of the work area starts: there's a loader that looks
 	ld l,a
 	and 3
@@ -360,7 +360,7 @@ bt4:	ld a,(hl)
 	ld h,80h
 	call 24h
 	ld hl,(DSKLOW)		; where they go: programs that stay in memory have what's above
-	ld de,-DOSRLN
+	ld de,-DOSRLN-DOSGAP
 	add hl,de
 	push hl
 	ex de,hl
@@ -569,6 +569,14 @@ isr2:	push bc
 	pop bc
 	ret
 
+; Three disks' loaders start BASIC here themselves, with a program of their own or without one
+	ds 5B92h-$
+	jp nodisk
+	ds 5BA0h-$
+	jp ownprog
+	ds 5C60h-$		; (they have the hooks for this ROM's slot turned off first: ours can stay)
+	ret
+
 ; What MSX-DOS has in page 0 instead of the main ROM, from dosslots.asm: as if it were at 0, the words in it that are
 ; addresses, and what page 0 jumps to. build.sh makes it
 	include "dosslots.inc"
@@ -617,8 +625,8 @@ nodisk:	ld a,2			; (BASIC looks for AUTOEXEC.BAS when it's 1)
 nobasic:
 	ld a,(DOSRAN)
 	or a
-	jr z,nb5
 	ld hl,(DSKLOW)		; (programs that stay in memory have lowered it: BASIC's memory and MSX-DOS's end there)
+	jr z,nb9
 	push hl
 	ld hl,SLOTC		; the disks' own slot code goes back to the hooks when nobody has any
 	ld bc,resend-resid2
@@ -636,13 +644,15 @@ nb6:	ld a,(hl)
 	jr nb8
 nb7:	pop hl
 	push hl
-	ld de,DOSRSL-DOSRLN	; (if not it stays right below)
+	ld de,DOSRSL-DOSRLN-DOSGAP	; (if not it stays right below)
 	add hl,de
 nb8:	call fcbroom
 	pop hl
 	ld de,-28Ch
 	add hl,de
 	ld (DOSTOP),hl
+	jr nb5
+nb9:	call fcbroom
 nb5:	ld a,(0)		; from MSX-DOS, BASIC can have been given a program's name: that's at 80h, after its length
 	cp 0C3h
 	jr nz,nb3

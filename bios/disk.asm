@@ -59,6 +59,23 @@ cpm:	pop hl
 	jp rename		; 17h
 	org 04462h
 	jp open		; 0Fh
+; F568h has RUN" and a name: BASIC starts with that program
+ownprog:
+	ld hl,0F568h+4
+	ld de,BUF
+	ld b,39
+ow1:	ld a,(hl)
+	ld (de),a
+	inc hl
+	inc de
+	or a
+	jr z,ow2
+	djnz ow1
+	xor a
+	ld (de),a
+ow2:	ld a,3
+	ld (BOOTED),a
+	jp nobasic
 	org 0456Fh
 	jp close		; 10h
 	org 0461Dh
