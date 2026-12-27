@@ -304,9 +304,32 @@ tables:	dw 1800h,2000h,0,1E00h,3800h
 	dw 0,0,0,7600h,7800h
 	dw 0,0,0,0FA00h,0F000h
 
-; The page that's shown, and the sprites' tables in it
+; NZ while there's no line of the picture (register S#2's VR)
+inblank:
+	di
+	ld a,2
+	out (VDPREG),a
+	ld a,8Fh
+	out (VDPREG),a
+	in a,(VDPREG)
+	push af
+	xor a
+	out (VDPREG),a
+	ld a,8Fh
+	out (VDPREG),a
+	pop af
+	ei
+	and 40h
+	ret
+
+; The page that's shown, and the sprites' tables in it, as the picture's lower border starts: also when it's in one already.
+; Programs count on the time that takes, with an interrupt in it
 setpag:
 	push bc
+spw1:	call inblank
+	jr nz,spw1
+spw2:	call inblank
+	jr z,spw2
 	ld a,(DPPAGE)
 	rrca
 	rrca

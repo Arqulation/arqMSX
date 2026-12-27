@@ -373,10 +373,8 @@ bt5:	ld (hl),a
 	jr z,bt1
 	cp 0E9h
 	jp nz,nobasic
-bt1:	xor a
-	call selnum		; its FAT, when it has one
-	call medium
-	ld hl,ERRHAN
+; (Its FAT isn't looked at yet. A boot sector that reads others gets them as an F9h disk has them, whatever the FAT says)
+bt1:	ld hl,ERRHAN
 	ld de,TOROM
 	xor a
 	call 0C01Eh

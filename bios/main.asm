@@ -337,9 +337,7 @@ ks1:	ld a,c
 	inc c
 	inc hl
 	djnz ks1
-	ld a,(NEWKEY+8)		; space is trigger 0
-	and 1
-	ld (TRGFLG),a
+	call triggers
 	ld hl,NEWKEY
 	ld de,OLDKEY
 	ld bc,0B00h		; the rows left, and whether anything changed
@@ -3311,4 +3309,37 @@ negde:	rlca
 	ld d,a
 	ret
 	include "play.asm"
+; The five triggers to TRGFLG, a bit each and 0 for pressed: space, then port 1's two in bits 4 and 5, and port 2's in 6 and
+; 7. The three between are 0. Some programs look there. (With no EI, as the interrupt's in it)
+triggers:
+	ld a,40h
+	call joybits
+	rlca
+	rlca
+	and 0C0h
+	ld b,a
+	xor a
+	call joybits
+	and 30h
+	or b
+	ld b,a
+	ld a,(NEWKEY+8)
+	and 1
+	or b
+	ld (TRGFLG),a
+	ret
+joybits:
+	ld c,a
+	ld a,15
+	out (PSGADR),a
+	in a,(PSGRD)
+	and 80h
+	or 0Fh
+	or c
+	out (PSGWR),a
+	ld a,14
+	out (PSGADR),a
+	in a,(PSGRD)
+	ret
+
 	ds 8000h-$,0FFh
