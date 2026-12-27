@@ -1944,6 +1944,9 @@ joydirs:	; by right, left, down and up, from the top bit, 0 for pressed
 keydirs:	; by right, down, up and left
 	db 0,3,5,4,1,2,0,3,7,0,6,5,8,1,7,0
 
+	if MSX2=0
+	hole 1253h		; (where MSXs have it: some programs don't ask)
+	endif
 gttrig:
 	dec a
 	jp m,keytrig
@@ -2457,6 +2460,10 @@ rc1:	and 0Fh
 rc2:	bit 7,b
 	jr nz,rc0
 	jr rc1
+	if MSX2=0
+	hole 15DFh		; (and these three)
+	jp mapxyc
+	endif
 setc:
 	push hl
 	push de
@@ -2540,6 +2547,12 @@ allset:	push hl
 	xor a
 	jp wrtvrm
 	chunk 0
+	if MSX2=0
+	hole 167Eh
+	jp setc
+	hole 16ACh
+	jp rightc
+	endif
 nsetcx:
 	ex de,hl
 	call fetchc
@@ -3268,6 +3281,9 @@ slotword:
 	ret
 
 ; What F380 starts as
+	if MSX2=0
+	chunk 0
+	endif
 workinit:
 	out (SLTSEL),a		; RDPRIM
 	ld e,(hl)
@@ -3321,7 +3337,7 @@ font:
 	endif
 
 	include "bmathtab.asm"
-	chunk 0
+	chunk 2680h
 ; What's in the RST 18h
 outd0:	push af
 	call HOUTD
@@ -3359,7 +3375,7 @@ outd2:	pop af
 	endif
 	include "bfiles.asm"
 	include "bload.asm"
-	chunk 0
+	chunk 2680h		; (there are programs that copy the BIOS to RAM, up to here)
 ; The five triggers to TRGFLG, a bit each and 0 for pressed: space, then port 1's two in bits 4 and 5, and port 2's in 6 and
 ; 7. The three between are 0. Some programs look there. (With no EI, as the interrupt's in it)
 triggers:

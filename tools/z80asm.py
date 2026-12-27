@@ -4,7 +4,7 @@
 """z80asm.py IN.asm OUT [NAME=VALUE...]: a small Z80 assembler, which bios/build.sh uses. It knows equ, org, db, dw, ds, if, else,
 endif, include, rept, and phase and dephase for what's copied elsewhere before it runs, and capitals don't matter in names.
 hole N leaves everything up to address N free, and each chunk (up to the next one or endchunk) goes where there's room in the
-holes; chunk 0 only below 4000h, and none from 8000h on. Without a hole in the source they stay in order."""
+holes; chunk 0 only below 4000h, chunk N only below N, and none from 8000h on. Without a hole in the source they stay in order."""
 import sys,re,os
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from z80dis import dis
@@ -97,9 +97,9 @@ if __name__=='__main__':
     packing=any(l.split()[:1]==['hole'] for _,l in src); place={}; holes=[]; sizes=[]
     def pack():
         free=sorted(list(h) for h in holes if h[1]>h[0] and h[0]<0x8000); place.clear(); left=0
-        for k in sorted(range(len(sizes)),key=lambda k:(not sizes[k][1],-sizes[k][0])):
+        for k in sorted(range(len(sizes)),key=lambda k:(sizes[k][1],-sizes[k][0])):
             z,low,what=sizes[k]
-            fit=[h for h in free if h[1]-h[0]>=z and (not low or h[0]+z<=0x4000)]
+            fit=[h for h in free if h[1]-h[0]>=z and h[0]+z<=low]
             if not fit: left+=z; print('no room for',what,z,file=sys.stderr); place[k]=0x4000; continue
             h=min(fit,key=lambda h:h[1]-h[0]); place[k]=h[0]; h[0]+=z
         if left: raise SystemExit('too long by %d bytes'%left)
@@ -135,7 +135,7 @@ if __name__=='__main__':
                 if main is None: main=pc
                 else: sizes[-1][0]=pc-start
                 if op=='endchunk': pc=main; main=None; return
-                start=pc=place.get(len(sizes),0x4000); sizes.append([0,arg=='0',f'{f}: chunk {len(sizes)}']); return
+                start=pc=place.get(len(sizes),0x4000); sizes.append([0,ev(arg,pc,last) or 0x4000 if arg else 0x8000,f'{f}: chunk {len(sizes)}']); return
             if op=='equ':
                 if lab in seen: raise ValueError(f'{f}: {lab} is there twice')
                 seen.add(lab)

@@ -75,7 +75,7 @@ lookup2:
 	ld sp,(XSP)
 	ei
 	ret
-	chunk 0
+	chunk 2680h
 ; An interrupt while BASIC's third part is there: a program's own routine can be in the RAM that it's instead of
 kin:	push bc
 	in a,(SLTSEL)
