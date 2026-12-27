@@ -2,6 +2,7 @@
 ; Copyright (c) 2026 Magnominus. SPDX-License-Identifier: GPL-2.0-or-later
 ; Written from ASCII's MSX Technical Data Book and MSX2 Technical Handbook, whose names it keeps.
 	include "work.asm"
+	include "baswork.asm"
 INSUB	equ 0
 INRAM	equ 0
 
@@ -238,7 +239,7 @@ synchr:
 	inc hl
 	ex (sp),hl
 	cp (hl)
-	ret nz			; (a syntax error, once there's a BASIC to have it)
+	jp nz,synerr
 chrgtr:
 	inc hl
 	ld a,(hl)
@@ -264,16 +265,7 @@ gety1:
 	or a
 	ret
 outdo:
-	push af
-	call HOUTD
-	ld a,(0F416h)
-	or a
-	jr nz,outd1
-	pop af
-	jp chput
-outd1:
-	pop af
-	jp outdlp
+	jp outd0
 
 ; --- The interrupt
 
@@ -308,12 +300,12 @@ keyint:
 	dec hl
 	ld a,h
 	or l
-	jr nz,ki0
-	ld hl,(INTVAL)
+	call z,interval
 ki0:	ld (INTCNT),hl
 ki1:	ld hl,(JIFFY)
 	inc hl
 	ld (JIFFY),hl
+	call collided
 	call music
 	ld hl,SCNCNT
 	dec (hl)
@@ -553,13 +545,18 @@ kdstop:
 	call keyput
 	ld a,3
 kd5:	ld (INTFLG),a
+	cp 3
+	ld hl,TRSTOP
+	jp z,happened
 	ret
 kdfunc:
 	sub 53
 	bit 0,c
 	jr nz,kd6
 	add a,5
-kd6:	add a,a
+kd6:	call keyevent
+	ret c
+	add a,a
 	add a,a
 	add a,a
 	ld l,a
@@ -3055,7 +3052,7 @@ sl1:	ld h,40h
 	ld (STREND),hl
 	call HRUNC		; a drive's ROM starts its disk where BASIC would begin with something
 	ei
-	jp nothing
+	jp basgo
 
 ; C the first slot, or the next after it: Z after the last
 firstslot:
@@ -3183,21 +3180,6 @@ slotword:
 	pop bc
 	ret
 
-; Nothing took over
-nothing:
-	call initxt
-	ld hl,hello
-nt1:	ld a,(hl)
-	inc hl
-	or a
-	jr z,nt2
-	call chput
-	jr nt1
-nt2:	call inlin
-	jr nt2
-hello:	db "arqMSX open BIOS",13,10
-	db "No BASIC in it yet",13,10,10,0
-
 ; What F380 starts as
 workinit:
 	out (SLTSEL),a		; RDPRIM
@@ -3242,9 +3224,8 @@ wi1:	ld a,d
 	dw 256,256
 	db 58
 workend:
-fcerr:	ret
 
-	ds 1BBFh-$,0FFh		; (where MSXs have it: some programs don't ask)
+	hole 1BBFh		; (where MSXs have it: some programs don't ask)
 font:
 	include "font.asm"
 
@@ -3252,63 +3233,37 @@ font:
 	include "main2.asm"
 	endif
 
-; Two of BASIC's sums that cartridges use: HL times DE, and the remainder of DE by HL
-	ds 3193h-$,0FFh
-	push bc
-	ld b,h
-	ld c,l
-	ld hl,0
-	ld a,16
-ml1:	add hl,hl
-	sla c
-	rl b
-	jr nc,ml2
-	add hl,de
-ml2:	dec a
-	jr nz,ml1
-	pop bc
-	ret
-	ds 323Ah-$,0FFh
-	ld a,h
-	or l
-	ret z
-	push bc
-	ld a,d
-	push af			; (the remainder has the sign of what's divided)
-	call negde
-	ex de,hl
-	ld a,d
-	call negde
-	ld b,h
-	ld c,l
-	ld hl,0
-	ld a,16
-rm1:	sla c
-	rl b
-	adc hl,hl
+	include "bmathtab.asm"
+	chunk 0
+; What's in the RST 18h
+outd0:	push af
+	call HOUTD
+	call isflio
+	jr nz,outd2
+	ld a,(0F416h)
 	or a
-	sbc hl,de
-	jr nc,rm2
-	add hl,de
-rm2:	dec a
-	jr nz,rm1
+	jr nz,outd1
 	pop af
-	pop bc
-	ex de,hl
-	call negde
-	ex de,hl
-	ret
-; DE without the sign that A's top bit is
-negde:	rlca
-	ret nc
-	xor a
-	sub e
-	ld e,a
-	sbc a,a
-	sub d
-	ld d,a
-	ret
+	jp chput
+outd1:	pop af
+	jp outdlp
+outd2:	pop af
+	jp fileout
+	include "bcalls.asm"
 	include "play.asm"
+	include "bmath.asm"
+	include "bfuncs.asm"
+	include "bnumber.asm"
+	include "bcore.asm"
+	chunk
+	include "bwords.asm"
+	include "bflow.asm"
+	include "bexpr.asm"
+	include "bvars.asm"
+	include "bprint.asm"
+	include "bscreen.asm"
+	include "bstub.asm"
+	chunk 0
 ; The five triggers to TRGFLG, a bit each and 0 for pressed: space, then port 1's two in bits 4 and 5, and port 2's in 6 and
 ; 7. The three between are 0. Some programs look there. (With no EI, as the interrupt's in it)
 triggers:
@@ -3326,7 +3281,74 @@ triggers:
 	ld a,(NEWKEY+8)
 	and 1
 	or b
-	ld (TRGFLG),a
+	ld hl,TRGFLG		; what's gone down since: for ON STRIG
+	ld c,(hl)
+	ld (hl),a
+	cpl
+	and c
+	ret z
+	ld hl,TRSTRIG
+	rrca
+	push af
+	call c,happened
+	pop af
+	rrca
+	rrca
+	rrca
+	ld b,4
+tg1:	inc hl
+	inc hl
+	inc hl
+	rrca
+	push af
+	call c,happened
+	pop af
+	djnz tg1
+	ret
+interval:
+	ld hl,TRINT
+	call happened
+	ld hl,(INTVAL)
+	ret
+collided:
+	ld a,(STATFL)
+	and 20h
+	ret z
+	ld hl,TRSPR
+	jr happened
+; Function key A: carry when there's an ON KEY for it
+keyevent:
+	push af
+	ld hl,TRPTBL
+	ld e,a
+	ld d,0
+	add hl,de
+	add hl,de
+	add hl,de
+	ld a,(hl)
+	rra
+	jr nc,kv1
+	call happened
+	pop af
+	scf
+	ret
+kv1:	pop af
+	or a
+	ret
+; An event for ON: HL is its place in TRPTBL
+happened:
+	ld a,(hl)
+	and 5
+	dec a
+	ret nz
+	ld a,(hl)
+	or 4
+	ld (hl),a
+	and 2
+	ret nz
+	ld a,(ONGSBF)
+	inc a
+	ld (ONGSBF),a
 	ret
 joybits:
 	ld c,a
@@ -3342,4 +3364,4 @@ joybits:
 	in a,(PSGRD)
 	ret
 
-	ds 8000h-$,0FFh
+	hole 8000h

@@ -1,22 +1,9 @@
 ; Copyright (c) 2026 Magnominus
 ; SPDX-License-Identifier: GPL-2.0-or-later
 
-; Where BASIC's statements are, by token from 81h. Some cartridges take PLAY's address from here. It's the only one yet
-	ds 392Eh-$,0FFh
-	rept 40h
-	dw nobasic
-	endm
-	dw play			; 0C1h
-	rept 17h
-	dw nobasic
-	endm
-nobasic:
-	ret
-
-; PLAY: HL points at up to three strings in quotes, a voice's each, and at what follows them after. Each string becomes
-; notes in its voice's queue (main.asm's music plays them), a voice after the other for as long as there's room, and
-; PLAY is done when all of it is in there
-
+; PLAY's strings (three voices', which playstt in bscreen.asm has looked up). Each becomes notes in its voice's queue
+; (main.asm's music plays them), a voice after the other for as long as there's room, and PLAY is done when all of it is in
+; there. Some cartridges call it where the statements' table (bcalls.asm) says it is
 ; A voice's variables, from IX: its string's length and address, whether it's still being read, and what the notes to
 ; come are like
 MLEFT	equ 2
@@ -28,35 +15,11 @@ MOCT	equ 15
 MLEN	equ 16
 MTEMPO	equ 17
 MSHAPE	equ 19
+MDEEP	equ 20		; how many strings are waiting for the one that's read, and what's left of them
 
-play:
-	ei
-	push ix
-	ld ix,VCBA
-	ld b,3
-pl1:	ld (ix+MLEFT),0
-	ld (ix+MBUSY),1
-	call pspace
-	cp 34
-	jr nz,pl4
-	inc hl
-	ld (ix+MAT),l
-	ld (ix+MAT+1),h
-pl2:	ld a,(hl)
-	or a
-	jr z,pl4
-	inc hl
-	cp 34
-	jr z,pl3
-	inc (ix+MLEFT)
-	jr pl2
-pl3:	call pspace
-pl4:	cp ','
-	jr nz,pl5
-	inc hl
-pl5:	ld de,37
-	add ix,de
-	djnz pl1
+	local
+	chunk
+playall:
 	push hl
 	ld b,0			; whether it's been told to start
 pl6:	ld ix,VCBA
@@ -97,16 +60,10 @@ pl8:	push bc
 	jr pl6
 plbrk:	call gicini		; Ctrl and Stop
 plend:	pop hl
-	pop ix
 	ret
 
-pspace:	ld a,(hl)
-	cp ' '
-	ret nz
-	inc hl
-	jr pspace
-
 ; As much of a voice's string as there's room for
+	chunk
 pvoice:
 	ld a,(VOICEN)
 	call lftq
@@ -131,8 +88,12 @@ pput:	ld a,(VOICEN)
 ; The string's next character, a capital: carry when it's at its end
 pchar:	ld a,(ix+MLEFT)
 	sub 1
-	ret c
-	ld (ix+MLEFT),a
+	jr nc,pc0
+	call pexit
+	jr nz,pchar
+	scf
+	ret
+pc0:	ld (ix+MLEFT),a
 	push hl
 	ld l,(ix+MAT)
 	ld h,(ix+MAT+1)
@@ -163,7 +124,19 @@ pback:	push hl
 	ret
 
 ; A number in DE: carry when there's none
-pnum:	ld de,0
+pnum:	call pchar
+	ret c
+	cp '='
+	jr nz,pn0
+	push hl
+	call pname
+	call frcint
+	ex de,hl
+	pop hl
+	or a
+	ret
+pn0:	call pback
+	ld de,0
 	call pdigit
 	ret c
 pn1:	push hl
@@ -193,6 +166,7 @@ pd1:	call pback
 	scf
 	ret
 
+	chunk
 ; A command, A. What isn't one is passed over
 pcmd:
 	cp 'A'
@@ -203,6 +177,8 @@ pcmd:
 	jp z,pnumber
 	cp 'R'
 	jp z,prest
+	cp 'X'
+	jp z,pexec
 	ld hl,pcmds
 	ld b,6
 pc1:	cp (hl)
@@ -274,7 +250,7 @@ pnumber:
 	jr z,pr1
 	call pperiod
 	ld c,(ix+MLEN)
-	jr psound
+	jp psound
 prest:	call pnum
 	ld a,4
 	jr c,pr2
@@ -288,8 +264,9 @@ prest:	call pnum
 pr1:	ld a,(ix+MLEN)
 pr2:	ld c,a
 	ld hl,0
-	jr psound
+	jp psound
 
+	chunk
 pnote:	sub 'A'
 	ld e,a
 	ld d,0
@@ -322,13 +299,14 @@ po3:	ld a,(ix+MOCT)		; twelve to an octave
 	call pnum
 	pop hl
 	ld c,(ix+MLEN)
-	jr c,psound
+	jp c,psound
 	ld a,e
 	dec a
 	cp 64
-	jr nc,psound
+	jp nc,psound
 	ld c,e
 
+	chunk
 ; A note of period HL (0: a rest) and length C into the queue, as long as the dots after it say
 psound:
 	push hl
@@ -400,6 +378,7 @@ ps8:	ld e,a
 ps9:	ei
 	ret
 
+	chunk
 ; The tone period of note A, 0 a C of octave 1: each octave's are half the one's below it
 pperiod:
 	ld b,0

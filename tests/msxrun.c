@@ -37,6 +37,9 @@
 //   DUMP=1          the registers, slots, VDP and stack at the end, for an MSX2
 //   SHOTS=n         keeps every nth picture too, as picture.ppm.<frame>
 //   TOOFAST=1       what comes too soon for an MSX's video chip goes wrong
+//   TYPED=file      what's in it is typed, from frame 500 or TYPEAT on, a line at a time as each is taken
+//   PRINTED=file    keeps what goes to the printer
+//   TEXT=1          the screen's letters at the end, on screens 0 and 1
 //   STATES=1        saves and loads a state every 60 frames, through a machine filled with other bytes
 #include "msx/msx.h"
 
@@ -443,6 +446,10 @@ int main(int argc, char** argv) {
 	msx.device[0] = (uint8_t) (getenv("DEVICE") ? atoi(getenv("DEVICE")) : 0);
 	int const shots = getenv("SHOTS") ? atoi(getenv("SHOTS")) : 0;
 	FILE* const input = getenv("INPUT") ? fopen(getenv("INPUT"), "r") : NULL;
+	FILE* const typed = getenv("TYPED") ? fopen(getenv("TYPED"), "r") : NULL;
+	FILE* const printed = getenv("PRINTED") ? fopen(getenv("PRINTED"), "wb") : NULL;
+	int const typeAt = getenv("TYPEAT") ? atoi(getenv("TYPEAT")) : 500;
+	msx.printer = printed ? MSX_PRINTER : msx.printer;
 	FILE* const sound = argc > 5 ? fopen(argv[5], "wb") : NULL;
 	msxPower(&msx);
 	uint8_t* const state = malloc(msxStateSize(&msx));
@@ -496,7 +503,20 @@ int main(int argc, char** argv) {
 				return 1;
 			}
 		}
+		// The keyboard's buffer is filled whenever it's empty (PUTPNT, GETPNT and KEYBUF)
+		if (typed && frame >= typeAt && msxPeek(&msx, 0xF3F8) == msxPeek(&msx, 0xF3FA)) {
+			uint8_t to = msxPeek(&msx, 0xF3F8);
+			for (int n = 0, c = 0; n < 38 && c != '\n' && (c = fgetc(typed)) != EOF; n++) {
+				msxPoke(&msx, -1, (uint16_t) ((to < 0x18 ? 0xFC00 : 0xFB00) + to), (uint8_t) (c == '\n' ? 13 : c));
+				to = to == 0x17 ? 0xF0 : (uint8_t) (to + 1);
+			}
+			msxPoke(&msx, -1, 0xF3F8, to);
+			msxPoke(&msx, -1, 0xF3F9, to < 0x18 ? 0xFC : 0xFB);
+		}
 		msxRunFrame(&msx);
+		if (printed) {
+			fwrite(msx.paper, 1, (size_t) msx.paperCount, printed);
+		}
 		if (msx.tape && (msx.c.waited <= 20 || msxTapeRuns(&msx))) {
 			lastTape = frame;
 			tapeFrames += msxTapeRuns(&msx);
@@ -546,6 +566,22 @@ int main(int argc, char** argv) {
 			char path[4096];
 			snprintf(path, sizeof(path), "%s.%d", argv[4], frame + 1);
 			writePicture(&msx, path);
+		}
+	}
+	if (printed) {
+		fclose(printed);
+	}
+	if (getenv("TEXT")) {
+		// (the width, and where NAMBAS says the letters are)
+		int const names = msxPeek(&msx, 0xF922) | msxPeek(&msx, 0xF923) << 8, mode = msxPeek(&msx, 0xFCAF);
+		int const across = mode == 1 ? 32 : msxPeek(&msx, 0xF3B0) > 40 ? 80 : 40;
+		const uint8_t* const video = msx.msx2 ? msx.m2.vdp.vram : msx.m.vdp.vram;
+		for (int y = 0; mode < 2 && y < 24; y++) {
+			for (int x = 0; x < across; x++) {
+				int const c = video[names + y * across + x];
+				putchar(c >= 32 && c < 127 ? c : '~');
+			}
+			putchar('\n');
 		}
 	}
 	const struct Cart* const c = &msx.cart[0];

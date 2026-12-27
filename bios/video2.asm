@@ -25,6 +25,7 @@ kk4:	pop bc
 	pop hl
 	ret
 
+	chunk 0
 ; HL to read from or to write to. Screens 0 to 3 have 16 KB, as an MSX's; 5 to 8 the page that's drawn on
 setrd2:
 	push bc
@@ -78,6 +79,7 @@ setwrt14:
 	ld b,40h
 	xor a
 	jr sw3
+	chunk 0
 rdvrm14:
 	call setrd14
 	ex (sp),hl
@@ -92,6 +94,7 @@ wrtvrm14:
 	pop af
 	out (VDPDAT),a
 	ret
+	chunk 0
 ; And FILVRM has it on screens 0 to 4
 fil14:
 	push af
@@ -106,6 +109,7 @@ bigfil:
 	push af
 	call nstwrt
 	jp fv0
+	chunk 0
 ; Register 14's bits of the page
 pagebits:
 	ld a,(SCRMOD)
@@ -119,6 +123,7 @@ pagebits:
 	add a,a
 pb1:	add a,a
 	ret
+	chunk 0
 nrdvrm:
 	call nsetrd
 	ex (sp),hl
@@ -134,6 +139,7 @@ nwrvrm:
 	out (VDPDAT),a
 	ret
 
+	chunk 0
 ; Status register A
 vdpsta:
 	push bc
@@ -154,6 +160,7 @@ vdpsta:
 	ld a,b
 	pop bc
 	ret
+	chunk 0
 ; Until the chip's done with a command
 cmdwait:
 	ld a,2
@@ -174,6 +181,7 @@ command:
 	ei
 	ret
 
+	chunk 0
 ; What the older screens need of the newer registers
 plain:
 	push hl
@@ -192,6 +200,7 @@ plain:
 	pop de
 	pop hl
 	ret
+	chunk 0
 ; 212 lines when A is 80h, 192 when it's 0
 setlines:
 	ld b,a
@@ -217,6 +226,7 @@ wide:
 	call filvrm
 	call settxt80
 	jp enascr
+	chunk 0
 settxt80:
 	ld de,0410h
 	call setmode
@@ -241,6 +251,7 @@ chgmod2:
 	ret po
 	ei
 	ret
+	chunk 0
 cm0:
 	push af
 	call disscr
@@ -293,6 +304,7 @@ nm1:	push bc
 	call clrspr
 	call chgclr
 	jp enascr
+	chunk 0
 newregs: db 2,3,4,5,11,6
 ; Register 0's bits, registers 2, 3, 4, 5, 11 and 6, the lines, and where in the tables
 modes:	db 4,6,0FFh,3,3Fh,0,7,0,0
@@ -322,6 +334,7 @@ inblank:
 	and 40h
 	ret
 
+	chunk 0
 ; The page that's shown, and the sprites' tables in it, as the picture's lower border starts: also when it's in one already.
 ; Programs count on the time that takes, with an interrupt in it
 setpag:
@@ -380,6 +393,7 @@ sp2:	push af
 	pop bc
 	ret
 
+	chunk 0
 ; A as a byte of its points: two of screen 5 or 7, four of 6, or one of 8
 fillbyte:
 	ld b,a
@@ -416,6 +430,7 @@ fb1:	ld b,a			; (either half of a color of four bits)
 	or b
 	ret
 
+	chunk 0
 chgclr2:
 	ld a,(BDRCLR)
 	ld b,a
@@ -445,6 +460,7 @@ topage:
 	ld hl,BLK
 	call command
 	jp cmdwait
+	chunk 0
 ; HL how many points a line has
 wideh:
 	ld hl,256
@@ -492,6 +508,7 @@ cq2x:	out (VDPDAT),a
 	djnz cq1x
 	ret
 
+	chunk 0
 ; --- The palette. Each screen has a copy of it in the video memory: red and blue in a byte, then green
 
 ; HL where screen SCRMOD has it
@@ -515,6 +532,7 @@ palette:
 pt1:	ex de,hl
 	pop de
 	ret
+	chunk 0
 palettes: dw 0400h,2020h,1B80h,2020h,1B80h,7680h,7680h,0FA80h,0FA80h
 
 iniplt:
@@ -540,6 +558,7 @@ ip2:	ld a,(hl)
 	djnz ip2
 	pop hl
 	ret
+	chunk 0
 rstplt:
 	push hl
 	call palette
@@ -555,6 +574,7 @@ rp1:	in a,(VDPDAT)
 	djnz rp1
 	pop hl
 	ret
+	chunk 0
 firstcolor:
 	ld b,0
 	ld c,16
@@ -574,6 +594,7 @@ getplt:
 	ld c,a
 	pop hl
 	ret
+	chunk 0
 ; Color D: red and blue in A, and green in E
 setplt:
 	push hl
@@ -606,5 +627,6 @@ setplt:
 	pop de
 	pop hl
 	ret
+	chunk 0
 colors:	db 0,0,0,0,11h,6,33h,7,17h,1,27h,3,51h,1,27h,6
 	db 71h,1,73h,3,61h,6,64h,6,11h,4,65h,2,55h,5,77h,7

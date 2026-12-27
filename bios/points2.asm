@@ -39,6 +39,7 @@ sg4:	ld de,211
 sg5:	rr l
 	pop hl
 	ret
+	chunk 0
 mapbig:
 	ld (CLOC),bc
 	ld a,e
@@ -58,6 +59,7 @@ pointat:
 	xor a
 	ld (BLK+13),a
 	ret
+	chunk 0
 setbig:
 	push hl
 	push bc
@@ -73,6 +75,7 @@ setbig:
 	pop bc
 	pop hl
 	ret
+	chunk 0
 readbig:
 	push hl
 	push bc
@@ -87,6 +90,7 @@ readbig:
 	pop bc
 	pop hl
 	ret
+	chunk 0
 rightbig:
 	push hl
 	ld hl,(CLOC)
@@ -99,6 +103,7 @@ leftbig:
 rb1:	ld (CLOC),hl
 	pop hl
 	ret
+	chunk 0
 ; Down and up: carry when there's nothing further
 tdownbig:
 	ld a,(CMASK)
@@ -111,6 +116,7 @@ downbig:
 	ld (CMASK),a
 	or a
 	ret
+	chunk 0
 tupbig:
 	ld a,(CMASK)
 	or a
@@ -121,10 +127,6 @@ upbig:
 	dec a
 	ld (CMASK),a
 	or a
-	ret
-; One disk's program calls this address, and goes on with A 0
-	ds 289Fh-$,0FFh
-	xor a
 	ret
 ; HL points to the right
 nsetbig:
@@ -161,6 +163,7 @@ nvbxfl:
 	ld (BLK+6),bc
 	ld (BLK+10),hl
 	jr fillbox
+	chunk 0
 ; BC the lesser of BC and HL, and HL how many there are to the other
 between:
 	or a
@@ -175,6 +178,7 @@ between:
 	sbc hl,bc
 bw1:	inc hl
 	ret
+	chunk 0
 ; And only its sides
 nvbxln:
 	push bc
@@ -239,6 +243,7 @@ upright:
 	ld (BLK+8),hl
 	jp fillbox
 
+	chunk 0
 ; PATWRK's 8 by 8 points at CLOC, in the two colors
 quickly:
 	call pointat
@@ -298,6 +303,7 @@ qk9:	xor a
 	ei
 	ret
 
+	chunk 0
 ; Character A at GRPACX and GRPACY
 grpbig:
 	push hl
@@ -346,6 +352,7 @@ gb9:	pop af
 	pop hl
 	ret
 
+	chunk 0
 ; The pattern of letter A to PATWRK
 letterat:
 	ld l,a

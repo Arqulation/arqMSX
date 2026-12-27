@@ -1,6 +1,7 @@
 ; arqMSX's open BIOS: what an MSX2's main ROM has more than an MSX's
 ; Copyright (c) 2026 Magnominus. SPDX-License-Identifier: GPL-2.0-or-later
 
+	chunk 0
 	include "video2.asm"
 	include "points2.asm"
 
@@ -11,6 +12,7 @@ subrom:
 	call extrom
 	pop ix
 	ret
+	chunk 0
 extrom:
 	push iy
 	ex af,af'
@@ -34,6 +36,7 @@ extrom:
 	ex af,af'
 	pop iy
 	ret
+	chunk 0
 ; Carry on screens 0 to 4
 chknew:
 	ld a,(SCRMOD)
@@ -46,6 +49,7 @@ scalxy2:
 	call chknew
 	jp nc,scalbig
 	jp scalxy
+	chunk 0
 mapxyc2:
 	call chknew
 	jp nc,mapbig
@@ -58,6 +62,7 @@ readc2:
 	call chknew
 	jp nc,readbig
 	jp readc
+	chunk 0
 nsetcx2:
 	call chknew
 	jp nc,nsetbig
@@ -70,6 +75,7 @@ leftc2:
 	call chknew
 	jp nc,leftbig
 	jp leftc
+	chunk 0
 upc2:
 	call chknew
 	jp nc,upbig
@@ -82,6 +88,7 @@ downc2:
 	call chknew
 	jp nc,downbig
 	jp downc
+	chunk 0
 tdownc2:
 	call chknew
 	jp nc,tdownbig
@@ -95,6 +102,7 @@ grpprt2:
 	jp grpprt
 gr2:	pop af
 	jp grpbig
+	chunk 0
 setatr2:
 	push af
 	call chknew
@@ -114,6 +122,7 @@ gtpad2:
 	ld ix,01ADh
 	jp subrom
 
+	chunk 0
 ; Where the character at column H, line L is with 80 columns
 wideadr:
 	ld b,a
@@ -145,6 +154,7 @@ wideadr:
 	pop de
 	ret
 
+	chunk 0
 ; --- Power on
 
 cold2:
@@ -208,9 +218,11 @@ c23:	push hl
 c24:	xor a
 	ld (SCRMOD),a
 	jp iniplt
+	chunk 0
 clockat:
 	push ix
 	ld ix,01F5h
 	jp subrom
 ; Registers 8 to 23
 vdpstart: db 8,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+	endchunk

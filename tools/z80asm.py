@@ -2,7 +2,9 @@
 # Copyright (c) 2026 Magnominus
 # SPDX-License-Identifier: GPL-2.0-or-later
 """z80asm.py IN.asm OUT [NAME=VALUE...]: a small Z80 assembler, which bios/build.sh uses. It knows equ, org, db, dw, ds, if, else,
-endif, include, rept, and phase and dephase for what's copied elsewhere before it runs, and capitals don't matter in names."""
+endif, include, rept, and phase and dephase for what's copied elsewhere before it runs, and capitals don't matter in names.
+hole N leaves everything up to address N free, and each chunk (up to the next one or endchunk) goes where there's room in the
+holes; chunk 0 only below 4000h. Without a hole in the source they stay in order."""
 import sys,re,os
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from z80dis import dis
@@ -39,7 +41,12 @@ if __name__=='__main__':
     pats.sort(key=lambda t:('{d}' not in t[2],t[2].count('(')==0,-len(t[2])))
     src=[]
     def load(f):
-        for l in open(f,encoding='latin1'):
+        text=open(f,encoding='latin1').read()
+        if re.search(r'^\s+local\s*$',text,re.M):     # its short labels, two letters and a number, are its own
+            own=set(re.findall(r'^([a-z]{2}\d+[a-z]?):',text,re.M)); tag='@'+os.path.basename(f).split('.')[0]
+            text=re.sub(r'(?m)^\s+local\s*$','',text)
+            text=re.sub(r'"[^"\n]*"|(?<![fF])\'[^\'\n]\'|;[^\n]*|\b[a-z]{2}\d+[a-z]?\b',lambda m:m[0]+tag if m[0] in own else m[0],text)
+        for l in text.split('\n'):
             q=None; out=''
             for c in l.rstrip():
                 if q: q=None if c==q else q
@@ -87,13 +94,26 @@ if __name__=='__main__':
             elif ch==',' and not d: o.append(c.strip()); c=''; continue
             c+=ch
         return o+[c.strip()]
+    packing=any(l.split()[:1]==['hole'] for _,l in src); place={}; holes=[]; sizes=[]
+    def pack():
+        free=sorted(list(h) for h in holes if h[1]>h[0]); place.clear(); left=0
+        for k in sorted(range(len(sizes)),key=lambda k:(not sizes[k][1],-sizes[k][0])):
+            z,low,what=sizes[k]
+            fit=[h for h in free if h[1]-h[0]>=z and (not low or h[0]+z<=0x4000)]
+            if not fit: left+=z; print('no room for',what,z,file=sys.stderr); place[k]=0x4000; continue
+            h=min(fit,key=lambda h:h[1]-h[0]); place[k]=h[0]; h[0]+=z
+        if left: raise SystemExit('too long by %d bytes'%left)
+        return free
+    far=[]
     for n in range(4):
+        if n and packing: free=pack()
+        holes=[]; sizes=[]; main=None
         last=n==3; pc=0; away=0; out={}; cond=[]; seen=set(); rep=None; i=0; lines=src
         def emit(b):
             global pc
             for v in b: out[(pc+away)&0xffff]=v&255; pc+=1
         def one(f,l):
-            global pc,away
+            global pc,away,main,start
             m=re.match(r'^([A-Za-z_.?@][\w.?@]*)(:|\s|$)(.*)$',l)
             lab=None; rest=l.strip()
             if m: lab,rest=m[1].lower(),m[3].strip()
@@ -105,6 +125,17 @@ if __name__=='__main__':
             if op=='else': cond[-1]=not cond[-1]; return
             if op=='endif': cond.pop(); return
             if not all(cond): return
+            if op=='hole':
+                if main is not None: sizes[-1][0]=pc-start; pc=main; main=None
+                to=ev(arg,pc,last)
+                if last and to<pc: raise SystemExit('%s: %04x is %d too far for %s'%(f,pc,pc-to,l))
+                holes.append((pc,to)); pc=to; return
+            if op in('chunk','endchunk'):
+                if not packing: return
+                if main is None: main=pc
+                else: sizes[-1][0]=pc-start
+                if op=='endchunk': pc=main; main=None; return
+                start=pc=place.get(len(sizes),0x4000); sizes.append([0,arg=='0',f'{f}: chunk {len(sizes)}']); return
             if op=='equ':
                 if lab in seen: raise ValueError(f'{f}: {lab} is there twice')
                 seen.add(lab)
@@ -165,7 +196,7 @@ if __name__=='__main__':
                     elif x=='D': o.append(ev('0'+g['d'],pc,last))
                     elif x=='R':
                         r=v-(pc+len(b))
-                        if last and not -128<=r<=127: raise SystemExit(f'{f}: too far: {l}')
+                        if last and not -128<=r<=127: far.append(f'{f}: too far: {l}'); r=0
                         o.append(r)
                     else: o.append(x)
                 emit(o); return
@@ -181,7 +212,9 @@ if __name__=='__main__':
                     for x in lines[i:j]: one(*x)
                 i=j+1
             else: one(f,l)
-    lo,hi=min(out),max(out)
-    open(sys.argv[2],'wb').write(bytes(out.get(a,0) for a in range(lo,hi+1)))
+    if far: raise SystemExit('\n'.join(far))
+    lo,hi=min(out),max([*out]+[h[1]-1 for h in holes])
+    if packing: print('free: '+' '.join('%04x+%d'%(a,b-a) for a,b in free if b>a)+', %d in all'%sum(b-a for a,b in free))
+    open(sys.argv[2],'wb').write(bytes(out.get(a,255 if packing else 0) for a in range(lo,hi+1)))
     print(os.path.basename(sys.argv[1]),'%04x-%04x'%(lo,hi))
     if os.environ.get('SYMBOLS'): open(os.environ['SYMBOLS'],'w').write(''.join('%s equ %04Xh\n'%(k,v&0xffff) for k,v in sorted(sym.items(),key=lambda t:t[1])))

@@ -7,6 +7,7 @@ set -e
 cd "$(dirname "$0")"
 to=${1:-$(mktemp -d)}
 python3 font.py > font.asm
+python3 bcoef.py > bcoef.asm
 for d in "2 0xDDA9" "1 0xE3BF"; do
 	python3 ../tools/z80asm.py dosslots.asm "$to/dos${d% *}.bin" RES=${d#* } >&2
 	echo "dosrm${d% *}:"
