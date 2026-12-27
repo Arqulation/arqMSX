@@ -3365,6 +3365,66 @@ font:
 	include "main2.asm"
 	endif
 
+	chunk 4000h
+; The Math-Pack's routines are in page 1, and a program that calls one may have its own memory there: those are called here,
+; with the routine's address behind the call. The ROM comes in, and what was there goes back. All registers go both ways
+inpage1:
+	push hl			; room for two addresses
+	push hl
+	push hl
+	push de
+	push af
+	push bc
+	ld hl,12
+	add hl,sp
+	ld e,(hl)
+	inc hl
+	ld d,(hl)
+	ex de,hl
+	ld a,(hl)
+	inc hl
+	ld h,(hl)
+	ld l,a
+	ex de,hl
+	in a,(SLTSEL)
+	ld (hl),a		; the slots now, and whether interrupts are on,
+	ld a,i
+	push af
+	pop bc
+	dec hl
+	ld (hl),c
+	dec hl
+	ld (hl),high ip2	; for this, where the routine goes back to
+	dec hl
+	ld (hl),low ip2
+	dec hl
+	ld (hl),d		; and the routine
+	dec hl
+	ld (hl),e
+	ld a,(EXPTBL)
+	ld h,40h
+	call enaslt
+	pop bc
+	pop af
+	pop de
+	pop hl
+	ret
+	chunk 4000h
+ip2:	ex (sp),hl
+	push af
+	ld a,h
+	out (SLTSEL),a
+	bit 2,l
+	jr z,ip3
+	ei
+ip3:	pop af
+	pop hl
+	ret
+	chunk 4000h
+gfoutb: call inpage1
+	dw foutb
+gfouto: call inpage1
+	dw fouto
 	include "bmathtab.asm"
 	chunk 2680h
 ; What's in the RST 18h

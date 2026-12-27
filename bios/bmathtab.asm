@@ -1,33 +1,47 @@
 ; The Math-Pack's entries, where the MSX2 Technical Handbook's appendix 2 has them. What's behind them is in bmath.asm and
 ; bnumber.asm, wherever there's room
 	hole 268Ch
-	jp decsub
+	call inpage1
+	dw decsub
 	hole 269Ah
-	jp decadd
+	call inpage1
+	dw decadd
 	hole 26FAh
-	jp decnrm
+	call inpage1
+	dw decnrm
 	hole 273Ch
-	jp decrou
+	call inpage1
+	dw decrou
 	hole 27E6h
-	jp decmul
+	call inpage1
+	dw decmul
 	hole 289Fh
-	jp decdiv
+	call inpage1
+	dw decdiv
 	hole 2993h
-	jp cosine
+	call inpage1
+	dw cosine
 	hole 29ACh
-	jp sine
+	call inpage1
+	dw sine
 	hole 29FBh
-	jp tangent
+	call inpage1
+	dw tangent
 	hole 2A14h
-	jp arctan
+	call inpage1
+	dw arctan
 	hole 2A72h
-	jp logarith
+	call inpage1
+	dw logarith
 	hole 2AFFh
-	jp sqroot
+	call inpage1
+	dw sqroot
 	hole 2B4Ah
-	jp expo
+	call inpage1
+	dw expo
 	hole 2BDFh
-	jp random
+	call inpage1
+	dw random
 	hole 2C4Dh
 maf:	ld hl,DAC
 mam:	ld de,ARG
@@ -43,27 +57,37 @@ mmf:	ld de,DAC
 mov8hd:	ex de,hl
 	jr mdh
 	hole 2C6Fh
-	jp xtf
+	call inpage1
+	dw xtf
 	hole 2CC7h
-	jp pha
+	call inpage1
+	dw pha
 	hole 2CCCh
-	jp phf
+	call inpage1
+	dw phf
 	hole 2CDCh
-	jp ppa
+	call inpage1
+	dw ppa
 	hole 2CE1h
-	jp ppf
+	call inpage1
+	dw ppf
 	hole 2D00h		; (a cartridge's music player strays to these four, and takes what's there for notes: 0 is a rest)
 	dw 0
 	hole 2E71h
-	jp signof
+	call inpage1
+	dw signof
 	hole 2E82h
-	jp absfn
+	call inpage1
+	dw absfn
 	hole 2E8Dh
-	jp negfn
+	call inpage1
+	dw negfn
 	hole 2E97h
-	jp sgnfn
+	call inpage1
+	dw sgnfn
 	hole 2EB1h
-	jp pushf
+	call inpage1
+	dw pushf
 	hole 2EBEh
 movfm:	jp mfm4
 movfr:	ld (DAC),bc		; (C is the first of the four)
@@ -102,25 +126,34 @@ vmovaf:	ld hl,ARG
 vmovmf:	ld de,DAC
 	jr vmove
 	hole 2F21h
-	jp fcomp
+	call inpage1
+	dw fcomp
 	hole 2F4Dh
 icomp:	jp icmp
 	hole 2F5Ch
-	jp xdcomp
+	call inpage1
+	dw xdcomp
 	hole 2F8Ah
-	jp frcint
+	call inpage1
+	dw frcint
 	hole 2FB2h
-	jp frcsng
+	call inpage1
+	dw frcsng
 	hole 303Ah
-	jp frcdbl
+	call inpage1
+	dw frcdbl
 	hole 30BEh
-	jp fixer
+	call inpage1
+	dw fixer
 	hole 314Ah
-	jp umult
+	call inpage1
+	dw umult
 	hole 3167h
-	jp isub
+	call inpage1
+	dw isub
 	hole 3172h
-	jp iadd
+	call inpage1
+	dw iadd
 ; These two are what cartridges use: HL times DE, and the remainder of DE by HL
 	hole 3193h
 	push bc
@@ -138,7 +171,8 @@ ml2:	dec a
 	pop bc
 	ret
 	hole 31E6h
-	jp idiv
+	call inpage1
+	dw idiv
 	hole 323Ah
 	ld a,h
 	or l
@@ -185,7 +219,8 @@ negde:	rlca
 	pop hl
 	ret
 	hole 3299h
-	jp fin
+	call inpage1
+	dw fin
 	hole 32B6h
 	dw 0
 	hole 3425h
@@ -194,19 +229,23 @@ negde:	rlca
 	hole 3586h
 	dw 0
 	hole 371Ah
-	jp foutb
+	jp gfoutb
 	hole 371Eh
-	jp fouto
+	jp gfouto
 	hole 3722h
-	jp fouth
+	call inpage1
+	dw fouth
 	hole 37C8h
-	jp power
+	call inpage1
+	dw power
 	hole 37D7h
-	jp power
+	call inpage1
+	dw power
 	hole 37FDh		; (inside it, where there's no more to multiply)
 	ld b,d
 	ld c,e
 	ld hl,1
 	ret
 	hole 383Fh
-	jp intexp
+	call inpage1
+	dw intexp
