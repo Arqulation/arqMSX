@@ -308,16 +308,13 @@ keyint1:
 	ld (STATFL),a
 	call HTIMI		; (nothing more on the stack: some hooks leave by themselves)
 	ei
-	ld hl,(INTCNT)
-	ld a,h
-	or l
-	jr z,ki1
+	ld hl,(INTCNT)		; (it always counts: programs wait by it)
 	dec hl
 	ld a,h
 	or l
 	call z,interval
-ki0:	ld (INTCNT),hl
-ki1:	ld hl,(JIFFY)
+	ld (INTCNT),hl
+	ld hl,(JIFFY)
 	inc hl
 	ld (JIFFY),hl
 	call collided

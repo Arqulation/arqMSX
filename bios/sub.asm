@@ -150,6 +150,9 @@ INRAM	equ 0
 	jp memfile		; 020C
 	jp memcall		; 020F
 	jp renumber		; 0212
+	jp getscreen		; 0215
+	jp startscr		; 0218
+	jp askprompt		; 021B
 
 compare:
 	ld a,h
@@ -923,6 +926,146 @@ ss4:	ld a,(0F406h)		; (LOW)
 ss5:	ld a,e
 	inc c
 	jp wrtclk
+; What SET SCREEN kept: into the work area
+getscreen:
+	ld c,20h
+	call redclk
+	cp 0Ah			; (what's there when it's been written)
+	ret nz
+	inc c
+	call redclk
+	ld b,a
+	inc c
+	call redclk
+	add a,a
+	add a,a
+	add a,a
+	add a,a
+	or b
+	ld b,a
+	ld c,18
+	call wrtvdp
+	ld c,24h
+	call redclk
+	ld b,a
+	inc c
+	call redclk
+	add a,a
+	add a,a
+	add a,a
+	add a,a
+	or b
+	ld b,a
+	call startmode
+	ld hl,0F3AEh		; (LINL40, and LINL32 behind it)
+	jr z,gs1
+	inc hl
+gs1:	ld (hl),b
+	ld hl,0F3E9h		; (FORCLR and the two after it)
+	ld c,26h
+gs2:	call redclk
+	ld (hl),a
+	inc hl
+	inc c
+	ld a,c
+	cp 29h
+	jr nz,gs2
+	call redclk
+	ld e,a
+	rr e			; (the keys' line is BASIC's: see startscr)
+	ld hl,0F3DBh		; (CLIKSW)
+	call gsflag
+	ld hl,0F417h		; (NTMSXP)
+	call gsflag
+	rr e
+	ret nc
+	ld hl,0F401h		; (2400 baud's five to LOW)
+	ld de,0F406h
+	ld bc,5
+	ldir
+	ret
+gsflag:	rr e
+	sbc a,a
+	ld (hl),a
+	ret
+; The screen BASIC starts with: Z for 0, else 1
+startmode:
+	ld c,20h
+	call redclk
+	cp 0Ah
+	jr z,sm1
+	xor a
+	ret
+sm1:	ld c,23h
+	call redclk
+	or a
+	ret
+startscr:
+	call startmode
+	jr nz,ss8
+	ld c,20h
+	call redclk
+	cp 0Ah
+	jr nz,ss9
+ss8:	ld c,29h
+	call redclk
+	rrca
+	jr c,ss9
+	xor a
+	jr ss7
+ss9:	ld a,0FFh
+ss7:	ld (CNSDFG),a
+	call startmode
+	ld ix,6Ch
+	jr z,sm2
+	ld ix,6Fh
+sm2:	ld iy,(EXPTBL-1)
+	call calslt
+	xor a
+	jr showname
+; What SET PROMPT (A 2) or SET TITLE (A 0) kept, on a line. Z when there's none
+askprompt: ld a,2
+showname:
+	ld e,a
+	ld c,30h
+	call redclk
+	cp e
+	jr nz,gn4
+	inc c
+	call redclk
+	ld d,a
+	inc c
+	call redclk
+	or d
+	ret z
+	ld c,30h
+	ld b,6
+gn2:	inc c
+	call redclk
+	ld d,a
+	inc c
+	call redclk
+	add a,a
+	add a,a
+	add a,a
+	add a,a
+	or d
+	call nz,gnout
+	djnz gn2
+	ld a,13
+	call gnout
+	ld a,10
+	call gnout
+	or a
+	ret
+gn4:	xor a
+	ret
+gnout:	push bc
+	ld ix,18h		; OUTDO
+	ld iy,(EXPTBL-1)
+	call calslt
+	pop bc
+	ret
 ; The picture is D to the right and E down, -7 to 8. Carry when that's too far
 setadjust:
 	ld a,d

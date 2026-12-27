@@ -40,8 +40,13 @@ basic:	ld sp,(HIMEM)
 	call nz,HSTKE
 	call scratch
 	call romtext
+	if MSX2
+	ld ix,0218h		; the screen SET SCREEN kept, and SET TITLE's
+	call extrom
+	else
 	call initxt
-	call dspfnk
+	endif
+	call dspfnk0
 	call hellomsg
 	call diskgo
 	jp ready
@@ -251,8 +256,17 @@ ready1:	ld sp,(SAVSTK)
 	call HREADY
 	ei
 	call backtext
-okmain:	ld hl,okmsg
+okmain:
+	if MSX2
+	ld ix,021Bh		; SET PROMPT's
+	call extrom
+	endif
+	ld hl,okmsg
+	if MSX2
+	call z,prtext
+	else
 	call prtext
+	endif
 main1:	ld hl,-1
 	ld (CURLIN),hl
 	ld sp,(SAVSTK)		; (a FOR that's going on still is after STOP and CONT)

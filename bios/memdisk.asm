@@ -563,6 +563,10 @@ mi3:	pop de
 	jr nz,mi5
 	ld a,d
 	ld (MEMBLK),a
+	push de
+	call mslot
+	pop de
+	ld (0FD09h),a		; (whose RAM it is: programs look here)
 	ld hl,0
 	ld b,l
 mi6:	xor a			; nothing in it
@@ -593,6 +597,25 @@ mtest:	ld a,5Ah
 	call poke
 	call peek
 	cp 0A5h
+	ret
+mslot:	in a,(SLTSEL)
+	call mlow
+	ld hl,EXPTBL
+	ld e,d
+	ld d,0
+	add hl,de
+	ld a,(hl)
+	and 80h
+	or e
+	ret p
+	ld b,a
+	ld a,(0FFFFh)
+	cpl
+	call mlow
+	ld a,d
+	add a,a
+	add a,a
+	or b
 	ret
 mgiven:	db " bytes allocated",13,10,0
 mnone:	db "No RAM disk",13,10,0

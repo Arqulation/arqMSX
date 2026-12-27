@@ -196,33 +196,11 @@ c23:	push hl
 	ld b,a
 	ld c,9
 	call wrtvdp
-; Where the picture is, as it's set in the clock's memory: across, then down
-	ld hl,0
-	ld c,20h
-	call clockat
-	cp 0Ah			; (what's there when it's been written)
-	jr nz,c24
-	ld c,21h
-	call clockat
-	ld l,a
-	inc c
-	call clockat
-	add a,a
-	add a,a
-	add a,a
-	add a,a
-	or l
-	ld b,a
-	ld c,18
-	call wrtvdp
-c24:	xor a
+	ld ix,0215h		; what SET SCREEN and SET ADJUST kept
+	call extrom
+	xor a
 	ld (SCRMOD),a
 	jp iniplt
-	chunk 0
-clockat:
-	push ix
-	ld ix,01F5h
-	jp subrom
 ; Registers 8 to 23
 vdpstart: db 8,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
 	endchunk
