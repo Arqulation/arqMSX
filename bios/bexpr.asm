@@ -1202,14 +1202,14 @@ playfn:	call paren
 	cp 4
 	jp nc,fcer
 	ld b,a
+	or a
 	ld a,(MUSICF)
 	jr z,pq2
-	inc b
 pq3:	dec b
 	jr z,pq4
 	rrca
 	jr pq3
-pq4:	rla
+pq4:	and 1
 pq2:	and 7
 	jr z,pq5
 	ld a,255
