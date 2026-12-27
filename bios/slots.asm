@@ -41,6 +41,7 @@ rdsub:
 
 	if INRAM-1
 	include "slotwr.asm"
+	include "callf.asm"
 	endif
 
 calslt:

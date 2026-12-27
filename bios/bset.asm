@@ -424,6 +424,8 @@ alarm:	call chrgot
 
 ; --- COPY with a picture: from the screen, an array or a file, to the screen, an array or a file
 	chunk
+cpoint:	call coord		; a point off the screen is at its edge
+	jp JSCALXY
 copybox:
 	xor a
 	ld (LGOP),a
@@ -432,13 +434,13 @@ copybox:
 	call chrgot
 	cp '('
 	jr nz,cb3
-	call coord
+	call cpoint
 	ld (CPB),bc
 	ld (CPB+2),de
 	call chrgot
 	rst 8
 	db 0F2h			; (-)
-	call coord
+	call cpoint
 	push hl
 	push de
 	ld hl,CPB
@@ -470,7 +472,7 @@ cb5:	rst 8
 	ld a,b
 	cp '('
 	jr nz,cb6
-	call coord
+	call cpoint
 	ld (CPB+4),bc
 	ld (CPB+6),de
 	call pageof

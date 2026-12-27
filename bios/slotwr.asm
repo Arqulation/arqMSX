@@ -1,5 +1,5 @@
-; arqMSX's open BIOS: writing in another slot, and CALLF. Copyright (c) 2026 Magnominus. SPDX-License-Identifier: GPL-2.0-or-later
-; They're on their own for dosslots.asm, which has them below the rest
+; arqMSX's open BIOS: writing in another slot. Copyright (c) 2026 Magnominus. SPDX-License-Identifier: GPL-2.0-or-later
+; It's on its own for dosslots.asm, which has it below the rest
 wrslt:
 	di
 	push de
@@ -39,24 +39,3 @@ wrsub:
 	pop de
 	ret
 	part
-
-callf:
-	ex (sp),hl
-	push af
-	push de
-	ld a,(hl)
-	push af
-	pop iy
-	inc hl
-	ld e,(hl)
-	inc hl
-	ld d,(hl)
-	inc hl
-	push de
-	pop ix
-	pop de
-	pop af
-	ex (sp),hl
-	jp calslt
-	part
-

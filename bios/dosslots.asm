@@ -7,8 +7,9 @@ INRAM	equ 1
 lowrd	equ 3Bh			; (dosub in diskboot.asm)
 lowwr	equ 48h
 	org RES
-; WRSLT and CALLF are first, as hardly a program for MSX-DOS uses them: there are programs that have their stack right below
-; where 38h jumps to. One has it 80h lower, and loads something up to just below that: the more there is here, the better
+; WRSLT is first, as hardly a program for MSX-DOS uses it: there are programs that have their stack right below
+; where 38h jumps to. One has it 80h lower, and loads something up to just below that: the more there is here, the better. And one
+; clears what's below DE00h when there are two drives, while MSX-DOS goes on: CALLF is after the interrupt
 	include "slotwr.asm"
 ; The interrupt. As with the real one no
 ; more than a few registers go on the program's stack, and the rest on one of its own, which is there: some have little
@@ -54,6 +55,7 @@ di1:	push hl
 	ei
 	ret
 	include "slots.asm"
+	include "callf.asm"
 ; What slotsub.asm is for the ROMs. The register is that of the slot that's in page 3: when it's the same one, nothing has
 ; to go, and page 0, which has the rest of this, may be what changes
 subrd:	ld b,a

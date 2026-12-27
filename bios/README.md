@@ -11,7 +11,7 @@ That needs Python 3 only: `tools/z80asm.py` is the assembler.
 | File | |
 |---|---|
 | `main.asm` | the entries at 0000h to 015Bh and all behind them |
-| `slots.asm`, `slotwr.asm`, `video.asm` | the slots and the video chip, of both machines |
+| `slots.asm`, `slotwr.asm`, `callf.asm`, `video.asm` | the slots and the video chip, of both machines |
 | `main2.asm`, `video2.asm`, `points2.asm` | what an MSX2's main ROM has more: its entries, its screens, and drawing on them |
 | `sub.asm`, `kanji.asm`, `memdisk.asm` | an MSX2's sub-ROM, with `PUT KANJI` and the RAM disk |
 | `multi.asm` | screen 3 |
