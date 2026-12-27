@@ -53,6 +53,28 @@ dtimes:	ld a,(DRWSCL)
 	pop bc
 	pop de
 	ret
+; A voice's string, A deep, waits for another
+xpdown:
+	inc (ix+MDEEP)
+	ld c,a
+	add a,a
+	add a,c
+	push ix
+	pop hl
+	ld c,a
+	ld b,0
+	add hl,bc
+	ld bc,MDEEP+1
+	add hl,bc
+	ld a,(ix+MLEFT)
+	ld (hl),a
+	inc hl
+	ld a,(ix+MAT)
+	ld (hl),a
+	inc hl
+	ld a,(ix+MAT+1)
+	ld (hl),a
+	ret
 ; Back to the string that had an X in it: Z when there's none
 xpexit:	ld a,(ix+MDEEP)
 	or a

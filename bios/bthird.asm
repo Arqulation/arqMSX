@@ -28,6 +28,8 @@ power:	call xrom
 	dw xpower
 intexp:	call xrom
 	dw xintexp
+pdown:	call xrom
+	dw xpdown
 pexit:	call xrom
 	dw xpexit
 notelen: call xrom

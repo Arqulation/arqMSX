@@ -241,7 +241,7 @@ ready1:	ld sp,(SAVSTK)
 	call HREADY
 	ei
 	call backtext
-	ld hl,okmsg
+okmain:	ld hl,okmsg
 	call prtext
 main1:	ld hl,-1
 	ld (CURLIN),hl

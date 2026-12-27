@@ -164,7 +164,8 @@ loaded:	ld a,(FRFLAG)
 	cp 2
 	jr z,runit
 	call runc
-	jp ready
+				; (the screen stays as it is, and so do the keys that wait: a program may have typed them)
+	jp okmain
 runit:	xor a
 	ld (NLONLY),a
 	call runc

@@ -1786,25 +1786,7 @@ pexec:	call pname
 	ld a,(ix+MDEEP)
 	cp 5
 	jp nc,omerr
-	inc (ix+MDEEP)
-	ld c,a
-	add a,a
-	add a,c
-	push ix
-	pop hl
-	ld c,a
-	ld b,0
-	add hl,bc
-	ld bc,MDEEP+1
-	add hl,bc
-	ld a,(ix+MLEFT)
-	ld (hl),a
-	inc hl
-	ld a,(ix+MAT)
-	ld (hl),a
-	inc hl
-	ld a,(ix+MAT+1)
-	ld (hl),a
+	call pdown
 	ld b,(ix+MDEEP)
 	ld hl,(DAC+2)
 	call vstring
