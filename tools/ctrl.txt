@@ -1,6 +1,7 @@
 # Disks that stop without Ctrl held at power on and go on with it (msxrun, CTRL=0 and 1)
 025e9752
 04b36c79
+08ce6cfe
 0f3fee47
 1008a5d3
 200d7c23
