@@ -1680,7 +1680,7 @@ gi4:	ld a,(de)
 	djnz gi4
 	pop bc
 	djnz gi2
-	ld hl,QUETAB		; three voices' queues of 128 bytes
+	ld hl,(QUEUES)		; three voices' queues of 128 bytes
 	ld de,VOICAQ
 	ld b,3
 gi3:	xor a
