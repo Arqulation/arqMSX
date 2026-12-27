@@ -73,7 +73,7 @@ ce2:	call chrgot
 	cp ','
 	jr z,ce3
 	cp ')'
-	jr z,ce4
+	jp z,synerr
 	push bc
 	push de
 	call getb
@@ -175,7 +175,7 @@ setstt:	cp 0C5h			; SCREEN
 	cp 'A'
 	jr z,se3
 	cp 'T'
-	jr z,se4
+	jp z,se4
 	call wordis
 	db "P",0
 	cp 'A'
@@ -184,33 +184,55 @@ setstt:	cp 0C5h			; SCREEN
 	db "ROMPT",0
 	call frmevl
 	ld a,2
-	jr se7
+	jp se7
 se1:	rst 10h
 	push hl
 	ld ix,206h
 se1b:	call extrom
 	pop hl
 	ret
-se2:	rst 10h
-	call twonum
+se2:	rst 10h			; (the sound, the loudness: what isn't given stays)
+	jp z,moerr
 	push hl
-	ld a,d
-	dec a
-	cp 4
-	jr nc,sebad
-	ld d,a
-	ld a,e
-	dec a
-	cp 4
-	jr nc,sebad
-	ld e,a
-	ld a,d
+	ld c,2Ah
+	ld ix,1F5h
+	call extrom
+	pop hl
+	ld b,a
+	call chrgot
+	cp ','
+	jr z,sb1
+	call sbnum
 	add a,a
 	add a,a
-	or e
+	ld c,a
+	ld a,b
+	and 3
+	or c
+	ld b,a
+sb1:	push bc
+	call argnext
+	pop bc
+	jr z,sb2
+	jp c,moerr
+	call sbchk
+	ld c,a
+	ld a,b
+	and 0Ch
+	or c
+	ld b,a
+sb2:	ld a,b
+	push hl
 	ld c,2Ah
 	ld ix,1F9h
 	jr se1b
+sbnum:	push bc
+	call getb
+	pop bc
+	ld a,e
+sbchk:	dec a
+	cp 4
+	ret c
 sebad:	jp fcer
 se3:	call wordis
 	db "ADJUST",0
@@ -234,6 +256,9 @@ se3:	call wordis
 	ret
 se4:	call wordis
 	db "TITLE",0
+	call chrgot
+	cp ','
+	jr z,titlec
 	call frmevl
 	xor a
 se7:	push af
@@ -245,20 +270,19 @@ se7:	push af
 	inc hl
 	ld d,(hl)
 	pop hl
-	ld a,1
-	push de
-	push bc
-	call argnext
-	pop bc
-	pop de
-	jr z,se8
-	jr nc,se9
-se8:	ld a,1
-se9:	ld c,a
 	pop af
 	push hl
 	ex de,hl
 	ld ix,203h
+	call extrom
+	pop hl
+; A colour behind it, 1 to 4
+titlec:	call argnext
+	ret z
+	call sbchk
+	push hl
+	ld c,2Bh
+	ld ix,1F9h
 	jp se1b
 ; SET PAGE shown,used
 se5:	inc hl
@@ -270,7 +294,7 @@ se5:	inc hl
 	ld de,(DPPAGE)
 	ld (CPB),de
 	call chrgot
-	jr z,se6
+	jp z,moerr
 	cp ','
 	jr z,se5b
 	call getb
@@ -303,14 +327,6 @@ se6b:	ld de,(CPB)
 	jp chrgot
 se10:	jp fcer			; (PASSWORD)
 
-; Two numbers: D and E
-twonum:	call getb
-	push de
-	call combyt
-	pop bc
-	ld d,c
-	ld e,a
-	ret
 ; What's in the text has to be the word behind the call, which can have tokens. A what follows
 wordis:	call chrgot
 	ex (sp),hl

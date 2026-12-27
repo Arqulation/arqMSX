@@ -378,11 +378,7 @@ sx9:	pop hl
 	chunk
 operand:
 	call chrgot
-	jr nz,op1
-	or a
-	ld e,24
-	jp z,error
-	jp synerr
+	jp z,moerr
 op1:	jp c,opnum
 	call isalpha
 	jr c,opvar

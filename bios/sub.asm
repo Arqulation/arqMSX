@@ -845,19 +845,8 @@ gk5:	ld (hl),a
 	dec d
 	jr nz,gk2
 	ret
-; The title (A 0, and C its colour) or the prompt (A 2): B characters at HL
+; The title (A 0) or the prompt (A 2): B characters at HL
 setname:
-	push af
-	push bc
-	or a
-	jr nz,sn3
-	ld a,c
-	dec a
-	and 3
-	ld c,2Bh
-	call wrtclk
-sn3:	pop bc
-	pop af
 	ld c,30h
 	call wrtclk
 	ld d,6

@@ -103,6 +103,7 @@ operarg:
 	ret z
 	rst 8
 	db ','
+	jp z,moerr
 ; AND, OR, XOR, PSET and PRESET, or with a T in front
 opername:
 	if MSX2
@@ -867,7 +868,7 @@ argnext:
 an1:	ccf
 	ccf
 	ret
-an2:	jp synerr
+an2:	jp moerr
 an3:	or a			; (not Z)
 	scf
 	ret
@@ -889,7 +890,7 @@ cs0:	call chrgot
 	jr z,cs9
 	rst 8
 	db ','
-	jr z,cs9
+	jp z,moerr
 	cp ','
 	jr z,cs2
 cs1:	push bc
