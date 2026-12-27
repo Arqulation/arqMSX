@@ -737,15 +737,20 @@ chput:
 	call nz,eracsr
 	pop bc
 	ld a,b
-	call putch
-	ld a,(CSRSW)
-	or a
-	call nz,dspcsr
-cu1:	pop af
+	call putcsr
+	nop
+	nop
+cu1:	pop af			; (17h behind the hook's return: a cartridge that prints by itself goes on here)
 	pop bc
 	pop de
 	pop hl
 	ret
+	part
+putcsr:	call putch
+	ld a,(CSRSW)
+	or a
+	ret z
+	jp dspcsr
 	part
 
 putch:
@@ -3234,6 +3239,7 @@ cart3:	ld a,c
 	ld hl,SLTATR
 	add hl,de
 	ld (hl),b
+	ld (0F098h),hl		; (above the stack: a cartridge finds its own mark by it, and changes it)
 	pop hl
 	push bc
 	ld a,h
