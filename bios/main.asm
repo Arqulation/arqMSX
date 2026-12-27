@@ -3459,7 +3459,13 @@ outd0:	push af
 	or a
 	jr nz,outd1
 	pop af
-	jp chput
+	call chput
+notecol: push af
+	ld a,(CSRX)
+	dec a
+	ld (TTYPOS),a
+	pop af
+	ret
 outd1:	pop af
 	jp outdlp
 outd2:	pop af

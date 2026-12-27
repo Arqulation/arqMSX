@@ -98,8 +98,7 @@ prstr:	call getypr
 	inc hl
 	ld h,(hl)
 	ld l,a
-	call fits
-	inc b
+	inc b			; (one that's too long for the line goes on in the next, as a number doesn't)
 ps1:	dec b
 	ret z
 	ld a,(hl)
@@ -137,6 +136,7 @@ fits:	call isflio
 	cp (hl)
 	pop hl
 	ret c
+	ret z
 ft1:	jp crlf
 
 ; --- PRINT

@@ -1005,6 +1005,7 @@ lo2b:	rst 18h
 	pop hl
 lo3:	ex (sp),hl
 	call 0C6h
+	call notecol
 	pop hl
 	ret
 beepstt:
