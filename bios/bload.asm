@@ -919,10 +919,8 @@ namestt:
 	call file0
 	call closef
 	call mkfcb
-	push ix
-	pop hl
-	ld de,265+17
-	add hl,de
+	ld c,17
+	call fcbat
 	ex de,hl
 	ld hl,FILNM2
 	call fcbname

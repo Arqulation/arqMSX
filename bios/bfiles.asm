@@ -18,6 +18,8 @@ FREND	equ FRHEAD+3
 FREXE	equ FRHEAD+5
 FROFF	equ PARM1+84
 BDOSF	equ 0F37Dh
+FCBS	equ 0F345h		; a disk's ROM has FCBs for BASIC's files: how many, and where
+FCBASE	equ 0F353h
 XTAPION	equ 0E1h
 XTAPIN	equ 0E4h
 XTAPIOF	equ 0E7h
@@ -312,12 +314,38 @@ fcbdo:	ld e,(ix+1)
 	call bdos
 	or a
 	ret
-; Its FCB, for what's in FRDEV and FILNAM
-mkfcb:	push ix
+; Its FCB, for what's in FRDEV and FILNAM: the disk's ROM has some, 37 bytes each, for the first files. A file without a
+; buffer has its own.
+	chunk
+mkfcb:	ld a,ixh
+	cp (CYFILE)/256
+	jr nz,mk1
+	ld hl,CYFILE+265
+	jr mk4
+mk1:	ld hl,(FILTAB)
+	ld e,(hl)
+	inc hl
+	ld d,(hl)
+	push ix
 	pop hl
+	or a
+	sbc hl,de
 	ld de,265
+	ld a,0FFh
+mk2:	inc a
+	sbc hl,de
+	jr nc,mk2
+	ld hl,FCBS
+	cp (hl)
+	jp nc,badnum
+	ld hl,(FCBASE)
+	ld de,37
+	inc a
+mk3:	dec a
+	jr z,mk4
 	add hl,de
-	ld (ix+1),l
+	jr mk3
+mk4:	ld (ix+1),l
 	ld (ix+2),h
 	ld a,(FRDEV)
 	ld (hl),a

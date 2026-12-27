@@ -89,7 +89,7 @@ init:	call whereami
 	call ctrl
 	call z,single
 	ld hl,(DSKLOW)
-	ld (HIMEM),hl
+	call fcbroom
 	ld a,(ROMSLT)		; SLTWRK says where the drives' part of the work area starts: there's a loader that looks
 	ld l,a
 	and 3
@@ -236,6 +236,16 @@ hookslt:
 	ld hl,SLOTC
 	ld (rtorom2),hl
 	ld (rtoram2),hl
+	ret
+; BASIC's memory ends below HL, and below its files' FCBs, which are where they are on other disks' ROMs
+fcbroom:	ld a,FCBMOST
+	ld (FCBS),a
+	ld de,-37*FCBMOST
+	add hl,de
+	ld (FCBASE),hl
+	ld de,-25
+	add hl,de
+	ld (HIMEM),hl
 	ret
 ; Z with one drive
 onedrv:	ld a,(DRIVES)
@@ -612,7 +622,7 @@ nobasic:
 	push hl
 	ld de,DOSRSL-DOSRLN	; (the disks' own slot code is right below)
 	add hl,de
-	ld (HIMEM),hl
+	call fcbroom
 	pop hl
 	ld de,-28Ch
 	add hl,de

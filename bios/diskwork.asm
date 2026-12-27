@@ -86,7 +86,10 @@ DOSTOP	equ 0F34Bh
 SECBUF	equ 0F34Dh		; pointers to the buffers
 DATBUF	equ 0F34Fh
 DIRBUF	equ 0F351h
-ZERO	equ 0F353h		; (nothing but zeros)
+ZERO	equ 0F35Bh		; (nothing but zeros)
+FCBS	equ 0F345h		; BASIC's files' FCBs: how many, and where
+FCBASE	equ 0F353h
+FCBMOST	equ 7
 DPBLST	equ 0F355h
 INA8	equ 0F365h
 TOROM	equ 0F368h		; the disk's ROM at 4000h, and the RAM

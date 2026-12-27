@@ -129,11 +129,8 @@ dspfnk0:
 	chunk
 setmem:	push de
 	ld hl,(HIMEM)
-	call isdisk		; (with a disk each has an FCB of its too)
 	ld de,-267
-	jr nz,sm0c
-	ld de,-304
-sm0c:	ld a,(MAXFIL)
+	ld a,(MAXFIL)
 	inc a
 sm1c:	add hl,de
 	dec a
@@ -181,11 +178,8 @@ sm3:	ld (hl),e
 	xor a
 	ld (de),a
 	push hl
-	call isdisk
 	ld hl,265
-	jr nz,sm4c
-	ld l,302-256
-sm4c:	add hl,de
+	add hl,de
 	ex de,hl
 	pop hl
 	djnz sm3
