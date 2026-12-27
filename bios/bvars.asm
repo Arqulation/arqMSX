@@ -319,12 +319,25 @@ paintto:	call 129h
 	pop bc
 	jp paintat
 	chunk
+; With SUBFLG 1 it's the whole array of that name: BC where its dimensions' number is, DE its length from there
 ptrnew:	call getname
 	jp c,arrayat
+	ld a,(SUBFLG)
+	dec a
+	jr z,wholearr
 	push hl
 	call findvar
 	call c,makevar
 	pop hl
+	ret
+wholearr:
+	push hl
+	call findarray
+	jp c,fcerr
+	ld b,h
+	ld c,l
+	pop hl
+	xor a
 	ret
 ; BC its name and VALTYP its type, carry when it's an array's. HL behind it, at what follows
 getname:
@@ -857,7 +870,7 @@ dn1c:	rst 10h			; its variables are made now: later they'd move the arrays
 	db ')'
 	jp datastt3
 simplevar:
-	ld a,1
+	ld a,64h
 	ld (SUBFLG),a
 	call ptrnew
 	xor a
