@@ -58,12 +58,7 @@ al2:	push hl
 	ld hl,(LINEX1)
 	call apart
 	pop de			; HL across, DE down
-	ld a,d
-	or e
-	jr nz,al3
-	inc hl
-	jp JNSETCX
-al3:	rst 20h
+	rst 20h
 	jr c,al6
 	call shortof
 al4:	push bc			; BC points, and one down each time HL has DE taken from it too often

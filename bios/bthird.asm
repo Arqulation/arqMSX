@@ -74,6 +74,32 @@ lookup2:
 	ei
 	ret
 	chunk 0
+; An interrupt while BASIC's third part is there: a program's own routine can be in the RAM that it's instead of
+kin:	push bc
+	in a,(SLTSEL)
+	ld b,a
+	ld a,(XSLOTS)
+	xor b
+	and 0CFh		; (it's that only when no other page differs)
+	jr nz,kin1
+	ld a,(XSLOTS)
+	and 30h
+	jr z,kin1
+	or b
+	out (SLTSEL),a
+	call keyint1
+	di
+	in a,(SLTSEL)
+	and 0CFh
+	out (SLTSEL),a
+	pop bc
+	pop af
+	ei
+	ret
+kin1:	pop bc
+	pop af
+	jp keyint1
+	chunk 0
 xrom:	ld (XHL),hl
 	pop hl
 	push af
@@ -91,13 +117,8 @@ xrom:	ld (XHL),hl
 	ld (XSLOTS),a
 	and 0CFh
 	out (SLTSEL),a
-	ld a,(HTIMI)		; (a program's own may be where this ROM is now)
-	cp 0C3h
-	jr z,xrom1
-	cp 0CDh
-	jr z,xrom1
 	ei
-xrom1:	pop af
+	pop af
 	ld hl,xback
 	ex (sp),hl
 	push hl

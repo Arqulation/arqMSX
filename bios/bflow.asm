@@ -532,6 +532,8 @@ on6:	ld (ONELIN),de
 	ret z
 	ld a,(ERRFLG)
 	ld e,a
+	ld hl,(ERRLIN)
+	ld (CURLIN),hl
 	jp error
 resumestt:
 	ld a,(ONEFLG)

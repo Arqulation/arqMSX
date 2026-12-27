@@ -394,7 +394,8 @@ ufield:	ld bc,0
 uf6:	cp '@'
 	jr z,uf2
 	cp '&'
-	jr nz,ufnum
+	jr z,uf3
+	jr ufnum
 uf1:	inc b
 uf1b:	ld a,0FEh
 	or a

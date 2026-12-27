@@ -275,7 +275,12 @@ nmi:
 	call HNMI
 	retn
 
-keyint:
+keyint:	push af
+	in a,(SLTSEL)
+	and 30h
+	jp z,kin
+	pop af
+keyint1:
 	push hl
 	push de
 	push bc
@@ -2526,34 +2531,13 @@ sc7:	pop bc
 	pop hl
 	ret
 ; All eight points of the byte at HL
-allset:	push de
-	push hl
+allset:	push hl
 	call coloradr
-	call rdvrm
-	ld c,a
 	ld a,(ATRBYT)
-	and 0Fh
-	ld e,a
-	xor c
-	and 0Fh
-	xor c			; (the other points' colour, with this one for the rest)
-	ld d,a
-	ld a,c
-	rrca
-	rrca
-	rrca
-	rrca
-	and 0Fh
-	cp e
-	ld b,0FFh
-	jr z,as1
-	inc b
-	ld a,d
-	cp c
-	call nz,wrtvrm
-as1:	pop hl
-	pop de
-	ld a,b
+	and 0Fh			; (nothing's left of the other colour)
+	call wrtvrm
+	pop hl
+	xor a
 	jp wrtvrm
 	chunk 0
 nsetcx:

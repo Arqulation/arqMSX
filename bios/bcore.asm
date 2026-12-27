@@ -118,6 +118,7 @@ sm2c:	pop hl
 	pop hl
 	ld (MEMSIZ),hl
 	inc hl
+	inc hl
 	ld (FILTAB),hl
 	ld a,(MAXFIL)
 	inc a
