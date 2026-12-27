@@ -156,6 +156,8 @@ keysshift:
 	jp 99h
 	hole 11EEh
 	jp 0D5h
+	hole 1240h		; (a program that leaves an address too many on the stack returns to here)
+	ret
 	hole 1253h
 	jp 0D8h
 	hole 1273h
