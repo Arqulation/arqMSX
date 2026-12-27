@@ -378,7 +378,7 @@ ptrget:	xor a
 	endif
 ; All from the start
 	hole 7C76h
-	jp cold
+	jp warm
 	hole 7D2Fh		; for disks' ROMs: the word here is the routine that shows the start-up picture, and behind it's the message
 	dw 6Ch
 	jp hellomsg

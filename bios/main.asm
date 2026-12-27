@@ -2960,14 +2960,27 @@ letter:
 
 ; --- Power on
 
+stkehook:
+	ld a,(HSTKE)
+	cp 0C9h
+	ret z
+	ld hl,(HIMEM)		; (one that stays there puts its stack at HL)
+	ld bc,-2E0h
+	add hl,bc
+	jp HSTKE
 initio:
 	ld a,0Eh
 	out (PPICTL),a
 	call HINIP
 	jp gicini
 
+; From the start once more, for programs: a mark at FD99h stays, by which a cartridge knows that it's the second time
+warm:	ld a,(0FD99h)
+	jr cold1
+cold:	xor a
+cold1:	di
+	ex af,af'
 	if MSX2
-cold:	di
 	xor a
 	out (SLTSEL),a
 	jp xcold		; (with nothing chosen yet the third part's at 8000h)
@@ -3052,9 +3065,7 @@ sl1:	ld h,40h
 	call nextslot
 	jr nz,sl1
 ; Some only set this hook, to be called when all the others have started
-	ld a,(HSTKE)
-	cp 0C9h
-	call nz,HSTKE
+	call stkehook
 	ei
 	ld a,0C9h		; (a disk's start can set it once more: see basic)
 	ld (HSTKE),a

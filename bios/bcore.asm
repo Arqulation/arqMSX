@@ -35,9 +35,7 @@ basic:	ld sp,(HIMEM)
 	xor a
 	ld (XSLOTS),a
 	call basmem
-	ld a,(HSTKE)
-	cp 0C9h
-	call nz,HSTKE
+	call stkehook
 	call scratch
 	call romtext
 	if MSX2

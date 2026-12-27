@@ -3,8 +3,6 @@
 ; while only 16 KB will do
 	if MSX2
 xcold:
-	else
-cold:
 	endif
 	im 1
 	ld a,82h
@@ -97,6 +95,8 @@ cdfound:
 	ld bc,0C7Eh
 	ld (hl),0
 	ldir
+	ex af,af'
+	ld (0FD99h),a
 	ld hl,HOOKS
 	ld de,HOOKS+1
 	ld bc,HOOKEND-HOOKS-1
