@@ -213,6 +213,8 @@ error:	jp errgo
 ready:	jp ready1
 	hole 4173h		; a line at HL + 1 as if it had been typed: there are programs that go here
 	jp mainline
+	hole 4253h		; the program's lines are linked anew: HL is its last byte then
+	jp linkall
 	chunk
 ready1:	ld sp,(SAVSTK)
 	ld a,(EXPTBL)
@@ -411,6 +413,8 @@ fndfrom:
 	ccf
 	ret nc
 	jr fndfrom
+linkall: call links
+	ret
 ; Every line says where the next is
 links:	ld hl,(TXTTAB)
 lk1:	ld e,l

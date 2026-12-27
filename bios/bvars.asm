@@ -112,6 +112,9 @@ makestr:
 	ld (DSCTMP+1),de
 	pop bc
 	ret
+newroom: call makestr
+	ld hl,DSCTMP
+	ret
 strroom:
 	push af
 	call sr1
@@ -307,11 +310,19 @@ gc9:	pop hl
 	ret
 
 ; --- Finding a variable
+	hole 58C1h		; a box, a line and a box's outline: programs in machine code use these
+	jp boxat
+	hole 58FCh
+	jp lineat
+	hole 5912h
+	jp rectat
 ; HL at its name: DE where what it holds is, and VALTYP. HL behind it. It's made when it isn't there
 	hole 5EA4h
 ptrget:	xor a
 	ld (DIMFLG),a
 	jp ptrnew
+	hole 6627h		; room for a string of A characters, in DSCTMP
+	jp newroom
 	hole 67D0h
 	jp frestr
 	hole 73ACh		; the program at TXTTAB runs

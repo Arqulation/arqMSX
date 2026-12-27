@@ -241,6 +241,25 @@ ln5:	call rect
 ln4:	call aline
 ln6:	pop hl
 	ret
+; From machine code: BC and DE one end, GXP and GYP the other, and ATRBYT the colour. HL stays
+boxat:	ld a,2
+	jr lineby
+lineat:	xor a
+	jr lineby
+rectat:	ld a,1
+lineby:	push hl
+	call setxy1
+	ld bc,(GXP)
+	ld de,(GYP)
+	call setxy2
+	pop hl
+	push hl
+	or a
+	jr z,ln4
+	dec a
+	jr z,ln5
+	call fillrect
+	jr ln6
 setxy1:	ld (LINEX1),bc
 	ld (LINEY1),de
 	ret
