@@ -182,6 +182,8 @@ er1:	ld sp,(SAVSTK)
 er2:	xor a
 	ld (ONEFLG),a
 	push de
+	call HERRP
+	call HERRF		; (a program that takes over here still has its own screen)
 	call backtext
 	pop de
 	call saymsg
@@ -264,6 +266,8 @@ en3:	ld (SAVTXT),hl
 	ld (OLDTXT),hl
 en4:	pop af
 	jp z,ready
+	ld hl,breakmsg
+	call HERRF
 	call backtext
 	ld hl,breakmsg
 	call prtext
