@@ -350,6 +350,7 @@ gt5:	ld a,(hl)		; the next line's from this one's end
 	jr gt5
 gt6:	inc hl
 	call fndfrom
+	call nc,fndlin		; (a trap can come between a jump and its line: that's further on then)
 	jr gt7
 gt4:	pop hl
 	call fndlin
