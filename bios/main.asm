@@ -72,7 +72,7 @@ INRAM	equ 0
 	endif
 	jp chgmod
 	jp chgclr
-	db 0
+	db 1			; (a cartridge that plays the first bytes of memory as music has its tempo here: not 0)
 	jp nmi			; 0066
 	jp clrspr
 	jp initxt
@@ -3166,6 +3166,8 @@ usr1:	ld (hl),fcerr and 0FFh
 	call basmem
 	ld sp,0F098h
 	ei
+	halt			; a whole frame without the sprites from before: cartridges look at the video chip's status
+	halt			; to tell an MSX2
 ; Every cartridge's own start
 	call firstslot
 sl1:	ld h,40h
