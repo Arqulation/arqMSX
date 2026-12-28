@@ -938,8 +938,7 @@ fc2:	ld a,(hl)
 	inc hl
 	cp '*'
 	jr z,fc5
-	call upper
-	cp ' '
+	cp ' '			; (small letters stay: the disk doesn't mind, and an open file is another one with them)
 	jr nz,fc3
 	ld c,1
 	jr fc4
