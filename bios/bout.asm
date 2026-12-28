@@ -653,6 +653,13 @@ xi20:	ld a,(DECCNT+1)
 	jr xi25
 xi22:	cp 2
 	jr z,xi26
+	cp 3
+	jr nz,xi23
+	ld a,d
+	cp 7
+	ld a,8
+	jr nc,xi23
+	ld a,4
 xi23:	push af
 	call dbltyp
 	pop af

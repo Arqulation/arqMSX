@@ -44,9 +44,9 @@ fi5:	cp '.'
 	inc c
 	jr z,fi6
 	dec c			; (a second one ends it)
-	jr fi12
+	jp fi12
 fi7:	and 0DFh
-	ld e,4
+	ld e,3			; (E: a double too when there are more than 6 digits)
 	cp 'E'
 	jr z,fi8
 	ld e,8
@@ -65,8 +65,8 @@ fi7:	and 0DFh
 fi9:	inc hl
 	ld a,e
 	ld (DECCNT+1),a
-	jr fi12
-fi8:	push hl			; E and D have a power behind them, or they're a word's
+	jp fi12
+fi8:	push hl			; E and D have a power behind them
 	rst 10h
 	ld b,0
 	cp '+'
@@ -77,10 +77,15 @@ fi8:	push hl			; E and D have a power behind them, or they're a word's
 	jr z,fi11
 	cp 0F2h
 	jr z,fi11
-	call isdigit
-	jr c,fi13
-	pop hl
-	jr fi12
+	bit 3,e			; (E without one is 0, but for ELSE and EQV)
+	jr nz,fi13
+	and 0DFh
+	cp 'L'
+	jr z,fi19
+	cp 'Q'
+	jr nz,fi13
+fi19:	pop hl
+	jp fi12
 fi11:	inc b
 fi10:	rst 10h
 fi13:	ex (sp),hl

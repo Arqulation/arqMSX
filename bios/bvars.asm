@@ -1164,8 +1164,10 @@ swapstt:
 	jp nz,tmerr
 	push hl
 	call findvar
-	jp c,fcer
-	pop hl
+	jr nc,sw4
+	call makevar		; (after the error it is)
+	jp fcer
+sw4:	pop hl
 	jr sw3
 sw2:	call arrayat
 sw3:	pop bc

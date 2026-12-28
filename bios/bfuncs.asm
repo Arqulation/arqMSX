@@ -325,7 +325,7 @@ sq3:	push bc
 ; DAC to the xpower of ARG, both double. Whole powers are multiplied out
 xpower:	ld a,(ARG)
 	or a
-	jr z,mfmone2
+	jp z,mfmone2
 	ld b,a
 	ld a,(DAC)
 	or a
@@ -382,6 +382,9 @@ pw4:	ld hl,HOLD2
 	pop hl
 	bit 7,h
 	ret z
+	ld a,(DAC)		; (one that got too small is too large then)
+	or a
+	jp z,overr
 	jp onedivby
 mfmone2:
 	jp mfmone
