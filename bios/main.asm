@@ -33,11 +33,15 @@ INRAM	equ 0
 	jp callf		; 0030
 	db 0,0,0,0,0
 	jp keyint		; 0038
-	jp initio		; 003B
+	jp qinitio		; 003B (what starts with q: quiet, below)
 	jp inifnk
-	jp disscr
-	jp enascr
+	jp qdisscr
+	jp qenascr
+	if MSX2
+	jp qwrtvdp
+	else
 	jp wrtvdp
+	endif
 	if MSX2
 	jp rdvrm14
 	else
@@ -49,22 +53,23 @@ INRAM	equ 0
 	jp wrtvrm
 	endif
 	if MSX2
-	jp setrd14
+	jp qsetrd
 	else
 	jp setrd
 	endif
-	if MSX2
-	jp setwrt14
-	else
-	jp setwrt
-	endif
+	jp qsetwrt
 	if MSX2
 	jp fil14
 	else
 	jp filvrm
 	endif
+	if MSX2
+	jp qldirmv
+	jp qldirvm
+	else
 	jp ldirmv
 	jp ldirvm
+	endif
 	jp chgmod
 	jp chgclr
 	db 0
@@ -146,7 +151,7 @@ INRAM	equ 0
 	else
 	jp tupc
 	endif
-	jp downcj
+	jp qdownc
 	if MSX2
 	jp tdownc2
 	else
@@ -1611,7 +1616,7 @@ tl2:	ld (CSRY),hl
 ; What's under the cursor and after it in the line moves on by one, or back by one
 ; The key click's bit off
 	if PARTS=0
-	org 0F74h
+	hole 0F74h
 	ld a,0Eh
 	out (PPICTL),a
 	ret
@@ -3033,6 +3038,38 @@ stkehook:
 	ld bc,-2E0h
 	add hl,bc
 	jp HSTKE
+; Programs call the BIOS a byte or two beside an entry, and so run the end of the one before's address as code; on a real
+; MSX that's harmless. These are at addresses where it is so here too
+	if MSX2
+	quiet 4000h
+qdownc:	jp downc2
+	quiet 4000h
+qsetrd:	jp setrd14
+	quiet 4000h
+qsetwrt: jp setwrt14
+	quiet 4000h
+qwrtvdp: jp wrtvdp
+	quiet 4000h
+qldirmv: jp ldirmv
+	quiet 4000h
+qldirvm: jp ldirvm
+	else
+	quiet 4000h
+qdownc:	jp downc
+	quiet 4000h
+qsetwrt: jp setwrt
+	endif
+	quiet 4000h
+qinitio: jp initio
+	quiet 4000h
+qdisscr: jp disscr
+	quiet 4000h
+qenascr: jp enascr
+	if MSX2
+	endchunk
+	else
+	part
+	endif
 initio:
 	ld a,0Eh
 	out (PPICTL),a

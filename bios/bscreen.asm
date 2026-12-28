@@ -581,12 +581,7 @@ drawstt:
 	call frestr
 	ld ix,DVOICE
 	call vstring
-	ld a,(DRWFLG)
-	or a
-	jr nz,dw0
-	ld a,(FORCLR)
-	call JSETATR
-dw0:	xor a
+	xor a			; (in the colour that was last drawn in, or COLOR's when that came after)
 	ld (LGOP),a
 dw1:	ld (DPREF),a
 dw2:	call pchar
@@ -915,6 +910,8 @@ cs3:	pop af
 cs2:	inc de
 	djnz cs0
 cs9:	push hl
+	ld a,(FORCLR)
+	ld (ATRBYT),a
 	ld a,(SCRMOD)
 	call 62h
 	pop hl

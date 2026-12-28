@@ -136,14 +136,6 @@ vmovmf:	ld de,DAC
 	dw fcomp
 	hole 2F4Dh
 icomp:	jp icmp
-; DOWNC, where it is for this address's own sake: a tape's program has its interrupts call 0109h, inside the jump to here,
-; and so runs the two bytes of the address as code. 50h and 2Fh do no harm, and the jump behind them is whole
-downcj:
-	if MSX2
-	jp downc2
-	else
-	jp downc
-	endif
 	hole 2F5Ch
 	call inpage1
 	dw xdcomp

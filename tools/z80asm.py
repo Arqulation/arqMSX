@@ -4,10 +4,12 @@
 """z80asm.py IN.asm OUT [NAME=VALUE...]: a small Z80 assembler, which bios/build.sh uses. It knows equ, org, db, dw, ds, if, else,
 endif, include, rept, and phase and dephase for what's copied elsewhere before it runs, and capitals don't matter in names.
 hole N leaves everything up to address N free, and each chunk (up to the next one or endchunk) goes where there's room in the
-holes; part is a chunk below 2680h where PARTS isn't 0, and jumps between parts can be as far as they like; chunk 0 only below 4000h, chunk N only below N, and none from 8000h on. Without a hole in the source they stay in order."""
+holes; part is a chunk below 2680h where PARTS isn't 0, and jumps between parts can be as far as they like; chunk 0 only below 4000h, chunk N only below N, and none from 8000h on; quiet N is a chunk N
+at an address whose two bytes are instructions that change no more than A and the flags. Without a hole in the source they stay in order."""
 import sys,re,os
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from z80dis import dis
+QUIET={0,7,15,23,31,39,47,55,63,60,61,64,73,82,91,100,109,127,*(b for b in range(120,192) if b&7!=6)}
 T={}   # text with N/NN/R/D holes -> bytes with holes
 def add(pre,post):
     m=bytes(pre)+bytes(post)+bytes(65536-len(pre)-len(post))
@@ -97,8 +99,12 @@ if __name__=='__main__':
     packing=any(l.split()[:1]==['hole'] for _,l in src); place={}; holes=[]; sizes=[]
     def pack():
         free=sorted(list(h) for h in holes if h[1]>h[0] and h[0]<0x8000); place.clear(); left=0
-        for k in sorted(range(len(sizes)),key=lambda k:(sizes[k][1],-sizes[k][0])):
-            z,low,what=sizes[k]
+        for k in sorted(range(len(sizes)),key=lambda k:(sizes[k][3],sizes[k][1],-sizes[k][0])):
+            z,low,what,quiet=sizes[k]
+            if quiet:
+                at=min(((min(a-h[0],h[1]-z-a),a,h) for h in free for a in range(h[0],min(h[1],low)-z+1) if a&255 in QUIET and a>>8 in QUIET),default=None)
+                if not at: left+=z; print('no quiet room for',what,file=sys.stderr); place[k]=0x4000; continue
+                _,a,h=at; place[k]=a; free.append([a+z,h[1]]); h[1]=a; free.sort(); continue
             fit=[h for h in free if h[1]-h[0]>=z and h[0]+z<=low]
             if not fit: left+=z; print('no room for',what,z,file=sys.stderr); place[k]=0x4000; continue
             h=min(fit,key=lambda h:h[1]-h[0]); place[k]=h[0]; h[0]+=z
@@ -135,12 +141,12 @@ if __name__=='__main__':
             if op=='part':
                 if not sym.get('parts'): return
                 op,arg='chunk','2680h'
-            if op in('chunk','endchunk'):
+            if op in('chunk','quiet','endchunk'):
                 if not packing: return
                 if main is None: main=pc
                 else: sizes[-1][0]=pc-start
                 if op=='endchunk': pc=main; main=None; return
-                start=pc=place.get(len(sizes),0x4000); sizes.append([0,ev(arg,pc,last) or 0x4000 if arg else 0x8000,f'{f}: chunk {len(sizes)}']); return
+                start=pc=place.get(len(sizes),0x4000); sizes.append([0,ev(arg,pc,last) or 0x4000 if arg else 0x8000,f'{f}: chunk {len(sizes)}',op=='quiet']); return
             if op=='equ':
                 if lab in seen: raise ValueError(f'{f}: {lab} is there twice')
                 seen.add(lab)

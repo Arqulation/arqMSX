@@ -40,6 +40,7 @@
 //   TYPED=file      what's in it is typed, from frame 500 or TYPEAT on, a line at a time as each is taken
 //   PRINTED=file    keeps what goes to the printer
 //   TEXT=1          the screen's letters at the end, on screens 0 and 1
+//   LATE=n          holds the processor for n clocks of the crystal after frame 10: another moment for all that depends on one
 //   STATES=1        saves and loads a state every 60 frames, through a machine filled with other bytes
 #include "msx/msx.h"
 
@@ -512,6 +513,9 @@ int main(int argc, char** argv) {
 			}
 			msxPoke(&msx, -1, 0xF3F8, to);
 			msxPoke(&msx, -1, 0xF3F9, to < 0x18 ? 0xFC : 0xFB);
+		}
+		if (frame == 10 && getenv("LATE")) {
+			msx.m.clock += atoi(getenv("LATE"));
 		}
 		msxRunFrame(&msx);
 		if (printed) {
