@@ -2635,14 +2635,14 @@ setc:
 	call coloradr
 	call rdvrm
 	push af
+	and 0Fh			; (first, so a colour that both are clears the point)
+	cp e
+	jr z,sc2
+	pop af
+	push af
 	and 0F0h
 	cp d
 	jr z,sc1
-	pop af
-	push af
-	and 0Fh
-	cp e
-	jr z,sc2
 ; Neither colour's: the point's own, and what has the bit as it is there changes with it
 	ld a,c
 	or b

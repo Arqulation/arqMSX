@@ -161,8 +161,10 @@ INRAM	equ 0
 	jp noscroll		; 0224
 	jp modeset		; 0227
 	jp setscroll		; 022A
-	jp spanbig		; 022D
-	jp spanlbig		; 0230
+	jp paintall		; 022D
+	ret			; 0230
+	nop
+	nop
 	ld hl,0			; 0233: itself to 8000h
 	ld de,8000h
 	ld bc,4000h

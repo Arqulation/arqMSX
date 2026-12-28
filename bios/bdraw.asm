@@ -615,6 +615,9 @@ xi1:	push bc
 	djnz xi1
 	xor a
 	ld (LGOP),a
+	if MSX2
+	ld (LGKEPT),a
+	endif
 	jr xcircle
 cwork:	dw 0FCB3h,CR,0FCB7h,CX,0FCB9h,CY,0F931h,CASP,0F936h,CN,0F93Fh,CFROM,0F933h,CTO
 xcircle:	ld hl,(CR)
@@ -702,18 +705,20 @@ ei5:	ex de,hl
 ei6:	pop bc
 	push bc
 	call place
-	call onepoint
 	ld hl,(CFROM)		; (when it ends where it starts, only that one counts)
 	call ishere
 	ld a,(CLINE)
 	jr z,ei8
 	ld hl,(CTO)
 	call ishere
-	jr nz,ei7
+	jr nz,ei9
 	ld a,(CLINE)
 	rrca
 ei8:	rrca
-	call c,spoke
+	jr nc,ei9
+	call spoke
+	jr ei7
+ei9:	call onepoint
 ei7:	pop bc
 	inc b
 	ld a,b
@@ -784,39 +789,55 @@ ishere:	push de
 	pop de
 	ret
 ; A line from the middle to this point
-spoke:	call setxy2
+spoke:
+	if MSX2
+	call lgback		; (it's a line like LINE's, with the operation that was last given)
+	endif
+	call setxy2
 	ld bc,(CX)
 	ld de,(CY)
 	call setxy1
+	if MSX2
+	call xaline
+	xor a
+	ld (LGOP),a
+	ret
+	else
 	jp xaline
+	endif
 
 ; --- What PAINT needs
 PINV	equ PARM1+58
-; The free points around the one at BC, DE are painted: PX has the first and PRUN how many. Z when it's not free itself
+; The points around the one at BC, DE up to the border's colour are painted: PX has the first and PRUN how many. Z when they were already
 xpaintrun:
 	ld (PX),bc
-	ld a,(SCRMOD)
-	cp 6
-	jr nz,xp1
-	ld hl,(PBORD)		; (its points have two bits)
-	ld a,h
-	and 3
-	ld h,a
-	ld a,l
-	and 3
-	ld l,a
-	ld (PBORD),hl
-xp1:
-	call xpmap
 	push de
-	call xwidth
+	call xpmap
+	call xbits
+	jr c,xp3
+	ld hl,(PKNOWN+2)
+	or a
+	sbc hl,bc
+	jr nz,xp1a
+	ld a,(PKNOWN+4)
+	cp e
+	jr z,xp1b
+xp1a:	ld hl,0
+	ld (PKNOWN),hl
+xp1b:	ld h,b
+	ld l,c
+	call prow
+	jr xp4
+xp3:	ld a,(PCOL)		; (there it's always the paint's colour that ends it)
+	ld (PBORD),a
+	ld hl,256
 	or a
 	sbc hl,bc
 	ex de,hl
 	call xspan
-	pop de
-	ret z
+	jr z,xp4
 	ld (PRUN),hl
+	pop de
 	push de
 	call xpmap
 	ld de,(PX)
@@ -826,17 +847,35 @@ xp1:
 	or a
 	sbc hl,de
 	ld (PX),hl
-	ld b,h
-	ld c,l
 	ld hl,(PRUN)
 	add hl,de
 	ld (PRUN),hl
+	or 1
+xp4:	ld hl,0
+	ld (PKNOWN),hl
 	pop de
+	ret z
+	push de
+	ld hl,PNOWX
+	ld de,PLASTX
+	ld bc,5
+	ldir
+	pop de
+	ld hl,(PX)
+	ld (PNOWX),hl
+	ld bc,(PRUN)
+	add hl,bc
+	ld (PNOWX+2),hl
+	ld a,e
+	ld (PNOWX+4),a
+	ld bc,(PX)
 	call xpmap
+	ld hl,(PRUN)
 	call JNSETCX
 	or 1
 	ret
-xpmap:	push hl
+xpmap:	ld (PLINEY),de
+	push hl
 	push de
 	push bc
 	call JMAPXYC
@@ -876,38 +915,43 @@ xbits:	ld a,(SCRMOD)
 	ret
 xb1:	scf
 	ret
-; From where the graphics cursor is, HL gets how many points to the right are like the first, DE at most, and NZ when
-; they're free: neither the border's colour nor the paint's. The cursor's behind them. BC stays
+; From where the graphics cursor is, which is point BC, HL gets how many points to the right are like the first, DE at most, and NZ
+; when PAINT has to go there: see paintrow.asm. BC stays
 xspan:
-	if MSX2
-	call bigscreen
-	ld ix,022Dh
-	jp nc,extrom
-	endif
-	push bc
 	call xbits
-	jr c,xs5
-	call xfree
-	push af
-	ld b,0
-	jr z,xs1
-	inc b
-xs1:	ld hl,0
-xs2:	inc hl
-	dec de
-	call xright
-	ld a,d
-	or e
-	jr z,xs4
-	call xfree
-	ld a,0
-	jr z,xs3
-	inc a
-xs3:	cp b
-	jr z,xs2
-xs4:	pop af
-	pop bc
+	jr c,xs0
+	ld a,(PLASTY)		; the line this one was painted from has nothing to do where it's painted itself
+	ld hl,PLINEY
+	cp (hl)
+	jr nz,xn1
+	ld hl,(PLASTX)
+	or a
+	sbc hl,bc
+	jr z,xn0
+	jr nc,xn1
+xn0:	ld h,b
+	ld l,c
+	add hl,de
+	push de
+	ex de,hl
+	ld hl,(PLASTE)
+	or a
+	sbc hl,de
+	pop hl
+	jr nc,xn3
+	ex de,hl
+xn1:	ld h,b
+	ld l,c
+	call pspan
+	ret z
+	ld (PKNOWN+2),bc
+	ld a,(PLINEY)
+	ld (PKNOWN+4),a
+	or 1
 	ret
+xn3:	xor a
+	ret
+xs0:	push bc
 xs5:	push de
 	xor a
 	ld (PINV),a
@@ -970,46 +1014,53 @@ xs9:	ld a,c
 	ret
 xs10:	or a
 	ret
-xright:	push hl
+PLINEY	equ PARM1+61
+PLASTX	equ PARM1+68		; where the line before the last that was painted starts and ends, and which it is
+PLASTE	equ PARM1+70
+PLASTY	equ PARM1+72
+PNOWX	equ PARM1+73		; and the last one
+pwide	equ xwidth
+pread:	push hl
 	push de
 	push bc
-	call JRIGHTC
+	ld b,h
+	ld c,l
+	ld de,(PLINEY)
+	call JMAPXYC
+	call JREADC
 	pop bc
 	pop de
 	pop hl
 	ret
-xfree:	push hl
-	call JREADC
-	ld hl,PBORD
-	cp (hl)
-	jr z,xf1
+pfind:	push de
+	ld e,a
+	bit 2,b
+	jr nz,xf4
+xf1:	bit 6,l			; (there are 64)
+	jr nz,xf3
+	call pread
+	sub e
+	jr z,xf2
+	ld a,2
+xf2:	cp b
+	jr z,xf3
 	inc hl
-	cp (hl)
-xf1:	pop hl
+	jr xf1
+xf3:	pop de
 	ret
-; HL gets how many free points there are on the left of the cursor's, DE at most
+xf4:	call pread
+	cp e
+	jr z,xf5
+	ld a,l
+	or a
+	jr z,xf3
+	dec hl
+	jr xf4
+xf5:	inc hl
+	jr xf3
+	include "paintrow.asm"
+; On screens 2 and 4 HL gets how many free points there are on the left of the cursor's, DE at most
 xspanl:
-	if MSX2
-	call bigscreen
-	ld ix,0230h
-	jp nc,extrom
-	endif
-	call xbits
-	jr c,xl4
-	ld hl,0
-xl1:	ld a,d
-	or e
-	ret z
-	push hl
-	push de
-	call JLEFTC
-	call xfree
-	pop de
-	pop hl
-	ret z
-	inc hl
-	dec de
-	jr xl1
 xl4:	push de
 	xor a
 	ld (PINV),a

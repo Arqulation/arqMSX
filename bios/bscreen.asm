@@ -30,6 +30,7 @@ DRWANG	equ 0FCBDh
 GXP	equ 0FCB3h
 GYP	equ 0FCB5h
 LGOP	equ 0FB02h
+LGKEPT	equ PARM1+47
 
 ; --- Where: (x,y), or STEP(x,y) from the last one. BC and DE, which are the last one from then on
 	chunk
@@ -315,7 +316,7 @@ CTALL	equ PARM1+38		; not 0 when that's x
 CPX	equ PARM1+40		; the point it's at
 CPY	equ PARM1+42
 CDIFF	equ PARM1+44
-CLINE	equ PARM1+46		; bits 0 and 1: a line from the middle to its start and its end
+CLINE	equ PARM1+46		; (a byte) bits 0 and 1: a line from the middle to its start and its end
 CAT	equ PARM1+48
 	chunk
 circlestt:
@@ -377,14 +378,25 @@ ci6:	call chrgot
 	jp nz,synerr
 	push hl
 	call circle
+	if MSX2
+	jp pa9
+lgback:	ld a,(LGKEPT)
+	ld (LGOP),a
+	ret
+	else
 	pop hl
 	ret
+	endif
 circin:	push hl
 	call circle2
 	pop hl
 	ret
 colorarg1:
 	ld e,a
+	if MSX2
+	ld a,(LGOP)		; (it's back after the statement)
+	ld (LGKEPT),a
+	endif
 	xor a
 	ld (LGOP),a
 	call chrgot
@@ -456,8 +468,21 @@ paint1:	ld a,(ATRBYT)
 	ld (PCOL),a
 	ld hl,(STREND)
 	ld (PTOP),hl
+	ld a,255		; (no line's been painted yet)
+	ld (PARM1+67),a
+	ld (PARM1+72),a
+	ld (PARM1+77),a
 	call JSCALXY
 	jp nc,fcer
+	if MSX2
+	call chknew
+	jr c,pt1
+	ld ix,022Dh		; (the sub-ROM does all of it there)
+	call extrom
+	jp c,omerr
+	jp pa9
+pt1:
+	endif
 	call pnew
 	jp panext
 paintat:
@@ -505,7 +530,11 @@ panext:	ld hl,(PTOP)
 	jr nc,pa8
 	pop de
 pa9:	pop hl
+	if MSX2
+	jp lgback
+	else
 	ret
+	endif
 pa8:	pop de
 	jr panext
 	chunk
