@@ -907,13 +907,16 @@ colorstt:
 	cp 0C7h
 	jp z,colorspr
 	endif
-	ld de,FORCLR
+	ld de,(FORCLR)		; all of them are read first: none changes when there's an error
+	ld a,(FORCLR+2)
+	ld c,a
 	ld b,3
+	ld a,(hl)
 	cp ','
 	jr z,cs2
 	jr cs1
 cs0:	call chrgot
-	jr z,cs9
+	jr z,cs2
 	rst 8
 	db ','
 	jp z,moerr
@@ -926,10 +929,15 @@ cs1:	push bc
 	pop bc
 	call colorof
 	jp c,fcer
-	ld (de),a
-cs2:	inc de
+	ld e,a
+cs2:	ld a,e			; (the next one is in E)
+	ld e,d
+	ld d,c
+	ld c,a
 	djnz cs0
-cs9:	push hl
+	ld (FORCLR),de
+	ld (FORCLR+2),a
+	push hl
 	ld a,(FORCLR)
 	ld (ATRBYT),a
 	ld a,(SCRMOD)
