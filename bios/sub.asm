@@ -997,20 +997,24 @@ startmode:
 	call redclk
 	cp 0Ah
 	jr z,sm1
-	xor a
+	ld a,(EXPTBL)
+	ld hl,2Ch
+	call rdslt
+	ei
+	and 0F0h		; in Japan it's 1
+	sub 10h
+	sbc a,a
 	ret
 sm1:	ld c,23h
 	call redclk
 	or a
 	ret
 startscr:
-	call startmode
-	jr nz,ss8
 	ld c,20h
 	call redclk
 	cp 0Ah
 	jr nz,ss9
-ss8:	ld c,29h
+	ld c,29h
 	call redclk
 	rrca
 	jr c,ss9

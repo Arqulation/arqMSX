@@ -106,6 +106,14 @@ cdfound:
 	ld de,RDPRIM
 	ld bc,workend-workinit
 	ldir
+	ld a,(2Ch)
+	and 0F0h
+	jr nz,cd8
+	ld a,39			; (in Japan)
+	ld (LINL40),a
+	ld a,7
+	ld (BDRCLR),a
+cd8:
 	pop bc
 	pop de
 ; Which primary slots have others in them

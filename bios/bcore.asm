@@ -47,7 +47,12 @@ basic:	ld sp,(HIMEM)
 	call extrom
 	call dspfnk0
 	else
-	call initxt
+	ld a,(2Ch)
+	and 0F0h
+	push af
+	call nz,initxt
+	pop af
+	call z,init32		; (in Japan)
 	call dspfnk
 	endif
 	call hellomsg
