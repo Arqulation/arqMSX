@@ -45,6 +45,7 @@
 //   TEXT=1          the screen's letters at the end, on screens 0 and 1
 //   LATE=n          holds the processor for n clocks of the crystal after frame 10: another moment for all that depends on one
 //   ERRS=1          BASIC's errors as they come: the frame, the number and the line
+//   ERRDUMP=n       at BASIC's error n what the processor sees and a turbo R's memory go to stderr, and that's the end
 //   STATES=1        saves and loads a state every 60 frames, through a machine filled with other bytes
 #include "msx/msx.h"
 
@@ -599,6 +600,13 @@ int main(int argc, char** argv) {
 				printf("error %d in %d at frame %d, %d bytes free\n", now >> 16, now & 0xFFFF, frame,
 					(msxPeek(&msx, 0xF674) | msxPeek(&msx, 0xF675) << 8) - (msxPeek(&msx, 0xF6C6) | msxPeek(&msx, 0xF6C7) << 8));
 				before = now;
+				if (getenv("ERRDUMP") && now >> 16 == atoi(getenv("ERRDUMP"))) {
+					for (int i = 0; i < 0x10000; i++) {
+						fputc(msxPeek(&msx, (uint16_t) i), stderr);
+					}
+					fwrite(msx.t.ram, 1, sizeof(msx.t.ram), stderr);
+					break;
+				}
 			}
 		}
 		if (printed) {

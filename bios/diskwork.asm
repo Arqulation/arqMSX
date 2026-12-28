@@ -39,7 +39,7 @@ FRECO	equ FCB+32
 FRAND	equ FCB+33
 BSDIRT	equ 0F2DDh
 FNDE	equ 0F2DEh		; what a function was called with
-FNHL	equ 0F2E0h
+FNHL	equ 0F22Dh		; (F2E0h is free: a music driver writes there from its interrupt)
 FNSP	equ 0F2E2h
 NAME	equ 0F2E4h		; what's looked for, in capitals
 NAMDRV	equ 0F2EFh
