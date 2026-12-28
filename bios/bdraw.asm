@@ -327,38 +327,30 @@ bigscreen:
 	cp 5
 	ret
 xaline:	call clamped
-aline2:	ld bc,(LINEX2)		; from the left to the right
-	ld hl,(LINEX1)
-	or a
-	sbc hl,bc
-	jr z,al1
-	jr c,al1
-	ld hl,(LINEX1)
-	ld (LINEX1),bc
-	ld (LINEX2),hl
+aline2:
+; Downwards, or from the second end when it's level. The order of the points decides on what colours they share
 	ld hl,(LINEY1)
 	ld de,(LINEY2)
-	ld (LINEY1),de
-	ld (LINEY2),hl
-al1:
+	rst 20h
+	call c,lswap
 	if MSX2
 	call bigscreen
 	jp nc,bigline
+	ld de,(LINEY2)
 	endif
-	ld bc,(LINEX1)
-	ld de,(LINEY1)
-	call JMAPXYC
-	ld bc,(LINEY2)
-	ld hl,(LINEY1)
-	call apart
-	ld ix,JDOWNC
-	jr nc,al2
-	ld ix,JUPC
-al2:	push hl
 	ld bc,(LINEX2)
-	ld hl,(LINEX1)
+	call JMAPXYC
+	ld bc,(LINEY1)
+	ld hl,(LINEY2)
 	call apart
-	pop de			; HL across, DE down
+	push hl
+	ld bc,(LINEX1)
+	ld hl,(LINEX2)
+	call apart
+	ld ix,JRIGHTC
+	jr nc,al2
+	ld ix,JLEFTC
+al2:	pop de			; HL across, DE down
 	rst 20h
 	jr c,al6
 	call shortof
@@ -373,10 +365,8 @@ al4:	push bc			; BC points, and one down each time HL has DE taken from it too o
 	jr nc,al5
 	ld bc,(LINEX1)
 	add hl,bc
-	call jpix2
-al5:	push hl
-	call JRIGHTC
-	pop hl
+	call jdown
+al5:	call jpix2
 	pop bc
 	dec bc
 	ld a,b
@@ -396,22 +386,37 @@ al7:	push bc
 	jr nc,al8
 	ld bc,(LINEX1)
 	add hl,bc
-	push hl
-	call JRIGHTC
-	pop hl
-al8:	call jpix2
+	call jpix2
+al8:	call jdown
 	pop bc
 	dec bc
 	ld a,b
 	or c
 	jr nz,al7
 	ret
-; The longer way, HL, is how many points there are, and half of it what it starts with
+lswap:	ld hl,(LINEX1)
+	ld de,(LINEX2)
+	ld (LINEX1),de
+	ld (LINEX2),hl
+	ld hl,(LINEY1)
+	ld de,(LINEY2)
+	ld (LINEY1),de
+	ld (LINEY2),hl
+	ex de,hl
+	ret
+jdown:	push hl
+	push de
+	call JDOWNC
+	pop de
+	pop hl
+	ret
+; The longer way, HL, is how many points there are, and half of it less one what it starts with
 shortof:
 	ld (LINEX1),hl
 	ld b,h
 	ld c,l
 	inc bc
+	dec hl
 	srl h
 	rr l
 	ret
@@ -446,12 +451,12 @@ rc1:
 	ld (LINEY1),hl
 	call aline2		; the bottom
 	call rcback
-	ld hl,(LINEX1)
-	ld (LINEX2),hl
-	call aline2
-	call rcback
 	ld hl,(LINEX2)
 	ld (LINEX1),hl
+	call aline2
+	call rcback
+	ld hl,(LINEX1)
+	ld (LINEX2),hl
 	call aline2
 	pop hl
 	pop hl
@@ -481,21 +486,23 @@ rcback:	ld hl,2
 	ld (LINEX1),de
 	ret
 	if MSX2
-; The video chip's own line, from the left to the right
+; The video chip's own line
 bigline:
-	ld hl,(LINEX1)
+	ld hl,(LINEX2)
 	ld (BLK+4),hl
-	ld bc,(LINEX2)
+	ld bc,(LINEX1)
 	call apart
 	push hl
-	ld hl,(LINEY1)
+	sbc a,a
+	and 4			; to the left
+	ld c,a
+	push bc
+	ld hl,(LINEY2)
 	ld (BLK+6),hl
-	ld bc,(LINEY2)
+	ld bc,(LINEY1)
 	call apart
-	ld c,0
-	jr nc,bl1
-	ld c,8			; up
-bl1:	pop de			; HL down, DE across
+	pop bc
+	pop de			; HL down, DE across
 	rst 20h
 	jr c,bl2
 	inc c			; more down than across
@@ -619,12 +626,11 @@ xcircle:	ld hl,(CR)
 	ld (CDIFF),hl
 	ld hl,0
 	ld (CPY),hl
-cc1:	ld hl,(CPX)
-	ld de,(CPY)
-	or a
-	sbc hl,de
-	jp m,cc9
-	call eight
+cc1:	call eight
+	ld de,(CPX)		; (the one past the diagonal is still drawn)
+	ld hl,(CPY)
+	rst 20h
+	ret nc
 	ld hl,(CPY)
 	inc hl
 	ld (CPY),hl
@@ -646,16 +652,6 @@ cc1:	ld hl,(CPX)
 cc2:	add hl,de
 	ld (CDIFF),hl
 	jr cc1
-cc9:	ld a,(CLINE)
-	rrca
-	push af
-	ld hl,(CFROM)
-	call c,spoke
-	pop af
-	rrca
-	ld hl,(CTO)
-	call c,spoke
-	ret
 ; The points of all eighths
 eight:	ld b,0
 ei1:	push bc
@@ -677,6 +673,7 @@ ei3:	ld hl,(CPY)
 	jr z,ei4
 	call minushl
 ei4:	add hl,de
+	ld (CAT),hl
 	ex de,hl
 	ld hl,(CFROM)
 	ld bc,(CTO)
@@ -706,6 +703,17 @@ ei6:	pop bc
 	push bc
 	call place
 	call onepoint
+	ld hl,(CFROM)		; (when it ends where it starts, only that one counts)
+	call ishere
+	ld a,(CLINE)
+	jr z,ei8
+	ld hl,(CTO)
+	call ishere
+	jr nz,ei7
+	ld a,(CLINE)
+	rrca
+ei8:	rrca
+	call c,spoke
 ei7:	pop bc
 	inc b
 	ld a,b
@@ -770,69 +778,17 @@ as1:	pop af
 	call nz,minushl
 	pop de
 	ret
-; A line from the middle to the point that's HL round
-spoke:	call hltodac
-	call maf
-	ld hl,(CN)
-	add hl,hl
-	add hl,hl
-	add hl,hl
-	ld a,h
-	or l
-	ret z
-	push hl
-	call mfa
-	ld hl,HOLD
-	call mmf
-	pop hl
-	call hltodac
-	call maf
-	ld hl,HOLD
-	call mfm
-	call decdiv
-	ld hl,twopi
-	call timesc
-	call pushdac
-	call xsine
-	call radius
-	call minushl
-	ld (CAT),hl
-	ld hl,DAC
-	call popto
-	call xcosine
-	call radius
-	ex de,hl
-	ld hl,(CAT)
-	ld a,(CTALL)
-	or a
-	jr z,sp1
-	ex de,hl
-	call aspect
-	ex de,hl
-	jr sp2
-sp1:	call aspect
-sp2:	call pl4
-	call setxy2
+ishere:	push de
+	ld de,(CAT)
+	rst 20h
+	pop de
+	ret
+; A line from the middle to this point
+spoke:	call setxy2
 	ld bc,(CX)
 	ld de,(CY)
 	call setxy1
 	jp xaline
-radius:	call maf
-	ld hl,(CR)
-	call hltodac
-	call decmul
-	ld hl,DAC
-	ld a,(hl)
-	push af
-	res 7,(hl)
-	ld hl,half5
-	call plusc
-	call frcint
-	pop af
-	rla
-	jp c,minushl
-	ret
-twopi:	db 65,62h,83h,18h,53h,07h,17h,96h
 
 ; --- What PAINT needs
 PINV	equ PARM1+58

@@ -298,6 +298,17 @@ plain:
 	ld c,11
 	call wrtvdp
 	call noscroll
+	ld a,(SCRMOD)		; (a circle's shape: screens 6 and 7 have points of half the width)
+	sub 6
+	cp 2
+	ld hl,100h
+	ld d,h
+	ld e,l
+	jr nc,pn1
+	inc h
+	ld de,80h
+pn1:	ld (ASPCT1),hl
+	ld (ASPCT2),de
 	xor a
 	call setlines
 	pop de
@@ -531,6 +542,9 @@ nm1:	push bc
 	ld hl,tables
 	add hl,de
 	call usetabs
+	ld a,(SCRMOD)
+	cp 4
+	call z,allnames
 	call clsany
 	call hidespr2
 	call chgclr

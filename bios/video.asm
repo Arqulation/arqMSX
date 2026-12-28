@@ -309,6 +309,9 @@ inigrp:
 	endif
 	ld hl,GRPNAM
 	call usetabs
+	if INSUB
+	call allnames
+	else
 	ld hl,(GRPNAM)
 	call setwrt
 	ld b,3
@@ -318,12 +321,28 @@ ig1:	out (VDPDAT),a
 	nop
 	jr nz,ig1
 	djnz ig1
+	endif
 	call clsgrp
 	call hidespr
 	call chgclr
 	call setgrp
 	jp shown
 	part
+	if INSUB
+; Each of the three thirds has the names 0 to 255
+allnames:
+	ld hl,(GRPNAM)
+	call setwrt
+	ld b,3
+	xor a
+ig1:	out (VDPDAT),a
+	inc a
+	nop
+	jr nz,ig1
+	djnz ig1
+	ret
+	part
+	endif
 putfont:
 	ld hl,(CGPNT+1)
 	ld de,(CGPBAS)

@@ -271,10 +271,10 @@ lineat:	xor a
 	jr lineby
 rectat:	ld a,1
 lineby:	push hl
-	call setxy1
+	call setxy2
 	ld bc,(GXP)
 	ld de,(GYP)
-	call setxy2
+	call setxy1
 	pop hl
 	push hl
 	or a
@@ -362,19 +362,14 @@ ci3:	ld (CTALL),a
 	pop hl
 	jr ci6
 ci5:	push hl
-	ld hl,(ASPCT1)
-	xor a
-	ld (CTALL),a
-	ld a,h
-	or a
-	jr z,ci5b
 	ld hl,(ASPCT2)
-	ld a,h
-	or a
-	jr nz,ci5b
+	xor a
+	cp h
+	jr z,ci5b
+	ld hl,(ASPCT1)
 	inc a
-	ld (CTALL),a
-ci5b:	ld (CASP),hl
+ci5b:	ld (CTALL),a
+	ld (CASP),hl
 	pop hl
 ci6:	call chrgot
 	jp nz,synerr
@@ -440,8 +435,6 @@ cr1:	ld hl,oneturn
 	pop hl
 	call hltodac
 	call decmul
-	ld hl,onehalf
-	call plusc
 	call frcint
 	ex de,hl
 	pop hl
@@ -452,7 +445,6 @@ cr1:	ld hl,oneturn
 	call chrgot
 	ret
 oneturn: db 64,15h,91h,54h,94h,30h,91h,90h	; 1 by 2 pi
-onehalf: db 64,50h,0,0,0,0,0,0
 root2:	db 64,70h,71h,06h,78h,11h,86h,55h
 n256:	db 67,25h,60h,0,0,0,0,0
 ; --- PAINT (x,y),colour,border
@@ -585,7 +577,7 @@ pnew:	push hl
 
 ; --- DRAW. Its string is read as a voice's is, with IX
 DVOICE	equ PARM1+58		; to +37
-DPREF	equ PARM1+96		; bit 0: it doesn't draw; bit 1: it goes back
+DPREF	equ PARM1+98		; bit 0: the next move doesn't draw; bit 1: it goes back
 	chunk
 drawstt:
 	call wantgraph
@@ -595,6 +587,7 @@ drawstt:
 	ld ix,DVOICE
 	call vstring
 ; (in the colour that was last drawn in, or COLOR's when that came after, and with the operation that was last given)
+	xor a
 dw1:	ld (DPREF),a
 dw2:	call pchar
 	jr c,dw8
@@ -611,7 +604,7 @@ dw4:	ld a,(hl)
 	inc hl
 	ld h,(hl)
 	ld l,a
-	ld de,dw5
+	ld de,dw2
 	push de
 	push hl
 	ld a,b
@@ -627,10 +620,8 @@ dw4:	ld a,(hl)
 	ld de,1
 	ret
 dfc:	jp fcer
-dw5:	xor a
-	jr dw1
 dw8:	call pexit
-	jr nz,dw1
+	jr nz,dw2
 	pop hl
 	ret
 dcmds:	db 'U'
@@ -740,10 +731,10 @@ drel:	call turned
 ; To BC and DE
 dabs:	push bc
 	push de
-	call setxy2
+	call setxy1
 	ld bc,(GRPACX)
 	ld de,(GRPACY)
-	call setxy1
+	call setxy2
 	ld a,(DPREF)
 	rrca
 	jr c,da1
@@ -752,8 +743,9 @@ dabs:	push bc
 	pop ix
 da1:	pop de
 	pop bc
-	ld a,(DPREF)
-	bit 1,a
+	ld hl,DPREF
+	bit 1,(hl)
+	ld (hl),0
 	ret nz
 	ld (GRPACX),bc
 	ld (GRPACY),de
