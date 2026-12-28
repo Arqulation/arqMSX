@@ -8,6 +8,7 @@ cd "$(dirname "$0")"
 to=${1:-$(mktemp -d)}
 python3 font.py > font.asm
 python3 bcoef.py > bcoef.asm
+python3 musictab.py > musictab.asm
 python3 ../tools/z80asm.py dosslots.asm "$to/dos1.bin" RES=0x4000 >&2
 python3 ../tools/z80asm.py dosslots.asm "$to/dos2.bin" RES=0xD123 >&2
 python3 - "$to" > dosslots.inc <<'P'

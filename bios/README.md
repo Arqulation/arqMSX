@@ -23,6 +23,7 @@ That needs Python 3 only: `tools/z80asm.py` is the assembler.
 | `dosslots.asm`, `slotsub.asm`, `diskslot.asm` | what's in page 0 under MSX-DOS: the slot routines and the interrupt. `build.sh` makes `dosslots.inc` of it |
 | `play.asm` | `PLAY` |
 | `music.asm`, `voices.asm` | MSX-MUSIC's ROM: the calls for the FM chip, and its 64 voices |
+| `musbasic.asm`, `musictab.py` | its BASIC: `CALL MUSIC`, `PLAY #2` and the others, and the numbers for the notes |
 | `bcore.asm`, `bcold.asm`, `bflow.asm`, `bskip.asm`, `brenum.asm` | BASIC: its start, the prompt, and the statements for a program's course; `RENUM` |
 | `baswork.asm`, `bwords.asm`, `bmsgs.asm`, `bstub.asm` | BASIC's memory, its words, its messages, and the way to what's in other parts |
 | `bexpr.asm`, `bmath.asm`, `bfuncs.asm`, `bnumber.asm`, `bout.asm`, `bcoef.py` | expressions, the arithmetic in decimal, the functions, and the numbers those are made with |
@@ -55,6 +56,10 @@ showed what has to be where. An MSX2's 297 were played the same way, and its sub
   it on a real one what comes back: 044Eh (nothing that lasts), 0D12h (is there a key), 0F74h (the key click's bit off),
   10B9h (just a return), 1477h and 1504h (a voice's area and its queue), 3193h and 323Ah (a product and a remainder)
 
+MSX-MUSIC's BASIC is as its manual, *MSX-MUSIC Extended BASIC*, describes it. How long notes are, when their keys go up, the
+temperaments and what each mistake does were found by playing the same programs on both, and comparing what the chip was
+sent. The voices are this BIOS's own, so they don't sound the same; the 15 that the chip has itself do.
+
 The drive's ROM is from the Handbook's chapter 3 and the Data Book's 3.4 and 3.5. Here too disks count on more than the books
 say, which showed in what they did on both:
 
@@ -75,8 +80,7 @@ shouldn't be called one.
 
 ## What's missing
 
-- MSX-MUSIC's BASIC (`CALL MUSIC` and what comes with it)
-- `SET PASSWORD`, and the last digits of `SQR`, `TAN`, `ATN` and `EXP` can differ from a real one's
+- `SET PASSWORD`, and the last digits of `SQR`, `TAN`, `ATN`, `EXP` and of a division can differ from a real one's
 - MSX-DOS 2
 - an MSX2's light pen
 - an MSX2+'s and a turbo R's own parts

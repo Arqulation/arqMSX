@@ -37,7 +37,7 @@ cr2:	call isdigit
 	inc hl
 	jp crrest
 cr3:	cp '_'
-	jp z,crname
+	jp z,crunder
 	call upper
 	cp 'A'
 	jr c,cr4
@@ -274,13 +274,27 @@ cw3:	ld a,c
 	cp 0CAh
 	jp nz,cw4
 	call crto
-cw5:	ld a,(hl)
-	cp ' '
-	jr nz,cw6
-	call crto
+	jr callname
+crunder: call crto
 	inc hl
-	jr cw5
-cw6:	jp cn3
+; CALL's and _'s name: all up to ( or : is of it, and no word of BASIC's
+callname:
+	ld a,(hl)
+	or a
+	jr z,cw6
+	cp ':'
+	jr z,cw6
+	cp '('
+	jr z,cw6
+	inc hl
+	call upper
+	cp ' '
+	jr z,cw5
+	cp '0'			; (signs like , and $ aren't kept)
+	jr c,callname
+cw5:	call crto
+	jr callname
+cw6:	jp cn4
 cw4:	push hl
 	ld hl,lineafter
 	ld b,lineaftern

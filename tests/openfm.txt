@@ -1,0 +1,8 @@
+-- The open BIOS's MSX-MUSIC BASIC, on an MSX2: a program on a disk plays, asks and makes eleven mistakes. D000h is how far it came
+c 2400
+expect [D000] == 5
+-- the three channels' octave (C and E of the fifth, by TRANSPOSE), the chip's own instrument for @3, then PITCH and TRANSPOSE in 256ths of a semitone
+expect [{FC4A}+2C4] == 7 && [{FC4A}+2C6] == 7
+expect [{FC4A}+2CE] == 43
+expect {{FC4A}+305} == 14 && {{FC4A}+307} == C00
+q

@@ -1,6 +1,6 @@
 ; arqMSX's open BIOS: MSX-MUSIC's ROM, for the FM chip (YM2413). Copyright (c) 2026 Magnominus. SPDX-License-Identifier: GPL-2.0-or-later
 ; The calls that programs make (4110h to 4122h) and the music they play with them. What's in neither ASCII's nor Yamaha's
-; books was found by playing tunes on a real one and looking at what the chip was sent. It has no BASIC statements.
+; books was found by playing tunes on a real one and looking at what the chip was sent.
 	include "work.asm"
 FMADR	equ 7Ch			; the chip's ports
 FMDAT	equ 7Dh
@@ -26,7 +26,7 @@ R30	equ 9
 
 	org 4000h
 	db "AB"
-	dw 0,0,0,0,0,0,0
+	dw 0,statement,0,0,0,0,0
 	ds 4018h-$,0
 	db "APRLOPLL"		; built in, and its ports always answer: what programs look for
 	ds 4110h-$,0C9h
@@ -752,5 +752,6 @@ ga9:	ld (iy+GATE),l
 ; An octave from C, as in Yamaha's table for the chip (from G# on less 256)
 pitch:	db 171,181,192,204,216,229,242,1,16,32,49,67
 
+	include "musbasic.asm"
 	include "voices.asm"
 	ds 8000h-$,0FFh
