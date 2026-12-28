@@ -67,6 +67,9 @@ fm4:	ld hl,DVTRK
 	ld bc,512-(firste-first)
 	call fm8
 	pop ix
+	if TURBO
+	call volnum
+	endif
 	ld c,2
 	ld a,(DVMEDIA)
 	ld (ix+21),a
@@ -254,6 +257,13 @@ first:	phase 0C000h
 	dw 112,1440
 	db 0F9h
 	dw 3,9,2,0
+	if TURBO
+	jr bs0
+	db "VOL_ID",0		; (MSX-DOS 2 knows a disk by the number behind it)
+bsvol:	db 0,0,0,0
+	ds 0C030h-$,0
+bs0:
+	endif
 	ret nc
 	ld (bs3+1),de
 	ld (hl),bserr and 255

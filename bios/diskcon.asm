@@ -93,6 +93,7 @@ conout:	push de
 	ld a,e
 	ld l,a
 	ret
+	if KERNEL2=0
 conin:	call keybrk
 	call outch
 	ld l,a
@@ -122,6 +123,7 @@ constat:
 	dec a
 cs1:	ld l,a
 	ret
+	endif
 lstout:	push ix
 	push iy
 	ld a,e
@@ -131,14 +133,17 @@ lstout:	push ix
 	ld a,e
 	ld l,a
 	ret
+	if KERNEL2=0
 auxin:	call 0F371h
 	ld l,a
 	ret
+	endif
 auxout:	ld a,e
 	call 0F374h
 	ld l,a
 	ret
 
+	if KERNEL2=0
 ; A line, to DE+2 on: DE has how many letters there may be, and DE+1 how many there are now. Those are the template
 conline:
 	push de
@@ -185,6 +190,7 @@ li9:	pop af
 	ld l,a
 	ret
 
+	endif
 ; A line with nothing before it
 typed:	ld hl,(SECBUF)
 	inc h
@@ -581,7 +587,11 @@ setdate:
 	or a
 	jr nz,wrong
 	ld a,l
+	if KERNEL2
+	cp 100
+	else
 	cp 120
+	endif
 	jr nc,wrong
 	ld a,d
 	dec a

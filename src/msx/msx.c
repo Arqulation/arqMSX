@@ -1166,6 +1166,7 @@ void msxOpenTurbo(uint8_t* bios, uint8_t* disk) {
 		bios[openTurbo[i][0]] = (uint8_t) openTurbo[i][1];
 	}
 	memcpy(disk, openTurboDisk, sizeof(openTurboDisk));
+	memcpy(disk + 0x4000, openDos2, sizeof(openDos2));  // (its second bank is MSX-DOS 2's kernel)
 }
 
 // The open BIOS's share of an Arabic MSX, in the slot of the machine's own ROM

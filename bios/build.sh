@@ -10,8 +10,8 @@ python3 font.py > font.asm
 python3 font.py arabic > fonta.asm
 python3 bcoef.py > bcoef.asm
 python3 musictab.py > musictab.asm
-python3 ../tools/z80asm.py dosslots.asm "$to/dos1.bin" RES=0x4000 >&2
-python3 ../tools/z80asm.py dosslots.asm "$to/dos2.bin" RES=0xD123 >&2
+python3 ../tools/z80asm.py dosslots.asm "$to/dos1.bin" RES=0x4000 TURBO=0 >&2
+python3 ../tools/z80asm.py dosslots.asm "$to/dos2.bin" RES=0xD123 TURBO=0 >&2
 python3 - "$to" > dosslots.inc <<'P'
 import sys
 a, b = (open(f"{sys.argv[1]}/dos{n}.bin", "rb").read() for n in (1, 2))
@@ -44,8 +44,9 @@ python3 font.py japanese > "$to/letters.asm"
 python3 ../tools/z80asm.py "$to/letters.asm" "$to/letters.bin"
 python3 ../tools/z80asm.py keysj.asm "$to/keys.bin"
 python3 ../tools/z80asm.py sub.asm "$to/open2sub.rom" MSX2=1
-python3 ../tools/z80asm.py disk.asm "$to/opendisk.rom" TURBO=0
-python3 ../tools/z80asm.py disk.asm "$to/openturbodisk.rom" TURBO=1
+python3 ../tools/z80asm.py disk.asm "$to/opendisk.rom" TURBO=0 KERNEL2=0
+python3 ../tools/z80asm.py disk.asm "$to/openturbodisk.rom" TURBO=1 KERNEL2=0
+python3 ../tools/z80asm.py disk2.asm "$to/opendos2.rom" TURBO=1 KERNEL2=1
 grep -v @ "$to/open2.sym" | sed -E 's/equ ([A-F])/equ 0\1/' > open2.equ
 PATCHES="$to/turbo.dat" python3 ../tools/z80asm.py turbo.asm "$to/turbo.bin"
 python3 ../tools/z80asm.py music.asm "$to/openmusic.rom"
@@ -53,7 +54,7 @@ python3 ../tools/z80asm.py arabic.asm "$to/openarabic.rom"
 python3 - "$to" > ../src/msx/openbios.inc <<'P'
 import sys
 print("// Made by bios/build.sh")
-for name, rom, size in ("openBios", "open1", 0xC000), ("openBios2", "open2", 0xC000), ("openSub", "open2sub", 0x4000), ("openDisk", "opendisk", 0x4000), ("openMusic", "openmusic", 0x4000), ("openArabic", "openarabic", 0x4000), ("openTurboDisk", "openturbodisk", 0x4000):
+for name, rom, size in ("openBios", "open1", 0xC000), ("openBios2", "open2", 0xC000), ("openSub", "open2sub", 0x4000), ("openDisk", "opendisk", 0x4000), ("openMusic", "openmusic", 0x4000), ("openArabic", "openarabic", 0x4000), ("openTurboDisk", "openturbodisk", 0x4000), ("openDos2", "opendos2", 0x4000):
     data = open(f"{sys.argv[1]}/{rom}.rom", "rb").read()
     assert len(data) == size
     data = data.rstrip(b"\xff")

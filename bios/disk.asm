@@ -3,6 +3,7 @@
 ; Its drive is on a WD2793, with the registers where Philips has them (7FF8h).
 	include "work.asm"
 	include "diskwork.asm"
+	include "disk2wrk.asm"
 
 	org 4000h
 	db "AB"
@@ -22,11 +23,19 @@
 	jp topof		; 4030: where MSX-DOS's memory ends
 ; CP/M's own entries end up here: is there a key (4034), the key (4078), and A to the screen (408F). All but A stay
 	ds 4034h-$
+	if TURBO
+	jp keywt
+	else
 	push bc
 	push de
 	push hl
 	call waits
 	jr cpm
+	endif
+	if TURBO
+	ds 4038h-$
+	dw kernver		; (VER asks for it here)
+	endif
 	ds 4078h-$
 	push bc
 	push de
@@ -50,6 +59,9 @@ cpm:	pop hl
 	pop af
 	jr cpm
 
+	if TURBO
+	include "diskfor2.asm"
+	endif
 ; Where MSXDOS.SYS goes for each function, with its registers as a program gave them
 	org 041EFh
 	jp version		; 0Ch
@@ -192,30 +204,50 @@ functions:
 	include "diskcon.asm"
 	if TURBO
 	include "diskpcm.asm"
+	include "diskstat.asm"
+	include "diskred.asm"
+; What CP/M calls its BIOS, for MSXDOS2.SYS: HL is 80h and three times which, C a letter
+keywt:	push bc
+	push de
+	push hl
+	call waits
+	jp cpm
+kernver: db "MSX-DOS kernel version 2.31",0
+biosf:	ld a,l
+	sub 80h
+	jr z,bf1
+	sub 3
+	jr z,bf2
+	sub 3
+	jr z,bf3
+	sub 3
+	jr z,bf4
+	sub 3
+	jr z,bf5
+	sub 3
+	ld a,c
+	jp z,0F374h
+	jp 0F371h
+bf1:	jp key
+bf2:	ld a,c
+	jp outch
+bf3:	call waits
+	ret z
+bf5:	ld a,0FFh
+	ret
+bf4:	ld a,c
+	jp print
 	endif
 	ds 7900h-$,0FFh
-; This is where the first one has it too: a game has half of the call to it as its own for a moment, and an interrupt then
-; goes to 008Fh, which does no harm, for the 00h
-; Every frame: the motor stops when it's had nothing to do for four seconds. A disk can't have been changed within two
-tick:	push af
-	ld hl,FRESH
-	ld a,(hl)
-	or a
-	jr z,tk1
-	dec (hl)
-tk1:	inc hl
-	ld a,(hl)
-	or a
-	jr z,tk2
-	dec (hl)
-tk2:	ld hl,MOTOR
-	ld a,(hl)
-	or a
-	jr z,tk3
-	dec (hl)
-	call z,motoroff
-tk3:	pop af
-	jp OLDTIM
+	include "disktick.asm"
+	if TURBO
+	ds 7F00h-$,0FFh
+	jp biosf
+	jp bdosg		; 7F03h
+	jp bdosh
+	ds 7F60h-$,0FFh
+	include "diskgate.asm"
+	endif
 	if TURBO
 	ds 7FF0h-$,0FFh		; (the drive's registers are behind these)
 	else

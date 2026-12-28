@@ -48,10 +48,15 @@ POS	equ 0F2F1h		; in the file
 LEFT	equ 0F2F5h
 PTR	equ 0F2F9h		; in memory
 RECS	equ 0F2FBh		; how many are asked for
-WRITE	equ 0F2FDh		; 1: it writes; 2: zeros
+	if TURBO		; (MSXDOS2.SYS has these four's place)
+WRITE	equ 0F228h		; 1: it writes; 2: zeros
+CLUST	equ 0F229h
+DVRW	equ 0F22Bh		; the driver's
+	else
+WRITE	equ 0F2FDh
 CLUST	equ 0F2FEh
-RUN	equ 0F300h
-DVRW	equ 0F301h		; the driver's
+DVRW	equ 0F301h
+	endif
 DVDRV	equ 0F21Ah
 DVLEFT	equ 0F21Bh
 DVMEDIA	equ 0F21Ch

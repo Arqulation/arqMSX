@@ -29,7 +29,11 @@ fnbac3:	ld b,0
 ; MSX-DOS takes HL and BC as they come from a function that says so; from the others it's A it hands on
 inregs:	push af
 	xor a
+	if KERNEL2
+	ld (REDRES),a
+	else
 	ld (DOSRES),a
+	endif
 	pop af
 	ret
 
@@ -42,6 +46,10 @@ select:	and 7Fh			; (bit 7 is for files that are hidden)
 	inc a
 sl1:	dec a
 selnum:	push hl
+	if KERNEL2
+	cp 7
+	jr z,sl2
+	endif
 	ld hl,DRIVES
 	cp (hl)
 	pop hl
@@ -53,10 +61,23 @@ selnum:	push hl
 	ld iy,(DPBLST+2)
 	or a
 	ret
+	if KERNEL2
+sl2:	pop hl			; the RAM disk
+	ld iy,DPBH
+	ld a,(RAMDS)
+	sub 1
+	ret
+	endif
 ; The drive of the FCB, with its disk's FAT in memory
 usefcb:	ld a,(FCB)
 use:	call select
 	ret c
+	if KERNEL2
+	call medium
+	ret c
+	jp cwdset
+	include "disk2fat.asm"
+	else
 ; Reads the FAT when the disk may be another one. What's still to be written there is taken to be the same disk's
 medium:	call fatp
 	dec hl
@@ -107,6 +128,7 @@ me4:	call fatp
 fatp:	ld l,(iy+19)
 	ld h,(iy+20)
 	ret
+	endif
 
 ; B sectors from DE on, A 1 to write. Everything else comes back as it was. When it goes wrong, whoever set ERRHAN
 ; says what's next: C 0 to leave it, 1 to try again, 2 to give up
@@ -116,10 +138,14 @@ sectors:
 	push de
 	push hl
 	push iy
+	if KERNEL2
+	call physical
+	else
 	rrca
 	ld a,(iy+0)
 	ld c,(iy+1)
 	call dskio
+	endif
 	pop iy
 	pop hl
 	pop de
@@ -136,6 +162,9 @@ se1:	ld c,a
 	push iy
 	or c
 	ld c,a			; what's wrong, and bit 0 when it was to be written
+	if KERNEL2
+	call diskerr
+	else
 	ld a,(iy+0)
 	ld hl,(ERRHAN)
 	ld e,(hl)
@@ -144,6 +173,7 @@ se1:	ld c,a
 	ex de,hl
 	call toprog
 	ld a,c
+	endif
 	pop iy
 	pop hl
 	pop de
@@ -159,7 +189,34 @@ se3:	pop af
 giveup:	ld sp,(FNSP)
 	pop iy
 	pop ix
-break:	ld hl,(BRKHAN)
+	if KERNEL2
+	ld a,(LASTER)
+	ld b,a
+	ld a,9Dh
+	jr endprg
+break:	ld a,9Eh
+	ld b,0
+endprg:	ld hl,(SYSEND)		; MSXDOS2.SYS has its own way to end a program
+	inc h
+	dec h
+	jp nz,ggone
+	ld c,a
+	ld hl,(BRKHAN)
+	ld a,(hl)
+	inc hl
+	ld h,(hl)
+	ld l,a
+	ld a,c
+	jp ggone
+	else
+break:
+	if TURBO
+	ld b,9Eh
+	ld a,(DOS2)
+	or a
+	jp nz,redend
+	endif
+	ld hl,(BRKHAN)
 	ld a,(hl)
 	inc hl
 	ld h,(hl)
@@ -172,7 +229,10 @@ toprog:	push hl
 	ex (sp),hl
 	push hl
 	jp TORAM
+	endif
 
+	if KERNEL2
+	else
 ; HL what cluster HL is followed by. DE stays
 fatget:	push de
 	call fatat
@@ -236,6 +296,7 @@ fs3:	call fatp
 	pop de
 	pop hl
 	ret
+	endif
 
 ; HL a free cluster, the end of a file now. Carry when the disk is full. It looks from cluster HL on, then from the first
 fatfree:
@@ -315,6 +376,8 @@ flush:	push iy
 	call nz,flushf
 	pop iy
 	ret
+	if KERNEL2
+	else
 flushf:	call fatp
 	ld a,(hl)
 	cp 0F8h
@@ -340,6 +403,7 @@ fl1:	ld b,(iy+16)
 	dec c
 	jr nz,fl1
 	ret
+	endif
 flushd:	ld a,(DSDIRT)
 	or a
 	ret z
@@ -399,7 +463,12 @@ gs3:	pop af
 ; --- The directory
 
 ; HL entry A, in its buffer. Carry when there's no such
-dirent:	cp (iy+11)
+dirent:
+	if KERNEL2
+	call dirsect
+	ret c
+	else
+	cp (iy+11)
 	ccf
 	ret c
 	push de
@@ -415,6 +484,7 @@ dirent:	cp (iy+11)
 	ld a,0
 	adc a,(iy+18)
 	ld d,a
+	endif
 	ld hl,(DSECT)
 	or a
 	sbc hl,de
@@ -578,12 +648,21 @@ fromdir:
 	push hl
 	ld de,22
 	add hl,de
+	if KERNEL2
+	ld de,(DCLUS)
+	ld (FTIME),de
+	inc hl
+	inc hl
+	inc hl
+	inc hl
+	else
 	ld de,FTIME
 	ld bc,2
 	ldir
 	ld de,FDATE
 	ld bc,2
 	ldir
+	endif
 	ld de,FFIRST
 	ld bc,2
 	ldir
@@ -636,8 +715,13 @@ in128:	ld hl,(FSIZE)
 ; The date and time are now's in the FCB
 stamp:	push hl
 	call now
+	if KERNEL2
+	ld (D2TMP2),hl		; (the FCB's own have the directory it's in)
+	ld (D2TMP3),de
+	else
 	ld (FDATE),de
 	ld (FTIME),hl
+	endif
 	pop hl
 	ret
 
@@ -652,9 +736,9 @@ op1:	call fcbin
 	call device
 	jp c,opdev
 	call usefcb
-	jr c,nofile
+	jp c,nofile
 	call lookup
-	jr c,nofile
+	jp c,nofile
 	call fromdir
 op2:	call fcbout
 	xor a
@@ -684,10 +768,15 @@ cl1:	call fcbin
 cl2:	ld hl,FNAME
 	call toname
 	call usefcb
-	jr c,nofile
+	jp c,nofile
+	if KERNEL2
+	ld hl,(FTIME)
+	ld (DCLUS),hl
+	call stamp
+	endif
 	ld a,(FDIR)
 	call dirent
-	jr c,nofile
+	jp c,nofile
 	push hl
 	ld de,NAME
 	ld b,11
@@ -697,7 +786,7 @@ cl3:	ld a,(de)
 	cp (hl)
 	jr z,cl4
 	pop hl
-	jr nofile
+	jp nofile
 cl4:	inc hl
 	inc de
 	djnz cl3
@@ -707,13 +796,26 @@ cl4:	inc hl
 	xor a
 	ret
 ; What the FCB says goes to the entry at HL
-todir:	ld de,22
+todir:
+	if KERNEL2
+	ld de,11
+	add hl,de
+	set 5,(hl)
+	add hl,de
+	ex de,hl
+	ld hl,D2TMP2
+	ld bc,2
+	ldir
+	ld hl,D2TMP3
+	else
+	ld de,22
 	add hl,de
 	ex de,hl
 	ld hl,FTIME
 	ld bc,2
 	ldir
 	ld hl,FDATE
+	endif
 	ld bc,2
 	ldir
 	ld hl,FFIRST
@@ -749,7 +851,12 @@ cr1:	call fcbin
 	call fatdrop
 	pop hl
 	jr cr5
-cr2:	ld b,0
+cr2:
+	if KERNEL2
+	call newent
+	jp c,nofile
+	else
+	ld b,0
 cr3:	ld a,b
 	call dirent
 	jp c,nofile
@@ -761,6 +868,7 @@ cr3:	ld a,b
 	inc b
 	jr cr3
 cr4:	ld a,b
+	endif
 	ld (FDIR),a
 cr5:	push hl
 	ex de,hl
@@ -885,6 +993,9 @@ fi1:	call fcbin
 	call select
 	jp c,nofile
 	call medium
+	if KERNEL2
+	call cwdset
+	endif
 	ld a,(HIDDEN)		; both in one byte
 	add a,a
 	add a,a
@@ -911,6 +1022,9 @@ fn1:	ld hl,SEARCH
 	call selnum
 	jp c,nofile
 	call medium
+	if KERNEL2
+	call cwdset
+	endif
 fi2:	call lookup
 	push af
 	push hl
@@ -1966,5 +2080,12 @@ nf2:	inc hl
 	ld b,(iy+20)
 	push bc
 	pop iy
+	if KERNEL2
+	ld (FNIX),ix
+	ld b,2			; (MSXDOS2.SYS wants how many sectors in C, and gets the 512 from the block)
+	ld c,a
+	ret
+	else
 	ld bc,512
 	jp inregs
+	endif

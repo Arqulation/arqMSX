@@ -457,6 +457,19 @@ vt2:	ld hl,dosub
 	ld de,-28Ch
 	add hl,de
 	ld (DOSTOP),hl
+	if TURBO
+	ld a,(DOS2)
+	or a
+	jr z,vt3
+	ld hl,(DSKLOW)
+	ld de,-DOSRLN-DOSGAP
+	add hl,de
+	ld (DOSTOP),hl
+	ld c,0FFh
+	call gate
+	jr vt4
+vt3:
+	endif
 	ld hl,ERRHAN
 	ld de,TOROM
 	ld a,1
@@ -464,7 +477,7 @@ vt2:	ld hl,dosub
 	dec a
 	scf
 	call 0C01Eh
-	xor a			; (it isn't on this disk)
+vt4:	xor a			; (it isn't on this disk)
 	ld (DOSRAN),a
 	call hookslt
 	jp nobasic
@@ -621,6 +634,27 @@ statement:
 	call isproc
 	pop hl
 	jp z,recst
+	ld bc,stats
+scan1:	push hl
+	push bc
+	call isproc
+	pop bc
+	pop hl
+	jr z,scan2
+	inc bc
+	inc bc
+	ld a,(de)
+	or a
+	jr nz,scan1
+	scf
+	ret
+scan2:	ld a,(bc)
+	inc bc
+	ld ixl,a
+	ld a,(bc)
+	ld ixh,a
+	jp (ix)
+stats:	dw chdrv,chdirs,mkdirs,rmdirs,ramst
 	else
 	pop hl
 	endif
@@ -659,6 +693,7 @@ ir2:	inc de
 sysname: db "SYSTEM",0,"FORMAT",0
 	if TURBO
 	db "PAUSE",0,"PCMPLAY",0,"PCMREC",0
+	db "CHDRV",0,"CHDIR",0,"MKDIR",0,"RMDIR",0,"RAMDISK",0,0
 	endif
 	if TURBO
 ; The R800 with the ROMs in RAM, for BASIC without a disk and for a disk that has a volume's number. Others are older and
@@ -678,7 +713,9 @@ fvol1:	ld a,(de)
 	djnz fvol1
 fastcpu:
 	ld a,82h
-	jp 180h
+	call 180h
+	ld c,0FEh		; and MSX-DOS 2's kernel
+	jp gate
 volid:	db "VOL_ID"
 	endif
 nodisk:	ld a,2			; (BASIC looks for AUTOEXEC.BAS when it's 1)
