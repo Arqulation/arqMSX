@@ -248,6 +248,7 @@ bf4:	ld a,c
 	jp biosf
 	jp bdosg		; 7F03h
 	jp bdosh
+	jp MAPCOD		; 7F09h: EXTBIO's
 	ds 7F60h-$,0FFh
 	include "diskgate.asm"
 	endif

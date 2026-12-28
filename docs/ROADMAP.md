@@ -96,7 +96,7 @@ the controller.
 - [x] A debugger, which runs scripts too: breakpoints, watches on memory and ports, and the last instructions
       (msxdebug, docs/DEBUGGER.md)
 - [ ] A BIOS of our own (bios/, System > BIOS): an MSX's, an MSX2's and an MSX2+'s are there, for cartridges, disks and tapes, with
-      BASIC. A turbo R's isn't yet
+      BASIC. A turbo R's has MSX-DOS 2, and some of its disks still want the real one
 - [ ] MIDI out in the app on Android, and the FS-A1GT's own software. (The PCM's recording needs a microphone: three disks in the set
       could use one)
 

@@ -154,6 +154,13 @@ getbyt:	jp kgetbyt
 	hole 522Eh
 	jp liststt
 	endif
+	hole 527Bh		; the text at HL is printed, up to a 0, where HL is then
+pzstr:	ld a,(hl)
+	or a
+	ret z
+	rst 18h
+	inc hl
+	jr pzstr
 	if MSX2=0
 	hole 53E2h
 	jp deletestt

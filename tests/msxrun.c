@@ -358,6 +358,15 @@ int main(int argc, char** argv) {
 	uint8_t* const logo = getenv("LOGO") ? readFile(getenv("LOGO"), &logoSize) : NULL;
 	size_t subSize = 0;
 	uint8_t* const sub = getenv("SUB") ? readFile(getenv("SUB"), &subSize) : NULL;
+	if (getenv("KANJIBASIC")) {
+		size_t kanjiSize = 0;
+		uint8_t* const rom = readFile(getenv("KANJIBASIC"), &kanjiSize);
+		if (!rom || !msxSetKanjiBasic(&msx, rom, kanjiSize)) {
+			fprintf(stderr, "%s isn't Kanji BASIC\n", getenv("KANJIBASIC"));
+			return 1;
+		}
+		free(rom);
+	}
 	if (getenv("TURBO")) {
 		// (The first argument is then its firmware, or - for the open one)
 		if (!(strcmp(argv[1], "-") ? msxSetTurbo(&msx, bios, size) : msxSetOpenTurbo(&msx))) {
@@ -402,14 +411,6 @@ int main(int argc, char** argv) {
 	}
 	msx.audio = getenv("AUDIO") != NULL;
 	msx.tooFast = getenv("TOOFAST") != NULL;
-	if (getenv("KANJIBASIC")) {
-		uint8_t* const rom = readFile(getenv("KANJIBASIC"), &size);
-		if (!rom || !msxSetKanjiBasic(&msx, rom, size)) {
-			fprintf(stderr, "%s isn't Kanji BASIC\n", getenv("KANJIBASIC"));
-			return 1;
-		}
-		free(rom);
-	}
 	msx.ramInSlot2 = getenv("RAM2") != NULL;
 	msx.ramPart = (uint8_t) (getenv("RAMPART") ? atoi(getenv("RAMPART")) : 0);
 	if (getenv("TAPE")) {

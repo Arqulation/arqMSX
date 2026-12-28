@@ -40,6 +40,9 @@ P
 rm "$to/dos1.bin" "$to/dos2.bin"
 SYMBOLS="$to/open1.sym" python3 ../tools/z80asm.py main.asm "$to/open1.rom" MSX2=0
 SYMBOLS="$to/open2.sym" python3 ../tools/z80asm.py main.asm "$to/open2.rom" MSX2=1
+# (A cartridge's own ROM can be where BASIC is when it calls the BIOS)
+python3 ../tools/page1.py "$to/open1.rom" "$to/open1.sym" fileout basic
+python3 ../tools/page1.py "$to/open2.rom" "$to/open2.sym" fileout basic
 python3 font.py japanese > "$to/letters.asm"
 python3 ../tools/z80asm.py "$to/letters.asm" "$to/letters.bin"
 python3 ../tools/z80asm.py keysj.asm "$to/keys.bin"

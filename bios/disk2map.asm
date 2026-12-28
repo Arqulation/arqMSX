@@ -4,6 +4,7 @@
 
 mapcode:
 	phase MAPCOD
+	jp extb			; (from 7F09h)
 allseg:	push hl
 	push de
 	ld c,a
@@ -303,10 +304,12 @@ in4:	ld (hl),a
 	ld (bi2slt),a
 	ld hl,D2A0
 	ld (DSKLOW),hl
-	ld a,0C3h
+	ld a,0F7h
 	ld (EXTBIO),a
-	ld hl,extb
-	ld (EXTBIO+1),hl
+	ld a,(ROMSLT)
+	ld (EXTBIO+1),a
+	ld hl,7F09h		; (Kanji BASIC takes the slot and the address out of the hook, to go on there)
+	ld (EXTBIO+2),hl
 	ld hl,bdos3
 	ld (BDOS+1),hl
 	ld hl,bdos2		; (MSXDOS2.SYS's own)

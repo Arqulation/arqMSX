@@ -751,6 +751,7 @@ xnmdrive:
 	ld a,(FRDEV)
 	or a
 	jr z,xnd1
+	push hl
 	push bc
 	call xcydrv
 	pop bc
@@ -759,6 +760,7 @@ xnmdrive:
 	call xcydrv
 	ld b,a
 	pop af
+	pop hl
 	cp b
 	ret z
 	ld e,71
@@ -819,13 +821,13 @@ xnc1:	ld a,(de)
 	inc de
 	push bc
 	ld hl,badlets
-	ld bc,8
+	ld bc,9
 	cpir
 	pop bc
 	jp z,badname
 	djnz xnc1
 	ret
-badlets: db 34,"+,/;=[]"
+badlets: db 34,"+,/;=[\]"
 ; Drive A, 1 the first: 0 is the one that's current
 xcydrv:	or a
 	ret nz
@@ -901,4 +903,39 @@ xcy6:	ld a,(CYANY)
 	or a
 	jp z,notfnd
 	scf
+	ret
+; DE by HL, which isn't 0: HL, and DE what's left
+xdivide:
+	ld a,h
+	xor d
+	push af
+	ld a,d
+	push af
+	call neghl
+	ex de,hl
+	call neghl
+	ld b,h
+	ld c,l			; BC by DE
+	ld hl,0
+	ld a,16
+id1:	sla c
+	rl b
+	adc hl,hl
+	or a
+	sbc hl,de
+	jr nc,id2
+	add hl,de
+	jr id3
+id2:	inc c
+id3:	dec a
+	jr nz,id1
+	pop af
+	rla
+	call c,minushl
+	ld d,b
+	ld e,c
+	ex de,hl
+	pop af
+	rla
+	call c,minushl
 	ret

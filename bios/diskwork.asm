@@ -70,9 +70,9 @@ HIDDEN	equ 0F227h		; the attributes a file that's looked for can't have
 DVAT	equ 0F225h		; where its bytes go: PTR, or SECBUF
 ; (F304h to F308h are MSXDOS.SYS's own, F23Bh too)
 DOSRES	equ 0F306h		; not 0: it makes HL from A and B when the function comes back
-SEARCH	equ 0F30Fh		; functions 11h and 12h: the name, the drive and the next entry
-MULV	equ 0F31Ch
-INCLUS	equ 0F320h
+MULV	equ 0F309h
+INCLUS	equ 0F30Dh
+SEARCH	equ 0F314h		; functions 11h and 12h: the name, the drive and the next entry. (F313h says which MSX-DOS there is)
 INSERT	equ 0F321h
 ERRHAN	equ 0F323h		; points to where the address of what's done about an error is
 BRKHAN	equ 0F325h		; and about Ctrl-C

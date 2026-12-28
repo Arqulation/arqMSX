@@ -43,3 +43,5 @@ expect [D80A] == E8 && [D80B] == 3
 expect [D80C] == 1
 -- Deleted, and not to be found
 expect [D80D] == 0 && [D80E] == FF
+-- After all of these, still no MSX-DOS 2
+expect [F313] == 0

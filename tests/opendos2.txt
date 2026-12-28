@@ -1,0 +1,7 @@
+-- The open BIOS as a turbo R, with MSX-DOS 2: directories, the RAM disk and files by their handles, from a BASIC program
+-- on a disk. D000h counts what's right
+c 3600
+expect [D001] == 1
+expect [D000] == 0E
+expect [F313] == 23
+q

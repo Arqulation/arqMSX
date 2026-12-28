@@ -2,10 +2,11 @@
 
 An MSX's main ROM, an MSX2's with its sub-ROM, a floppy drive's and MSX-MUSIC's, written for arqMSX and under its licence
 (GPL-2.0-or-later). arqMSX uses it when there's no real one, or always with System > BIOS set to arqMSX. An MSX2+ has
-the MSX2's, which finds out what it runs on. A turbo R doesn't start with it.
+the MSX2's, which finds out what it runs on, and so has a turbo R, with some changes and a drive's ROM of its own that has
+MSX-DOS 2.
 
     bios/build.sh          makes it, and src/msx/openbios.inc, which is what's built into arqMSX
-    bios/build.sh FOLDER   keeps the five ROMs there as files too
+    bios/build.sh FOLDER   keeps the ROMs there as files too
 
 That needs Python 3 only: `tools/z80asm.py` is the assembler.
 
@@ -21,6 +22,10 @@ That needs Python 3 only: `tools/z80asm.py` is the assembler.
 | `diskdrv.asm`, `diskform.asm` | the drive itself, and formatting |
 | `diskfile.asm`, `diskcon.asm` | MSX-DOS 1's functions: files, and the keyboard and screen |
 | `dosslots.asm`, `slotsub.asm`, `diskslot.asm` | what's in page 0 under MSX-DOS: the slot routines and the interrupt. `build.sh` makes `dosslots.inc` of it |
+| `turbo.asm`, `diskfdc.asm`, `diskpcm.asm` | what a turbo R's main ROM has that an MSX2's hasn't, its drive's controller, and `CALL PAUSE`, `PCMPLAY` and `PCMREC` |
+| `disk2.asm`, `disk2wrk.asm`, `disk2map.asm`, `disk2fat.asm`, `disk2dir.asm`, `disk2hnd.asm`, `disk2env.asm` | MSX-DOS 2's kernel, the drive's second bank: the memory mapper and the calls between the banks, the FATs and the RAM disk, directories, files by their handles, and the environment |
+| `diskgate.asm`, `diskred.asm`, `diskfor2.asm` | the way to the kernel, the console's functions when files stand in for it, and formatting for it |
+| `diskstat.asm`, `disknam.asm` | what MSX-DOS 2 adds to BASIC: `CALL CHDIR` and the others, and directories in a file's name |
 | `play.asm` | `PLAY` |
 | `music.asm`, `voices.asm` | MSX-MUSIC's ROM: the calls for the FM chip, and its 64 voices |
 | `musbasic.asm`, `musictab.py` | its BASIC: `CALL MUSIC`, `PLAY #2` and the others, and the numbers for the notes |
@@ -76,6 +81,10 @@ say, which showed in what they did on both:
 - a function MSX-DOS 1 hasn't got leaves HL as it was
 - F3E8h has all five triggers, F1h when none is pressed
 
+MSX-DOS 2 is as its *Program Interface Specification* and *Function Specification* describe it. Each function was called on
+both with the same registers, files and memory, and what came back compared; the same with batches of commands, and with
+BASIC's programs, whose error numbers for a wrong name or directory are in no book.
+
 The Arabic ROM has no manual at hand. What it does was measured from outside on a real one: what its six routines return for
 every value, what printing a character leaves on the screen, what each key types, and which variables it sets. Its characters
 are our own drawings. Many Arabic cartridges start over unless they find the maker's name and the word Copyright in that ROM,
@@ -88,9 +97,10 @@ shouldn't be called one.
 ## What's missing
 
 - `SET PASSWORD`, and the last digits of `SQR`, `TAN`, `ATN`, `EXP` and of a division can differ from a real one's
-- MSX-DOS 2
+- MSX-DOS 2 for the other machines, which had it on a cartridge. A turbo R's hasn't `APPEND` and Kanji in names, uses the
+  memory in one slot only, and a directory's first 255 entries
 - an MSX2's light pen
-- a turbo R's own parts, and an MSX2+'s Kanji BASIC (its ROM works with this one)
+- Kanji BASIC, an MSX2+'s and a turbo R's (its ROM works with this one)
 - `SCANR` and `SCANL` (the two for `PAINT`) and touch pads
 - an Arabic MSX's BASIC: letters print and type, but a line that's typed is read back as their shapes
 - places inside Microsoft's BASIC that hardly anything uses. An Arabic BASIC on cartridge (6488CC19) needs about 190 of them

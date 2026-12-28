@@ -774,6 +774,7 @@ open:	call filefn
 op1:	call fcbin
 	ld hl,FNAME
 	call toname
+	call seehid
 	call device
 	jp c,opdev
 	call usefcb
@@ -879,6 +880,7 @@ cr1:	call fcbin
 	ld hl,FNAME
 	call toname
 	jp z,nofile
+	call anyfile
 	call device
 	jp c,opdev
 	call usefcb
@@ -887,6 +889,10 @@ cr1:	call fcbin
 	jr c,cr2
 	if KERNEL2
 	call isdir
+	jp nz,nofile
+	call isro		; (nor is one of the system's written over)
+	and 5
+	ld a,b
 	jp nz,nofile
 	endif
 	ld (FDIR),a		; one that's there loses what's in it
@@ -941,6 +947,35 @@ cr5:	push hl
 	call fromdir
 	jp op2
 
+; MSX-DOS 2 opens hidden files too, and writes over them, but it says nothing of the system's
+seehid:
+	if KERNEL2
+	push hl
+	ld hl,HIDDEN
+	res 1,(hl)
+	pop hl
+	endif
+	ret
+anyfile:
+	if KERNEL2
+	push af
+	ld a,8
+	ld (HIDDEN),a
+	pop af
+	endif
+	ret
+	if KERNEL2
+; A the attributes of the entry at HL, and what A was in B
+isro:	ld b,a
+	push hl
+	push de
+	ld de,11
+	add hl,de
+	ld a,(hl)
+	pop de
+	pop hl
+	ret
+	endif
 ; Directories aren't files
 nodirs:
 	if KERNEL2
@@ -973,6 +1008,13 @@ dl2:	push bc
 	call lookup
 	pop bc
 	jr c,dl3
+	if KERNEL2
+	push bc
+	call isro
+	pop bc
+	rrca
+	jr c,dl2
+	endif
 	ld (hl),0E5h
 	ld a,1
 	ld (DSDIRT),a
@@ -1174,6 +1216,7 @@ filesize:
 sz1:	call fcbin
 	ld hl,FNAME
 	call toname
+	call seehid
 	call usefcb
 	jp c,nofile
 	call lookup

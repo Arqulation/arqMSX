@@ -571,39 +571,8 @@ imod:	call divide
 divide:	ld a,h
 	or l
 	jp z,dv0err
-	ld a,h
-	xor d
-	push af
-	ld a,d
-	push af
-	call neghl
-	ex de,hl
-	call neghl
-	ld b,h
-	ld c,l			; BC by DE
-	ld hl,0
-	ld a,16
-id1:	sla c
-	rl b
-	adc hl,hl
-	or a
-	sbc hl,de
-	jr nc,id2
-	add hl,de
-	jr id3
-id2:	inc c
-id3:	dec a
-	jr nz,id1
-	pop af
-	rla
-	call c,minushl
-	ld d,b
-	ld e,c
-	ex de,hl
-	pop af
-	rla
-	call c,minushl
-	ret
+	call xrom
+	dw xdivide
 ; HL as DAC's whole number
 	chunk
 makint:	ld (DAC+2),hl
@@ -748,21 +717,24 @@ frcadr:	call getypr
 	jp nz,overr
 fa2:	call minushl
 fa1:	jp makint
+; The BIOS has these three too, so they are where no cartridge is
+	chunk 0
 ; C how many of a letter's 8 columns there are before the picture's right edge
 gxroom:	ld a,(SCRMOD)
 	cp 3
 	ld a,(GRPACX)
-	jr nz,gr1
+	jr nz,gxr1
 	rrca			; (blocks of four points)
 	rrca
 	or 0C0h
-gr1:	neg
+gxr1:	neg
 	ld c,8
-	jr z,gr2
+	jr z,gxr2
 	cp c
 	ret nc
 	ld c,a
-gr2:	ret
+gxr2:	ret
+	chunk 0
 ; B less 31, or A when that's 0 or more than it
 clamp:	ld c,a
 	ld a,b
@@ -772,8 +744,8 @@ clamp:	ld c,a
 	ret c
 	ld a,c
 	ret
+	chunk 0
 ; The cursor to column H, line L, as text does it: not beyond the edges, and a cursor that shows goes along
-	chunk
 setcur:	ld a,1Bh
 	call chput
 	ld a,'Y'

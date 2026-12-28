@@ -73,7 +73,7 @@ static const struct KeysName keyNames[] = {
 static struct retro_core_option_v2_definition optionDefinitions[] = {
 	{ "arq_msx_model", "Computer", NULL,
 		"Auto: an MSX2 for the games made for one, an MSX2+ or a turbo R for those known to need it, else an MSX. MSX2 runs nearly every "
-		"MSX game too. A turbo R needs its own ROMs in the system folder. Applies on Restart.",
+		"MSX game too. A turbo R runs most of its games only with its own ROMs in the system folder. Applies on Restart.",
 		NULL, "system", { { "auto", "Auto" }, { "msx", "MSX" }, { "msx2", "MSX2" }, { "msx2plus", "MSX2+" }, { "turbor", "MSX turbo R" }, { NULL, NULL } }, "auto" },
 	{ "arq_msx_bios", "BIOS", NULL,
 		"Auto: a Japanese or international MSX BIOS from the system folder, to match the game's name, or an Arabic MSX's "
@@ -1344,7 +1344,7 @@ static void insertDisk(struct ArqDisk* disk, unsigned side) {
 // 720 KB as MSX-DOS formats it, with nothing on it: a program or BASIC finds an empty disk
 static uint8_t* blankDisk(size_t* size) {
 	static const uint8_t boot[] = { 0xEB, 0xFE, 0x90, 'a', 'r', 'q', 'M', 'S', 'X', ' ', ' ', 0, 2, 2, 1, 0, 2, 112, 0, 0xA0, 5, 0xF9, 3, 0, 9, 0, 2, 0,
-		0, 0, 0xC9 };
+		0, 0, 0xC9, 0, 'V', 'O', 'L', '_', 'I', 'D', 0, 'a', 'r', 'q', 'M' };  // (what MSX-DOS 2 knows its own disks by)
 	static const uint8_t table[] = { 0xF9, 0xFF, 0xFF };
 	*size = 1440 * 512;
 	uint8_t* const disk = calloc(1, *size);

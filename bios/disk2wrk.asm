@@ -1,6 +1,6 @@
 ; Copyright (c) 2026 Magnominus. SPDX-License-Identifier: GPL-2.0-or-later
 ; MSX-DOS 2's part of the work area, right below the drives' buffers, and its segment, which it has at 8000h for a moment
-D2SIZE	equ 580h
+D2SIZE	equ 4D3h
 D2A0	equ 0EB97h-D2SIZE
 MAPVAR	equ D2A0		; the mapper's: its slot, how many segments, free ones, the system's and the programs'
 MAPJMP	equ D2A0+16		; ALL_SEG and so on

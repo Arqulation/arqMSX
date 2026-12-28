@@ -474,8 +474,8 @@ vt2:	ld hl,dosub
 	add hl,de
 	ld (DOSTOP),hl
 	ld c,0FFh
-	call gate
-	jr vt4
+	call gate		; MSXDOS2.SYS isn't on it: it can still have a program of its own
+	ei
 vt3:
 	endif
 	ld hl,ERRHAN
