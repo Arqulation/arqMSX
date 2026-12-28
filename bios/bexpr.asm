@@ -146,11 +146,7 @@ intop:	ld a,c
 	cp 3
 	jr nc,bitop
 	push bc			; / and ^ are done with real ones
-	push de
-	call hltodac
-	call maf
-	pop hl
-	call hltodac
+	call todacs
 	pop bc
 	jp ro3
 ; (and those of bits)

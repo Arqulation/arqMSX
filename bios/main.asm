@@ -2951,15 +2951,16 @@ gx1:	push bc
 	call scalxy
 	jr nc,gx9
 	call mapxyc
+	call gxroom
 	ld hl,PATWRK
 	ld b,8
 gx2:	push bc
 	push hl
+	ld b,c
 	ld c,(hl)
 	call fetchc
 	push hl
 	push af
-	ld b,8
 gx3:	rl c
 	call c,setc
 	call rightc

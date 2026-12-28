@@ -341,19 +341,24 @@ bltvm:
 	ld (BLK+14),a
 ; Past the right edge there's more of it than the chip takes
 	ld hl,(BLK+4)
+	ld a,(BLK+13)
+	and 4
+	jr nz,vmleft		; (past the left one when it goes that way)
 	add hl,de
 	push hl
 	call width
 	pop de
 	or a
-	sbc hl,de
+	jr vmover
+vmleft:	inc hl
+vmover:	sbc hl,de
 	ex de,hl
 	pop hl
 	jr c,vclip
 ; The first point goes with the command, and the others each when the chip asks
 	push bc
+	call vthird
 	call unpack
-	ld (BLK+12),a
 	pop bc
 	push hl
 	push bc
@@ -371,6 +376,19 @@ bltvm:
 	jp vg1
 vmbad:	pop hl
 	scf
+	ret
+; The first point's color, before the byte at HL is unpacked: on screen 6 it has the third's
+vthird:	ld a,(hl)
+	bit 1,c
+	jr nz,vt2
+	bit 2,c
+	jr z,vt1
+	rrca
+	rrca
+vt2:	rrca
+	rrca
+vt1:	and b
+	ld (BLK+12),a
 	ret
 ; The command, and register 44 again and again from then on
 topoint:
@@ -411,8 +429,8 @@ vclip:	push de
 	ld bc,(BLK+10)
 	ld (BLK+8),de
 	exx
+	call vthird
 	call getpt
-	ld (BLK+12),a
 	push hl
 	push de
 	push bc

@@ -117,31 +117,45 @@ operarg:
 ; AND, OR, XOR, PSET and PRESET, or with a T in front
 opername:
 	if MSX2
+	ld c,8
+	cp 0D9h			; (TOR is TO and an R by now, and TAND is TAN and a D)
+	ld b,2
+	ld d,'R'
+	jr z,on0
+	inc a
+	jr nz,on0b
+	rst 10h
+	cp 8Dh
+	jp nz,synerr
+	dec b
+	ld d,'D'
+on0:	rst 10h
+	cp d
+	jr z,on2
+	jp synerr
+on0b:	dec a
 	ld c,0
 	cp 'T'
 	jr nz,on1
 	rst 10h
 	ld c,8
-on1:	ld b,0
-	cp 0C2h
-	jr z,on2
-	inc b
-	cp 0F6h
-	jr z,on2
-	inc b
-	cp 0F7h
-	jr z,on2
-	inc b
-	cp 0F8h
-	jr z,on2
-	inc b
-	cp 0C3h
+on1:	push hl
+	push bc
+	ld hl,ops
+	ld bc,5
+	cpir
 	jp nz,synerr
+	ld a,4
+	sub c
+	pop bc
+	pop hl
+	ld b,a
 on2:	ld a,b
 	or c
 	ld (LGOP),a
 	rst 10h
 	ret
+ops:	db 0C2h,0F6h,0F7h,0F8h,0C3h
 	else
 	jp synerr
 	endif
@@ -692,6 +706,7 @@ dupr:	ld b,d
 	ld c,e
 	call dneg
 	jr drel
+dupl:	call dneg
 ddownr:	ld b,d
 	ld c,e
 	jr drel
@@ -700,10 +715,6 @@ ddownl:	push de
 	ld b,d
 	ld c,e
 	pop de
-	jr drel
-dupl:	call dneg
-	ld b,d
-	ld c,e
 	jr drel
 dneg:	ex de,hl
 	call minushl
@@ -922,22 +933,8 @@ cs1:	push bc
 	call getb
 	pop de
 	pop bc
-	push af
-	ld a,(SCRMOD)
-	cp 8
-	if MSX2
-	jr nz,cs2b
-	call is10
-	jr nz,cs3
-cs2b:
-	else
-	jr z,cs3
-	endif
-	pop af
-	cp 16
-	jp nc,fcer
-	push af
-cs3:	pop af
+	call colorof
+	jp c,fcer
 	ld (de),a
 cs2:	inc de
 	djnz cs0
@@ -1316,6 +1313,7 @@ ps1:	push bc
 	jp z,synerr
 	rst 8
 	db ','
+	ld (SPP),a		; (a comma: no place given)
 	cp ','
 	jr z,ps4
 	call coordat
@@ -1336,28 +1334,33 @@ ps5:	ld (PARM1+65),a
 	ld (PARM1+63),a
 	ld a,e
 	ld (PARM1+62),a
+	call spplace
 	pop hl
 ps4:	call argnext
 	jr z,ps8
 	jr c,ps6
-	cp 16
-	jp nc,fcer
 	ld c,a
 	if MSX2
 	ld a,(SCRMOD)
 	cp 4
 	jr nc,ps7
 	endif
+	ld a,c
+	cp 16
+	jp nc,fcer
 	ld a,(PARM1+65)
 	and 80h
 	or c
 	ld (PARM1+65),a
+	push hl
+	call spplace
+	pop hl
 	jr ps6
 	if MSX2
-ps7:	push hl
-	ld a,(PARM1+65)
-	and 80h
-	or c
+ps7:	bit 7,c			; (40h and 20h are the lines' own marks)
+	jp nz,fcer
+	push hl
+	call spside
 	call spritecolor
 	pop hl
 	endif
@@ -1370,28 +1373,13 @@ ps6:	call argnext
 	pop bc
 	ld a,b
 	jr nz,ps9
+	cp 64
+	jp nc,fcer
 	add a,a
 	add a,a
-ps9:	ld (PARM1+64),a
+ps9:	call spattern
 ps8:	push hl
-	ld a,(SPN)
-	call 87h
-	ld de,PARM1+62
-	ld b,4
-	if MSX2
-	ld a,(SCRMOD)		; (sprites with a colour for each line have none here)
-	cp 4
-	jr c,ps10
-	dec b
-ps10:
-	endif
-ps11:	push bc
-	ld a,(de)
-	call WVRAM
-	pop bc
-	inc hl
-	inc de
-	djnz ps11
+	call spwrite
 	pop hl
 	ret
 	if MSX2

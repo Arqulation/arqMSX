@@ -498,13 +498,20 @@ im1:	push bc
 im2:	pop bc
 	pop hl
 	pop de
-	push de
+	call todacs
+	call decmul
+	jp dbltyp
+; DE in DAC and HL in ARG
+todacs:	push de
 	call hltodac
 	call maf
 	pop hl
-	call hltodac
-	call decmul
-	jp dbltyp
+	jp hltodac
+; (and BC in DAC, DE in ARG)
+swapped: ex de,hl
+	ld d,b
+	ld e,c
+	jr todacs
 ; Without its sign
 	chunk
 neghl:	bit 7,h
@@ -528,12 +535,7 @@ isub:	ex de,hl
 	jp iaddbig
 	chunk
 iaddbig:
-	push bc
-	ex de,hl
-	call hltodac
-	call maf
-	pop hl
-	call hltodac
+	call swapped
 	call decsub
 dbltyp:	ld a,8
 	ld (VALTYP),a
@@ -548,12 +550,7 @@ iadd:	push hl
 	pop de
 	pop bc
 	jp po,makint2
-	push bc
-	ex de,hl
-	call hltodac
-	call maf
-	pop hl
-	call hltodac
+	call swapped
 	call decadd
 	jp dbltyp
 ; HL DE by HL, and DE what's left
@@ -751,6 +748,21 @@ frcadr:	call getypr
 	jp nz,overr
 fa2:	call minushl
 fa1:	jp makint
+; C how many of a letter's 8 columns there are before the picture's right edge
+gxroom:	ld a,(SCRMOD)
+	cp 3
+	ld a,(GRPACX)
+	jr nz,gr1
+	rrca			; (blocks of four points)
+	rrca
+	or 0C0h
+gr1:	neg
+	ld c,8
+	jr z,gr2
+	cp c
+	ret nc
+	ld c,a
+gr2:	ret
 ; B less 31, or A when that's 0 or more than it
 clamp:	ld c,a
 	ld a,b

@@ -998,11 +998,7 @@ copystt:
 	call isalpha
 	jr nc,cy0
 	push hl			; an array, or a string
-	ld a,1
-	ld (SUBFLG),a
-	call getname
-	xor a
-	ld (SUBFLG),a
+	call arrname
 	pop hl
 	ld a,(VALTYP)
 	cp 3
@@ -1029,11 +1025,7 @@ cy0:
 	call isalpha
 	jr nc,cy0b
 	push hl
-	ld a,1
-	ld (SUBFLG),a
-	call getname
-	xor a
-	ld (SUBFLG),a
+	call arrname
 	pop hl
 	ld a,(VALTYP)
 	cp 3

@@ -646,11 +646,7 @@ isarr:	call chrgot
 	call isalpha
 	jr nc,ia1
 	push hl
-	ld a,1
-	ld (SUBFLG),a
-	call getname
-	xor a
-	ld (SUBFLG),a
+	call arrname
 	ld a,(VALTYP)
 	cp 3
 	jr z,ia0

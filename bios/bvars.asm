@@ -339,6 +339,14 @@ wholearr:
 	pop hl
 	xor a
 	ret
+; An array's name: without looking for its indices
+arrname:
+	ld a,1
+	ld (SUBFLG),a
+	call getname
+	xor a
+	ld (SUBFLG),a
+	ret
 ; BC its name and VALTYP its type, carry when it's an array's. HL behind it, at what follows
 getname:
 	ld a,(hl)
@@ -752,11 +760,7 @@ dimstt:	ld a,1
 	db ','
 	jr dimstt
 erasestt:
-	ld a,1
-	ld (SUBFLG),a
-	call getname
-	xor a
-	ld (SUBFLG),a
+	call arrname
 	push hl
 	call findarray
 	jp c,fcerr
@@ -876,11 +880,7 @@ simplevar:
 	xor a
 	ld (SUBFLG),a
 	ret
-fnname:	ld a,1
-	ld (SUBFLG),a
-	call getname
-	xor a
-	ld (SUBFLG),a
+fnname:	call arrname
 	set 7,b
 	ret
 ; HL at the name: DAC what it comes to

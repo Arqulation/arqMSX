@@ -195,20 +195,6 @@ pm3:	call crlf
 pm5:	pop hl
 prsemi:	rst 10h
 	jp pr2
-; The last place that there's another 14 columns behind, for the comma
-setzones:
-	ld a,(LINLEN)
-	ld c,-28 and 0FFh
-pm0:	push af
-	ld a,c
-	add a,14
-	ld c,a
-	pop af
-	sub 14
-	jr nc,pm0
-	ld a,c
-	ld (CLMLST),a
-	ret
 prspc:	call prarg
 	jr pt2
 prtab:	call prarg

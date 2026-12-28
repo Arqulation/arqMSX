@@ -434,3 +434,160 @@ pp3:	srl h
 ; 3579545 / 32 / the note's frequency, with A of octave 4 at 440
 periods:
 	dw 3421,3228,3047,2876,2715,2562,2419,2283,2155,2034,1920,1812
+; The last place that there's another 14 columns behind, for the comma
+xsetzones:
+	ld a,(LINLEN)
+	ld c,-28 and 0FFh
+sz1:	push af
+	ld a,c
+	add a,14
+	ld c,a
+	pop af
+	sub 14
+	jr nc,sz1
+	ld a,c
+	ld (CLMLST),a
+	ret
+; COLOR's number in A as it's kept, carry when there's none
+xcolorof:
+	push bc
+	ld c,a
+	ld a,(SCRMOD)
+	cp 8
+	jr nz,co1
+	if MSX2
+	call is10
+	jr z,co2
+	endif
+	ld a,c
+	or a
+	pop bc
+	ret
+co1:
+	if MSX2
+	cp 6
+	jr nz,co2
+	ld a,c			; two points' colors beside each other: the same twice, or from 16 on any two
+	cp 32
+	jr nc,co3
+	sub 16
+	jr nc,co4
+	and 3
+	ld c,a
+	add a,a
+	add a,a
+	add a,c
+co4:	or a
+	pop bc
+	ret
+co2:
+	endif
+	ld a,c
+	cp 16
+co3:	ccf
+	pop bc
+	ret
+; A part of a sprite just read: the one-color modes have it at once, whatever is wrong with the rest
+xspplace:
+	if MSX2
+	ld a,(SCRMOD)
+	cp 4
+	jr c,xspwrite
+	ld a,(PARM1+65)		; the others only have which side of the edge it is, on every line
+	and 80h
+	ld c,a
+	push bc
+	call sprcolors
+	pop bc
+	ld b,16
+sp1:	push bc
+	call RVRAM
+	pop bc
+	and 7Fh
+	or c
+	push bc
+	call WVRAM
+	pop bc
+	inc hl
+	djnz sp1
+	ret
+	endif
+	jr xspwrite
+	if MSX2
+; The color C with the side of the edge the sprite is on: the lines have it when no place was given
+xspside:
+	ld a,(SPP)
+	cp ','
+	ld a,(PARM1+65)
+	jr nz,sd1
+	push bc
+	call sprcolors
+	call RVRAM
+	pop bc
+sd1:	and 80h
+	or c
+	ret
+	endif
+; The number A of a pattern in a mode with colored lines, for a sprite whose place wasn't given,
+; ends up as its line
+xspattern:
+	if MSX2
+	push af
+	ld a,(SCRMOD)
+	cp 4
+	jr c,sp2
+	ld a,(SPP)
+	cp ','
+	jr nz,sp2
+	pop af
+	ld (PARM1+62),a
+	ret
+sp2:	pop af
+	endif
+	ld (PARM1+64),a
+	ret
+; Sprite SPN's place, pattern and color as they are at PARM1+62
+xspwrite:
+	ld a,(SPN)
+	ld b,4
+	if MSX2
+	ld a,(SCRMOD)		; (sprites with a color for each line have none here)
+	cp 4
+	ld a,(SPN)
+	jr c,sw1
+	dec b
+	call sw1
+; The ones behind it go along as long as a line of theirs is marked as one with those in front
+sw3:	ld a,(SPN)
+	inc a
+	cp 32
+	ret nc
+	ld (SPN),a
+	call sprcolors
+	ld bc,1000h		; (and C all their marks)
+sw4:	push bc
+	call RVRAM
+	pop bc
+	or c
+	ld c,a
+	inc hl
+	djnz sw4
+	bit 6,c
+	ret z
+	ld a,(SPN)
+	ld b,2
+	call sw1
+	jr sw3
+	endif
+sw1:	push bc
+	call 87h
+	pop bc
+	ld de,PARM1+62
+sw2:	push bc
+	ld a,(de)
+	call WVRAM
+	pop bc
+	inc hl
+	inc de
+	djnz sw2
+	ret

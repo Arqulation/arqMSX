@@ -11,6 +11,20 @@ WORDB	equ PARM1+16
 	chunk
 pperiod:	call xrom
 	dw xpperiod
+	if MSX2
+spside: call xrom
+	dw xspside
+	endif
+spplace: call xrom
+	dw xspplace
+spattern: call xrom
+	dw xspattern
+spwrite: call xrom
+	dw xspwrite
+colorof: call xrom
+	dw xcolorof
+setzones: call xrom
+	dw xsetzones
 tangent:	call xrom
 	dw xtangent
 cosine:	call xrom
