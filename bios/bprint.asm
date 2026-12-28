@@ -149,6 +149,8 @@ lprintstt:
 printstt:
 	cp '#'
 	call z,prfile
+	ld b,120
+pr9:	djnz pr9
 pr1:	call chrgot
 	jr nz,pr2
 prnl:	call crlf
@@ -1177,6 +1179,9 @@ de2:	pop bc
 	pop hl
 	jp z,fcer
 	jp c,fcer
+	push hl
+	call numbers
+	pop hl
 	call dellines
 	call links
 	call runc
@@ -1236,7 +1241,8 @@ rn2b:	rst 8
 	ld (RSTEP),de
 	jp nz,synerr
 	if MSX2
-renum:	ld hl,renerr
+renum:	call numbers
+	ld hl,renerr
 	ld (0FD22h),hl
 	ld ix,212h
 	call extrom
@@ -1245,7 +1251,8 @@ renum:	ld hl,renerr
 	jp ready
 	chunk
 	else
-renum:	call renumber
+renum:	call numbers
+	call renumber
 	jp c,fcer
 	call runc
 	jp ready

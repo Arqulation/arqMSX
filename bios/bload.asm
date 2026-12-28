@@ -90,6 +90,7 @@ csavestt:
 	jp nc,fcer
 	call setbaud
 cs1:	push hl
+	call numbers
 	ld a,0D3h
 	call tapname
 	xor a
@@ -310,6 +311,7 @@ sv1:	ld (FRFLAG),a
 	ld a,(FRFLAG)
 	or a
 	jr nz,sv3
+	call numbers
 	ld hl,(TXTTAB)
 	dec hl
 	ld (hl),0FFh		; what it starts with

@@ -76,6 +76,8 @@ romtext:
 	jp rt4
 	chunk
 rt4:	ld (TXTTAB),de
+	ld a,80h
+	ld (PTRFLG),a
 	ld h,80h
 	ld a,c
 	call enaslt
@@ -208,6 +210,7 @@ scratch:
 	ld (VARTAB),hl
 	ld (TRCFLG),a
 	ld (AUTFLG),a
+	ld (PTRFLG),a
 ; What RUN begins with: HL and BC stay
 runc:	ld hl,(TXTTAB)
 	dec hl
@@ -339,6 +342,7 @@ storeline:
 	ld (DOT),de
 	push de
 	push bc
+	call numbers
 	call fndlin
 	jr nc,sl5
 	push bc			; the one that's there goes

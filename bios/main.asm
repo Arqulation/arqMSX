@@ -2732,20 +2732,30 @@ nx3:	ld a,d
 	or e
 	jr z,nx2
 	call fetchc
-	ld bc,8
+	ld b,0
 	rlca
 	jr nc,nx4
-	ld a,e			; all of it?
-	sub c
+nx9:	ld a,e			; whole bytes, as long as there are eight more
+	sub 8
+	ld c,a
 	ld a,d
-	sbc a,b
-	jr c,nx4
-	ex de,hl
-	sbc hl,bc
-	ex de,hl
+	sbc a,0
+	jr c,nx10
+	ld d,a
+	ld e,c
 	call allset
-	jr nx8
+	ld a,8
+	add a,l
+	ld l,a
+	jr nc,nx9
+	inc h
+	jr nx9
 	part
+nx10:	ld (CLOC),hl
+	ld a,d
+	or e
+	jr z,nx2
+	ld b,0
 nx4:	ld a,(CMASK)
 	ld c,a
 nx5:	ld a,b

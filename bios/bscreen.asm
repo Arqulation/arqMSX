@@ -69,6 +69,8 @@ co2:	push de
 	jp chrgot
 getint:	call frmevl
 	push hl
+	ld b,85
+gn9:	djnz gn9
 	call frcint
 	ex de,hl
 	pop hl
@@ -973,6 +975,8 @@ wd3:	xor a			; the text goes, the characters' shapes and colours stay
 wd4:	pop hl
 	ret
 locatestt:
+	ld b,0
+lo9:	djnz lo9
 	ld de,(CSRY)
 	push de
 	cp ','

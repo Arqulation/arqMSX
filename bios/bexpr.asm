@@ -653,6 +653,8 @@ dacbyte:
 	jp fcer
 getb:	call frmevl
 getb1:	push hl
+	ld b,85			; (as in newst0)
+gt9:	djnz gt9
 	call dacbyte
 	pop hl
 	ld e,a
@@ -666,6 +668,8 @@ getb1:	push hl
 frmqn0:
 fq0:	call frmevl
 	push hl
+	ld b,85
+fq9:	djnz fq9
 	call frcadr
 	ex de,hl
 	pop hl

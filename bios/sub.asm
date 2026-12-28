@@ -156,6 +156,7 @@ INRAM	equ 0
 	jp getscreen		; 0215
 	jp startscr		; 0218
 	jp askprompt		; 021B
+	jp numbers		; 021E
 
 compare:
 	ld a,h

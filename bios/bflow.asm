@@ -5,6 +5,8 @@
 	chunk
 newst0:
 ns0:	ld (SAVTXT),hl
+	ld b,42			; what a real one takes longer, here and at each number: games are written for its speed
+ns9:	djnz ns9
 	ld (SAVSTK),sp
 	ei
 	ld a,(ONGSBF)
@@ -356,7 +358,51 @@ wantline:
 ; --- GOTO, GOSUB and RETURN
 	chunk
 gotostt:
+	call target
+	ex de,hl
+	ret
+; HL behind the line's number at HL, and DE what's before that line. A program's own number becomes that address, as on
+; a real one: it needn't be looked for again
+	chunk
+target:	ld a,(hl)
+	cp 0Dh
+	jr z,tg2
+	push hl
 	call wantline
+	push hl
+	call gotode
+	pop de
+	pop bc			; HL the line, DE behind the number, BC the number
+	push hl
+	ld hl,PTRFLG
+	bit 7,(hl)
+	jr nz,tg1
+	set 0,(hl)		; (a line that's typed isn't kept: no harm in it there)
+	pop hl
+	push hl
+	ld a,0Dh
+	ld (bc),a
+	inc bc
+	ld a,l
+	ld (bc),a
+	inc bc
+	ld a,h
+	ld (bc),a
+tg1:	pop hl
+	ex de,hl
+	ret
+tg2:	call lg4
+	dec hl
+	rst 10h
+	ret
+; They're numbers again, before the program's changed or saved. DE and BC stay
+	if MSX2
+	chunk
+numbers:
+	ld ix,21Eh
+	jp extrom
+	endif
+	chunk
 gotode:	push hl			; from here on, when it's further on
 	ld hl,(CURLIN)
 	ld a,h
@@ -386,11 +432,10 @@ gt7:	jp nc,ulerr
 	dec hl
 	ret
 gosubstt:
-	call wantline
-; DE a line, HL where it comes back to
+	call target
+; DE before a line, HL where it comes back to
 gosubde:
 	ld bc,8Dh		; (and B a trap's number)
-gosubbc:
 	pop ix
 	push hl
 	push hl
@@ -399,14 +444,14 @@ gosubbc:
 	push bc
 	ld bc,newstt
 	push bc
-	push hl
+	push de
 	call stackroom
 	pop hl
-	jr gotode
+	ret
 returnstt:
 	ld de,0
 	jr z,rt1
-	call wantline
+	call target
 rt1:	ld hl,2
 	add hl,sp
 rt2:	ld a,(hl)
@@ -431,8 +476,9 @@ rt4:	ld sp,hl
 	push bc
 	ld a,d
 	or e
-	jr nz,gotode
-	jp datastt3
+	jp z,datastt3
+	ex de,hl
+	ret
 ; There's to be room on the stack: DE stays
 stackroom:
 	ld hl,(STREND)
@@ -516,10 +562,11 @@ on6b:	call chrgot
 	jp nz,synerr
 on4:	pop af
 	jr datastt2		; more than there are
-on3:	call wantline
+on3:	call target
 	pop af
 	jp z,gosubde
-	jp gotode
+	ex de,hl
+	ret
 datastt2:
 	jp datastt3
 on5:	rst 10h

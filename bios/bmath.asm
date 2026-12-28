@@ -387,6 +387,8 @@ mu10:	push de
 	ld a,127
 mu11:	or c
 	ld (DAC),a
+	ld b,190
+mu12:	djnz mu12
 	jp decnrm
 zerdac2:
 	jp zerdac
@@ -441,66 +443,11 @@ decdiv:	ld hl,DAC
 	jp z,zerdac2
 	or c
 	ld (DAC),a
-	ld hl,DAC+1
-	ld de,HOLD8+1
-	ld bc,7
-	ldir
-	xor a
-	ld (HOLD8),a
-	ld (ARG),a
-	ld hl,DAC+1
-	ld b,8
-dv1:	push bc
-	call dvdigit
-	rlca
-	rlca
-	rlca
-	rlca
-	ld (hl),a
-	call dvdigit
-	or (hl)
-	ld (hl),a
-	inc hl
-	pop bc
-	djnz dv1
+	call dvloop
 	jp decnrm
 dvover:	cp 0C0h
 	jp c,overr
 	jp zerdac2
-; A how often ARG goes into what's left
-dvdigit:
-	push hl
-	ld c,0
-dv2:	call dvset
-dv3:	ld a,(de)
-	sbc a,(hl)
-	daa
-	ld (de),a
-	dec hl
-	dec de
-	djnz dv3
-	jr c,dv4
-	inc c
-	jr dv2
-dv4:	call dvset
-dv5:	ld a,(de)
-	adc a,(hl)
-	daa
-	ld (de),a
-	dec hl
-	dec de
-	djnz dv5
-	ld hl,HOLD8+7
-	call shl8
-	ld a,c
-	pop hl
-	ret
-dvset:	ld hl,ARG+7
-	ld de,HOLD8+7
-	ld b,8
-	or a
-	ret
-
 ; --- Whole numbers
 	chunk
 umult:	push hl

@@ -99,7 +99,7 @@ if __name__=='__main__':
     packing=any(l.split()[:1]==['hole'] for _,l in src); place={}; holes=[]; sizes=[]
     def pack():
         free=sorted(list(h) for h in holes if h[1]>h[0] and h[0]<0x8000); place.clear(); left=0
-        for k in sorted(range(len(sizes)),key=lambda k:(sizes[k][3],sizes[k][1],-sizes[k][0])):
+        for k in sorted(range(len(sizes)),key=lambda k:(not sizes[k][3],sizes[k][1],-sizes[k][0])):
             z,low,what,quiet=sizes[k]
             if quiet:
                 at=min(((min(a-h[0],h[1]-z-a),a,h) for h in free for a in range(h[0],min(h[1],low)-z+1) if a&255 in QUIET and a>>8 in QUIET),default=None)

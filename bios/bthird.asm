@@ -23,6 +23,8 @@ logarith:	call xrom
 	dw xlogarith
 expo:	call xrom
 	dw xexpo
+dvloop:	call xrom
+	dw xdvloop
 sqroot:	call xrom
 	dw xsqroot
 power:	call xrom

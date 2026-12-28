@@ -143,3 +143,48 @@ nextline:
 	ld h,(hl)
 	ld l,a
 	ret
+; The program's jumps have their lines' numbers again, not their addresses. DE and BC stay
+	chunk
+numbers:
+	ld hl,PTRFLG
+	bit 0,(hl)
+	ret z
+	ld (hl),0
+	push bc
+	push de
+	ld hl,(TXTTAB)
+nb1:	ld a,(hl)
+	inc hl
+	or (hl)
+	jr z,nb5
+	inc hl
+	inc hl
+	inc hl
+nb2:	ld a,(hl)
+	cp 0Dh
+	jr z,nb3
+	call skiptok
+	jr nz,nb2
+	inc hl
+	jr nb1
+nb3:	ld (hl),0Eh
+	inc hl
+	ld e,(hl)
+	inc hl
+	ld d,(hl)
+	push hl
+	ld hl,3
+	add hl,de
+	ld e,(hl)
+	inc hl
+	ld d,(hl)
+	pop hl
+	ld (hl),d
+	dec hl
+	ld (hl),e
+	inc hl
+	inc hl
+	jr nb2
+nb5:	pop de
+	pop bc
+	ret

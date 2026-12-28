@@ -39,6 +39,7 @@ ONEFLG	equ 0F6BBh
 TEMP2	equ 0F6BCh
 OLDLIN	equ 0F6BEh
 OLDTXT	equ 0F6C0h
+PTRFLG	equ 0F6A9h		; bit 0: jumps in the program have their lines' addresses, bit 7: it's in a ROM
 DATPTR	equ 0F6C8h
 DEFTBL	equ 0F6CAh
 PRMSTK	equ 0F6E4h
@@ -51,6 +52,7 @@ DECTMP	equ 0F7F0h
 DECCNT	equ 0F7F4h
 DAC	equ 0F7F6h
 HOLD8	equ 0F806h
+DVEND	equ HOLD8+20
 HOLD2	equ 0F836h
 HOLD	equ 0F83Eh
 ARG	equ 0F847h

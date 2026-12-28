@@ -442,3 +442,69 @@ rnda:	db 21h,13h,24h,86h,54h,05h,19h	; once, twice, 4 and 8 times
 	db 69h,05h,98h,92h,32h,41h,52h
 rndc:	db 14h,38h,98h,20h,42h,08h,21h
 	include "bcoef.asm"
+; The digits of DAC divided by ARG
+xdvloop:
+	ld hl,DAC+1
+	ld de,HOLD8+1
+	ld bc,7
+	ldir
+	xor a
+	ld (HOLD8),a
+	ld (ARG),a
+	ld hl,ARG+8		; no more of it than there are digits in ARG
+dv0:	dec hl
+	cp (hl)
+	jr z,dv0
+	ld (DVEND),hl
+	ld hl,DAC+1
+	ld b,8
+dv1:	push bc
+	call dvdigit
+	rlca
+	rlca
+	rlca
+	rlca
+	ld (hl),a
+	call dvdigit
+	or (hl)
+	ld (hl),a
+	inc hl
+	pop bc
+	djnz dv1
+	ret
+; A how often ARG goes into what's left
+dvdigit:
+	push hl
+	ld c,0
+dv2:	call dvset
+dv3:	ld a,(de)
+	sbc a,(hl)
+	daa
+	ld (de),a
+	dec hl
+	dec de
+	djnz dv3
+	jr c,dv4
+	inc c
+	jr dv2
+dv4:	call dvset
+dv5:	ld a,(de)
+	adc a,(hl)
+	daa
+	ld (de),a
+	dec hl
+	dec de
+	djnz dv5
+	ld hl,HOLD8+7
+	call shl8
+	ld a,c
+	pop hl
+	ret
+dvset:	ld hl,(DVEND)
+	ld a,l
+	sub ARG-HOLD8		; (they're in the same page)
+	ld e,a
+	ld d,h
+	sub (HOLD8-1) and 0FFh
+	ld b,a			; (and no carry)
+	ret
