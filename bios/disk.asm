@@ -241,6 +241,9 @@ bf4:	ld a,c
 	ds 7900h-$,0FFh
 	include "disktick.asm"
 	if TURBO
+	include "disknam.asm"
+	endif
+	if TURBO
 	ds 7F00h-$,0FFh
 	jp biosf
 	jp bdosg		; 7F03h

@@ -288,6 +288,55 @@ pcadr:	push bc
 	out (VDPREG),a
 	pop bc
 	ret
+; MSX-DOS 2's directories: the disk's ROM takes them off a name (disknam.asm). It has to know what the name is for
+flnm2:	push af
+	ld a,0FEh
+	ld (FRDEV),a
+	pop af
+	jp fspec
+fondk2:	ld a,0FDh
+	ld (FRDEV),a
+	jp fnamed
+nmsec2:	ld a,0FCh
+	ld (FRDEV),a
+	jp fnamed
+flhd2:	ld a,(TTYPOS)
+	or a
+	call nz,crlf
+	ld a,(0F313h)
+	or a
+	call nz,0FE7Bh		; H.FILE: whose files they are
+	xor a
+	ret
+; The disk's ROM for BASIC's third part: with the RAM back in page 2, for MSX-DOS 2 has its own there. HL is lost then
+bdost:	ld a,(XSLOTS)
+	or a
+	jp z,BDOSF
+	push af
+	call xout
+	call BDOSF
+	pop hl
+	push af
+	ld a,h
+	di
+	ld (XSLOTS),a
+	and 0CFh
+	out (SLTSEL),a
+	ei
+	pop af
+	ret
+	org bdos1
+	call bdost
+	org drvmax+1
+	db 25
+	org flname
+	call nz,flnm2
+	org fondisk
+	call fondk2
+	org nmsec
+	call nmsec2
+	org flhead
+	call flhd2
 	org scalxy		; (behind it when it's too long)
 	org cold2c
 	call tcold

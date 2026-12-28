@@ -729,6 +729,7 @@ xcystart:
 	ld (CYTO),a
 	xor a
 	ld (CYDONE),a
+	ld (CYANY),a
 	ld a,(FILNAM)
 	cp ' '
 	jr nz,xcs1
@@ -745,6 +746,86 @@ xcs1:
 	ld c,11
 	ldir
 	ret
+; NAME's drive is the first name's, C, and the second one's has to be the same
+xnmdrive:
+	ld a,(FRDEV)
+	or a
+	jr z,xnd1
+	push bc
+	call xcydrv
+	pop bc
+	push af
+	ld a,c
+	call xcydrv
+	ld b,a
+	pop af
+	cp b
+	ret z
+	ld e,71
+	jp error
+xnd1:	ld a,c
+	ld (FRDEV),a
+	ret
+; The name at HL as it is in an FCB, to DE: capitals, * filled up, and no space in the middle of either part
+xfcbname:
+	ld b,8
+	call fc1
+	ld b,3
+fc1:	ld c,0
+fc2:	ld a,(hl)
+	inc hl
+	cp '*'
+	jr z,fc5
+	call upper
+	cp ' '
+	jr nz,fc3
+	ld c,1
+	jr fc4
+fc3:	dec c
+	jp z,badname
+	inc c
+fc4:	ld (de),a
+	inc de
+	djnz fc2
+	ret
+fc5:	ld a,'?'
+	ld (de),a
+	inc de
+	dec b
+	ret z
+	inc hl
+	jr fc5
+; FILNAM for FILNM2
+xswapname:
+	push hl
+	ld hl,FILNAM
+	ld de,FILNM2
+	ld b,11
+sn1:	ld c,(hl)
+	ld a,(de)
+	ld (hl),a
+	ld a,c
+	ld (de),a
+	inc hl
+	inc de
+	djnz sn1
+	pop hl
+	ret
+; Letters that a disk's file can't have
+xnmcheck:
+	ld de,FILNAM
+	ld b,11
+xnc1:	ld a,(de)
+	inc de
+	push bc
+	ld hl,badlets
+	ld bc,8
+	cpir
+	pop bc
+	jp z,badname
+	djnz xnc1
+	ret
+badlets: db 34,"+,/;=[]"
 ; Drive A, 1 the first: 0 is the one that's current
 xcydrv:	or a
 	ret nz
@@ -760,7 +841,7 @@ xcynext:
 	ld (de),a
 	inc de
 	ld hl,CYNAME
-	call fcbname
+	call xfcbname
 	ld b,25
 	xor a
 xcy1:	ld (de),a
@@ -783,13 +864,18 @@ xcy2:	push bc
 	djnz xcy2
 	ld hl,CYDONE
 	inc (hl)
+	ld a,(CYDMA+13)		; (a directory isn't one. Without MSX-DOS 2 this is 0)
+	and 10h
+	jr nz,xcynext
+	ld a,1
+	ld (CYANY),a
 	ld hl,CYDMA+1
 	ld de,FILNAM
 	ld bc,11
 	ldir
 	ld hl,CYNAME+11
 	ld de,FILNM2
-	call fcbname
+	call xfcbname
 	ld hl,FILNAM
 	ld de,FILNM2
 	ld bc,0B00h
@@ -811,7 +897,7 @@ xcy4:	xor (hl)
 	jp z,fcer
 	or a
 	ret
-xcy6:	ld a,(CYDONE)
+xcy6:	ld a,(CYANY)
 	or a
 	jp z,notfnd
 	scf

@@ -143,6 +143,14 @@ init:	ld a,(DRVTBL)
 	ld hl,HFORM
 	ld de,format
 	call hook
+	if TURBO
+	ld hl,0FEB2h		; (H.PARD and H.FILE)
+	ld de,pardh
+	call hook
+	ld hl,0FE7Bh
+	ld de,fileh
+	call hook
+	endif
 	ld hl,HRUNC
 	ld de,boot
 hook:	di

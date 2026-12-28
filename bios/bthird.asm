@@ -77,6 +77,14 @@ baseof:	call xrom
 	dw xbaseof
 turned:	call xrom
 	dw xturned
+nmdrive: call xrom
+	dw xnmdrive
+nmcheck: call xrom
+	dw xnmcheck
+fcbname: call xrom
+	dw xfcbname
+swapname: call xrom
+	dw xswapname
 cystart: call xrom
 	dw xcystart
 cynext:	call xrom

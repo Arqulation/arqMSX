@@ -359,8 +359,7 @@ sv4:	ld a,(hl)
 sv5:	call toscreen
 	call file0
 	call closef
-	pop hl
-	ret
+	jp ready		; (it's a list: a program ends there)
 dwrite:	ld b,26h
 	jp dio
 
@@ -878,7 +877,7 @@ filesstt:
 	ld de,0
 	ld (FRDEV),de
 	call chrgot
-	call nz,fspec
+flname:	call nz,fspec
 	push hl
 	ld a,(FRDEV+1)
 	or a
@@ -900,7 +899,7 @@ fl2:	call file0
 	ld c,11h
 	call fcbdo
 	jp nz,notfnd
-	ld a,(TTYPOS)		; (the screen's, for the printer too)
+flhead:	ld a,(TTYPOS)		; (the screen's, for the printer too)
 	or a
 	call nz,crlf
 fl3:	call breakkey
@@ -947,6 +946,7 @@ killstt:
 	call file0
 	call closef
 	call mkfcb
+	call ckopen
 	ld c,13h
 kl1:	call fcbdo
 	pop hl
@@ -959,12 +959,17 @@ namestt:
 	rst 8
 	db 'S'
 	call keepname
-	call fondisk
+	ld bc,(FRDEV)
+	push bc
+nmsec:	call fondisk
+	pop bc
+	call nmdrive
 	call swapname
 	push hl
 	call file0
 	call closef
 	call mkfcb
+	call ckopen
 	ld c,17
 	call fcbat
 	ex de,hl
@@ -986,21 +991,6 @@ keepname:
 	ld de,FILNM2
 	ld bc,11
 	ldir
-	pop hl
-	ret
-swapname:
-	push hl
-	ld hl,FILNAM
-	ld de,FILNM2
-	ld b,11
-sn1:	ld c,(hl)
-	ld a,(de)
-	ld (hl),a
-	ld a,c
-	ld (de),a
-	inc hl
-	inc de
-	djnz sn1
 	pop hl
 	ret
 ; COPY "from" [TO "to"]
@@ -1025,6 +1015,8 @@ cy0:
 	call keepname
 	ld bc,(FRDEV)
 	push bc
+	ld a,0			; (to where one is, when nothing's said)
+	ld (FRDEV),a
 	jr z,cy1
 	if MSX2
 	cp ','
@@ -1117,6 +1109,7 @@ CYTO	equ CYFROM+1
 CYDONE	equ CYTO+1
 CYFCB	equ BUF+20
 CYDMA	equ BUF+130
+CYANY	equ CYDMA+40		; not 0 once there was one
 
 ; DSKF(n), DSKI$(d,s) and DSKO$ d,s
 	chunk

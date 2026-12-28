@@ -914,6 +914,18 @@ rm2:	pop hl
 	ld (DCLUS),hl
 	pop bc
 	pop de
+	push de
+	push bc
+	call cwdp		; when one was in it, that's the root now
+	ld a,(hl)
+	inc hl
+	ld h,(hl)
+	ld l,a
+	or a
+	sbc hl,de
+	call z,cwdroot
+	pop bc
+	pop de
 	ld a,c
 	call dirent
 rm3:	ld (hl),0E5h

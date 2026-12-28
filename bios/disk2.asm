@@ -167,7 +167,6 @@ sv1:	ld (VERIFY),a
 	include "disk2dir.asm"
 	include "disk2hnd.asm"
 	include "disk2env.asm"
-	include "disk2map.asm"
 onedrv:	ld a,(DRIVES)
 	dec a
 	ret
@@ -182,6 +181,7 @@ fill:	ld (hl),a
 	ret
 kend:	ds 7900h-$,0FFh
 	include "disktick.asm"
+	include "disk2map.asm"
 	org 7F60h
 	include "diskgate.asm"
 	ds 7FF0h-$,0FFh

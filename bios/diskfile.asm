@@ -47,6 +47,12 @@ select:	and 7Fh			; (bit 7 is for files that are hidden)
 sl1:	dec a
 selnum:	push hl
 	if KERNEL2
+	cp 8
+	jr nc,sl3
+	push af
+	xor a
+	ld (FSLOT),a
+	pop af
 	cp 7
 	jr z,sl2
 	endif
@@ -62,6 +68,9 @@ selnum:	push hl
 	or a
 	ret
 	if KERNEL2
+sl3:	pop hl
+	scf
+	ret
 sl2:	pop hl			; the RAM disk
 	ld iy,DPBH
 	ld a,(RAMDS)
@@ -69,8 +78,40 @@ sl2:	pop hl			; the RAM disk
 	ret
 	endif
 ; The drive of the FCB, with its disk's FAT in memory
+; The same for an FCB's: with 8 or 16 more, it's in a directory that BASIC's name had
+	if KERNEL2
+selfcb:	push af
+	and 7Fh
+	jr z,slf1
+	dec a
+	cp 24
+	jr nc,slf1
+	cp 8
+	jr c,slf1
+	push bc
+	ld c,a
+	rrca
+	rrca
+	rrca
+	and 3
+	ld b,a
+	ld a,c
+	and 7
+	call selnum
+	ld a,b
+	ld (FSLOT),a
+	pop bc
+	inc sp
+	inc sp
+	ld a,(iy+0)
+	ret
+slf1:	pop af
+	jp select
+	else
+selfcb	equ select
+	endif
 usefcb:	ld a,(FCB)
-use:	call select
+use:	call selfcb
 	ret c
 	if KERNEL2
 	call medium
@@ -739,6 +780,10 @@ op1:	call fcbin
 	jp c,nofile
 	call lookup
 	jp c,nofile
+	if KERNEL2
+	call isdir
+	jp nz,nofile
+	endif
 	call fromdir
 op2:	call fcbout
 	xor a
@@ -840,6 +885,10 @@ cr1:	call fcbin
 	jp c,nofile
 	call lookup
 	jr c,cr2
+	if KERNEL2
+	call isdir
+	jp nz,nofile
+	endif
 	ld (FDIR),a		; one that's there loses what's in it
 	push hl
 	ld de,26
@@ -892,11 +941,31 @@ cr5:	push hl
 	call fromdir
 	jp op2
 
+; Directories aren't files
+nodirs:
+	if KERNEL2
+	push hl
+	ld hl,HIDDEN
+	set 4,(hl)
+	pop hl
+	endif
+	ret
+	if KERNEL2
+isdir:	ld c,a			; NZ when the entry at HL is one. A stays
+	push hl
+	ld de,11
+	add hl,de
+	bit 4,(hl)
+	pop hl
+	ld a,c
+	ret
+	endif
 delete:	call filefn
 	dw dl1
 dl1:	call fcbin
 	ld hl,FNAME
 	call toname
+	call nodirs
 	call usefcb
 	jp c,nofile
 	ld b,0FFh
@@ -927,12 +996,14 @@ rename:	call filefn
 rn1:	call fcbin
 	ld hl,FNAME
 	call toname
+	call nodirs
 	call usefcb
 	jp c,nofile
 	ld b,0FFh
 rn2:	push bc
 	ld hl,FNAME
 	call rnname
+	call nodirs
 	call lookup
 	pop bc
 	jr c,dl3
@@ -974,7 +1045,7 @@ rn4:	inc hl
 	ld b,0
 	jr rn2
 rnbad:	ld b,0FFh
-	jr dl3
+	jp dl3
 ; As toname, but the search goes on where it was
 rnname:	ld a,(INDEX)
 	push af
@@ -990,7 +1061,7 @@ fi1:	call fcbin
 	ld hl,FNAME
 	call toname
 	ld a,(FCB)
-	call select
+	call selfcb
 	jp c,nofile
 	call medium
 	if KERNEL2
@@ -1002,6 +1073,10 @@ fi1:	call fcbin
 	add a,a
 	or (iy+0)
 	ld (NAMDRV),a
+	if KERNEL2
+	ld a,(FSLOT)
+	ld (FNSLOT),a
+	endif
 	jr fi2
 findnext:
 	call filefn
@@ -1017,9 +1092,22 @@ fn1:	ld hl,SEARCH
 	rrca
 	and 0Eh
 	ld (HIDDEN),a
+	if KERNEL2
+	ld a,(FNSLOT)
+	add a,a
+	add a,a
+	add a,a
+	ld b,a
+	ld a,c
+	and 7
+	or b
+	inc a
+	call selfcb
+	else
 	ld a,c
 	and 15
 	call selnum
+	endif
 	jp c,nofile
 	call medium
 	if KERNEL2
@@ -2021,10 +2109,20 @@ setdrive:
 	ld a,(DRIVES)
 	ld l,a
 	ld a,e
+	if KERNEL2
+	cp 7			; (the RAM disk)
+	jr nz,sdr1
+	ld a,(RAMDS)
+	or a
+	ld a,l
+	ret z
+	jr sdr2
+sdr1:
+	endif
 	cp l
 	ld a,l
 	ret nc
-	ld a,e
+sdr2:	ld a,e
 	ld (DEFDRV),a
 	ld a,l
 	ret
@@ -2047,7 +2145,13 @@ diskinfo:
 	push ix
 	push iy
 	ld (FNSP),sp
+	if KERNEL2
+	cp 9
+	ccf
+	call nc,use
+	else
 	call use
+	endif
 	pop bc
 	pop bc
 	ld a,0FFh

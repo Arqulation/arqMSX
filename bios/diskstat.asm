@@ -112,8 +112,9 @@ ramst:	call twokern
 	pop hl
 	ld de,(BLET+2)
 	bit 7,d
+	jr z,rs1
 	ld e,5
-	jr nz,sterr
+	jr sterr
 rs1:	push hl
 	ld b,0FFh		; how large is it?
 	ld a,d
@@ -138,7 +139,16 @@ rs4:	ld a,b
 	cp 0FFh
 	jr nz,rs5
 	dec b
-rs5:	ld c,68h
+rs5:	pop hl			; (nothing's done when what comes behind it is wrong)
+	push hl
+	push bc
+	call pcspace
+	pop bc
+	cp ','
+	jr z,rs6
+	cp ')'
+	jp nz,pcsyn
+rs6:	ld c,68h
 	call kern
 	or a
 	jp nz,kernerr

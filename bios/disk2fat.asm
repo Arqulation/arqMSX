@@ -53,7 +53,28 @@ cwdp:	ld a,(iy+0)
 	adc a,CWDC>>8
 	ld h,a
 	ret
-cwdset:	push hl
+; To the root
+cwdroot: call cwdp
+	xor a
+	ld (hl),a
+	inc hl
+	ld (hl),a
+	call cwdtxt
+	xor a
+	jp segput
+cwdset:	ld a,(FSLOT)
+	or a
+	jr z,cws2
+	push hl
+	ld hl,(DIRO)
+	dec a
+	jr z,cws1
+	ld hl,(DIRO+2)
+cws1:	ld (DCLUS),hl
+	pop hl
+	or a
+	ret
+cws2:	push hl
 	call cwdp
 	ld a,(hl)
 	inc hl
@@ -136,14 +157,7 @@ me4:	ld a,(BSDRV)
 	jr nz,me5
 	ld a,0FFh
 	ld (BSDRV),a
-me5:	call cwdp
-	xor a
-	ld (hl),a
-	inc hl
-	ld (hl),a
-	call cwdtxt
-	xor a
-	call segput
+me5:	call cwdroot
 me3:	xor a
 	call fatio
 	pop hl

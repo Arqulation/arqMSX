@@ -68,7 +68,17 @@ REDCH	equ WPATH+80		; a letter from or to a file, and the column that such are i
 REDCOL	equ WPATH+81
 REDRES	equ WPATH+82		; not 0: HL is made from A and B
 SEGSAV	equ WPATH+83
-D2VEND	equ WPATH+84
+; Directories that BASIC's names say. A drive in an FCB is one of these with 8 or 16 added
+FSLOT	equ WPATH+84		; which one: 0 none
+FNSLOT	equ WPATH+85		; the search's
+DIRO	equ WPATH+86		; their first clusters
+DIRNEW	equ WPATH+90		; the one that was used last, 0 or 1
+NMAT	equ WPATH+91		; the name as BASIC has it, how long it is, what it's for, and its last item
+NMLEN	equ WPATH+93
+NMFOR	equ WPATH+94
+NMITEM	equ WPATH+95
+NMLAST	equ WPATH+97		; and the drive of the last one with a directory
+D2VEND	equ WPATH+98
 STACK2	equ 0EB97h		; (down to D2VEND)
 ; In the segment
 SFATA	equ 8000h

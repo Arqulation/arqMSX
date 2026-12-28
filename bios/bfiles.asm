@@ -61,7 +61,7 @@ isdisk:	ld a,(BDOSF)
 	cp 0C3h
 	ret
 bdos:	push ix
-	call BDOSF
+bdos1:	call BDOSF
 	pop ix
 	ret
 
@@ -151,7 +151,7 @@ fs7:	ld a,(hl)
 	call upper
 	sub 'A'-1
 	jp z,baddrv
-	cp 9
+drvmax:	cp 9			; (a turbo R's can have a directory with it)
 	jp nc,baddrv
 	ld l,a
 	ld h,CDISK
@@ -235,7 +235,10 @@ fse:	dec c
 	inc de
 	jr fse
 	endif
-fs0:	pop hl
+fs0:	ld a,(FRDEV+1)
+	or a
+	call z,nmcheck
+	pop hl
 	jp chrgot
 devices:
 	db CCAS,"CAS",CLPT,"LPT",CCRT,"CRT",CGRP,"GRP"
@@ -361,35 +364,44 @@ mf1:	ld (de),a
 	inc de
 	djnz mf1
 	ret
-; The name at HL as it is in an FCB, to DE: capitals, * filled up, and no space in the middle of either part
-fcbname:
-	ld b,8
-	call fc1
-	ld b,3
-fc1:	ld c,0
-fc2:	ld a,(hl)
-	inc hl
-	cp '*'
-	jr z,fc5
-	call upper
-	cp ' '
-	jr nz,fc3
-	ld c,1
-	jr fc4
-fc3:	dec c
-	jp z,badname
-	inc c
-fc4:	ld (de),a
+; Error 64 when a file with the name in this one's FCB, IX, is open
+	chunk
+ckopen:	push ix
+	ld l,(ix+1)
+	ld h,(ix+2)
+	ld a,(MAXFIL)
+co1:	or a
+	jr z,co5
+	push af
+	push hl
+	call fileix
+	ld a,(ix+0)
+	dec a
+	cp 8
+	jr nc,co4
+	ld a,(ix+4)
+	or a
+	jr nz,co4
+	ld e,(ix+1)
+	ld d,(ix+2)
+	ld b,12
+co2:	ld a,(de)
+	cp (hl)
+	jr z,co3
+	ld a,(hl)
+	cp '?'
+	jr nz,co4
+co3:	inc hl
 	inc de
-	djnz fc2
+	djnz co2
+	ld e,64
+	jp error
+co4:	pop hl
+	pop af
+	dec a
+	jr co1
+co5:	pop ix
 	ret
-fc5:	ld a,'?'
-	ld (de),a
-	inc de
-	dec b
-	ret z
-	inc hl
-	jr fc5
 ; HL where byte C of it is
 fcbat:	ld b,0
 	ld l,(ix+1)

@@ -160,7 +160,7 @@ if __name__=='__main__':
             if op=='dephase': pc+=away; away=0; return
             if op=='org':
                 to=ev(arg,pc,last)
-                if to<pc: raise ValueError('org %04x is behind %04x'%(to,pc))
+                if to<pc and not os.environ.get('PATCHES'): raise ValueError('org %04x is behind %04x'%(to,pc))
                 pc=to; return
             if op in('db','defb','defm'):
                 for a in split(arg):
