@@ -358,20 +358,8 @@ circle1:
 	db ','
 	call frmevl
 	push hl
-	call frcdbl
-	call maf
-	call mfmone
-	call xdcomp		; is it more than 1?
-	dec a
-	ld a,0
-	jr z,ci3
-	call decdiv
-	ld a,1
-ci3:	ld (CTALL),a
-	call z,mfa
-	ld hl,n256
-	call timesc
-	call frcint
+	call circasp
+	ld (CTALL),a
 	ld (CASP),hl
 	pop hl
 	jr ci6
@@ -427,29 +415,7 @@ circarg:
 	pop bc
 	push hl
 	push de
-	push bc
-	call frcdbl
-	ld hl,DAC
-	bit 7,(hl)
-	res 7,(hl)
-	pop bc
-	jr z,cr1
-	ld hl,CLINE
-	ld a,(hl)
-	or c
-	ld (hl),a
-cr1:	ld hl,oneturn
-	call timesc
-	ld hl,(CN)
-	add hl,hl
-	add hl,hl
-	add hl,hl
-	push hl
-	call maf
-	pop hl
-	call hltodac
-	call decmul
-	call frcint
+	call circang
 	ex de,hl
 	pop hl
 	ld (hl),e
@@ -458,9 +424,7 @@ cr1:	ld hl,oneturn
 	pop hl
 	call chrgot
 	ret
-oneturn: db 64,15h,91h,54h,94h,30h,91h,90h	; 1 by 2 pi
 root2:	db 64,70h,71h,06h,78h,11h,86h,55h
-n256:	db 67,25h,60h,0,0,0,0,0
 ; --- PAINT (x,y),colour,border
 PBORD	equ PARM1+50
 PCOL	equ PARM1+51

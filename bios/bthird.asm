@@ -69,6 +69,10 @@ power:	call xrom
 	dw xpower
 intexp:	call xrom
 	dw xintexp
+circang: call xrom
+	dw xcircang
+circasp: call xrom
+	dw xcircasp
 pdown:	call xrom
 	dw xpdown
 pexit:	call xrom

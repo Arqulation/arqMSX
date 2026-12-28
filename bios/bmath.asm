@@ -681,6 +681,7 @@ frcsng:	call getypr
 	cp 50h
 	ld b,3
 	call nc,roundup
+cutsng:
 fs1:	ld hl,DAC+4
 	xor a
 	ld b,4

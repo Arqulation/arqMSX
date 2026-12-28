@@ -655,3 +655,69 @@ dg4b:	ld a,(de)
 	pop de
 dg5:	ld a,ixl
 	ret
+; HL how many points round a circle the angle in DAC is, and bit C in CLINE when it's below zero
+xcircang:
+	push bc
+	call frcsng		; (six digits of it, and of a turn, or an arc that's to end at 1.5 pi may end a point before it)
+	call frcdbl
+	ld hl,DAC
+	bit 7,(hl)
+	res 7,(hl)
+	pop bc
+	jr z,xa1
+	ld hl,CLINE
+	ld a,(hl)
+	or c
+	ld (hl),a
+xa1:	ld hl,oneturn
+	call timesc
+	call cutsng		; (six digits of that too, and the rest is cut off)
+	call over1
+	jp nz,fcer
+	ld hl,(CN)
+	add hl,hl
+	add hl,hl
+	add hl,hl
+	push hl
+	call maf
+	pop hl
+	call hltodac
+	call decmul
+	jp frcint
+oneturn: db 64,15h,91h,55h,0,0,0,0	; 1 by 2 pi
+; NZ when DAC is more than 1
+over1:	ld a,(DAC)
+	cp 65
+	jr c,xo1
+	ret nz
+	ld hl,(DAC+1)
+	ld a,(DAC+3)
+	or h
+	ret nz
+	ld a,l
+	sub 10h
+	ret
+xo1:	xor a
+	ret
+; HL a circle's ratio, DAC, times 256, or the reverse of it when it's more than 1, and A whether it was
+xcircasp:
+	call frcsng
+	call frcdbl
+	ld a,(DAC)
+	dec a
+	jp m,fcer
+	call over1
+	ld a,0
+	jr z,xa2
+	call maf
+	call mfmone
+	call decdiv
+	call cutsng
+	ld a,1
+xa2:	push af
+	ld hl,n256
+	call timesc
+	call frcint
+	pop af
+	ret
+n256:	db 67,25h,60h,0,0,0,0,0
