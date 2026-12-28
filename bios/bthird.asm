@@ -12,6 +12,8 @@ WORDB	equ PARM1+16
 pperiod:	call xrom
 	dw xpperiod
 	if MSX2
+setpage: call xrom
+	dw xsetpage
 spside: call xrom
 	dw xspside
 sprcolors: call xrom

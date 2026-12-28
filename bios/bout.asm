@@ -543,11 +543,22 @@ xspside:
 	pop bc
 sd1:	and 80h
 	or c
-	ret
+	jp xspritecolor
 	endif
 ; The number A of a pattern in a mode with colored lines, for a sprite whose place wasn't given,
 ; ends up as its line
 xspattern:
+	push af
+	call 8Ah
+	cp 32
+	pop bc
+	ld a,b
+	jr nz,ps9
+	cp 64
+	jp nc,fcer
+	add a,a
+	add a,a
+ps9:
 	if MSX2
 	push af
 	ld a,(SCRMOD)
@@ -654,6 +665,27 @@ xi25:	pop af
 	ret
 	if MSX2
 ; Sprite SPN's 16 lines in color A
+; SET PAGE, with what it's to be in CPB
+xsetpage:	ld a,(SCRMOD)
+	ld c,4
+	sub 5
+	jp c,fcer
+	cp 2
+	jr c,se6b
+	ld c,2
+se6b:	ld de,(CPB)
+	ld a,d
+	cp c
+	jp nc,fcer
+	ld a,e
+	cp c
+	jp nc,fcer
+	ld a,(DPPAGE)
+	cp e
+	ld (DPPAGE),de
+	ld ix,13Dh
+	jp nz,extrom
+	ret
 xspritecolor:
 	push af
 	call xsprcolors

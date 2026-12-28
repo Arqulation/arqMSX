@@ -353,7 +353,11 @@ mk3:	dec a
 mk4:	ld (ix+1),l
 	ld (ix+2),h
 	ld a,(FRDEV)
-	ld (hl),a
+	or a			; (the drive in use has its number: another file may say it)
+	jr nz,mk5
+	ld a,(0F247h)
+	inc a
+mk5:	ld (hl),a
 	inc hl
 	ex de,hl
 	ld hl,FILNAM
@@ -366,7 +370,9 @@ mf1:	ld (de),a
 	ret
 ; Error 64 when a file with the name in this one's FCB, IX, is open
 	chunk
-ckopen:	push ix
+ckopen:	xor a
+	ld (FRFLAG+1),a
+ckopn2:	push ix
 	ld l,(ix+1)
 	ld h,(ix+2)
 	ld a,(MAXFIL)
@@ -394,8 +400,12 @@ co2:	ld a,(de)
 co3:	inc hl
 	inc de
 	djnz co2
+	ld a,(FRFLAG+1)		; (54 when it's to open it again)
+	or a
 	ld e,64
-	jp error
+	jr z,co6
+	ld e,54
+co6:	jp error
 co4:	pop hl
 	pop af
 	dec a
@@ -439,6 +449,7 @@ of2:	ld a,(hl)		; one file, not all that are like it
 	cp '?'
 	jp z,badname
 	djnz of2
+	call ckopn2
 	ld a,(FRFLAG+1)
 	cp 2
 	jr z,of3
@@ -524,12 +535,14 @@ ofd1:	ld a,(ix+4)
 	ld a,(FRFLAG+1)
 	jr z,ofcas
 	cp 1			; the screen and the printer only take
-	jp z,badmode
+	jp z,badname
+	cp 8
+	jp z,badname
 	jr of8
 ofcas:	cp 1
 	jr z,oftape
 	cp 2
-	jp nz,badmode
+	jp nz,badname
 	ld a,0EAh
 	call tapname
 	jr of8
@@ -1108,11 +1121,7 @@ eoffn:	ld b,14
 	call dvfn
 	cp 1
 	jr z,eo1
-	cp 4
-	jr nz,eo3
-	ld hl,0
-	jp makint
-eo3:	ld a,(ix+4)
+	ld a,(ix+4)
 	or a
 	jp z,badmode
 	jp fcer

@@ -336,26 +336,8 @@ se5b:	call argnext
 	jr z,se6
 	jr c,se6
 	ld (CPB+1),a
-se6:	ld a,(SCRMOD)
-	ld c,4
-	sub 5
-	jp c,fcer
-	cp 2
-	jr c,se6b
-	ld c,2
-se6b:	ld de,(CPB)
-	ld a,d
-	cp c
-	jp nc,fcer
-	ld a,e
-	cp c
-	jp nc,fcer
-	push hl
-	ld a,(DPPAGE)
-	cp e
-	ld (DPPAGE),de
-	ld ix,13Dh
-	call nz,extrom
+se6:	push hl
+	call setpage
 	pop hl
 	jp chrgot
 se10:	jp fcer			; (PASSWORD)

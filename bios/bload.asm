@@ -806,16 +806,7 @@ gr1:	pop af
 	push hl
 	ld b,a
 	call bufst
-	cp 27h
-	jr nz,gr3
-	push hl			; (nothing in one that isn't there)
-	ld c,0
-gr2:	ld (hl),0
-	inc hl
-	dec c
-	jr nz,gr2
-	pop hl
-gr3:	ex de,hl
+	ex de,hl
 	ld hl,1
 	push bc
 	call dio
@@ -824,6 +815,9 @@ gr3:	ex de,hl
 	ld a,b
 	cp 26h
 	jp z,diskfull
+	ld a,h			; (part of one is enough)
+	or l
+	jp z,pastend
 gr4:	ld (ix+5),0
 	ld (ix+6),0
 	pop hl

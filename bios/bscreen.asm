@@ -1364,23 +1364,12 @@ ps7:	bit 7,c			; (40h and 20h are the lines' own marks)
 	jp nz,fcer
 	push hl
 	call spside
-	call spritecolor
 	pop hl
 	endif
 ps6:	call argnext
 	jr z,ps8
 	jp c,synerr
-	push af
-	call 8Ah
-	cp 32
-	pop bc
-	ld a,b
-	jr nz,ps9
-	cp 64
-	jp nc,fcer
-	add a,a
-	add a,a
-ps9:	call spattern
+	call spattern
 ps8:	push hl
 	call spwrite
 	pop hl
