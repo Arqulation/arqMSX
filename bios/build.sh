@@ -37,8 +37,11 @@ for d in out, fix + [0], jumps + [0]:
 		print("	db " + ",".join(map(str, d[i:i + 24])))
 P
 rm "$to/dos1.bin" "$to/dos2.bin"
-python3 ../tools/z80asm.py main.asm "$to/open1.rom" MSX2=0
-python3 ../tools/z80asm.py main.asm "$to/open2.rom" MSX2=1
+SYMBOLS="$to/open1.sym" python3 ../tools/z80asm.py main.asm "$to/open1.rom" MSX2=0
+SYMBOLS="$to/open2.sym" python3 ../tools/z80asm.py main.asm "$to/open2.rom" MSX2=1
+python3 font.py japanese > "$to/letters.asm"
+python3 ../tools/z80asm.py "$to/letters.asm" "$to/letters.bin"
+python3 ../tools/z80asm.py keysj.asm "$to/keys.bin"
 python3 ../tools/z80asm.py sub.asm "$to/open2sub.rom" MSX2=1
 python3 ../tools/z80asm.py disk.asm "$to/opendisk.rom"
 python3 ../tools/z80asm.py music.asm "$to/openmusic.rom"
@@ -53,5 +56,17 @@ for name, rom, size in ("openBios", "open1", 0xC000), ("openBios2", "open2", 0xC
     for i in range(0, len(data), 32):
         print("\t" + ",".join(str(b) for b in data[i:i + 32]) + ",")
     print("};")
+# What a Japanese MSX's has in their place
+for name, rom, size in ("openLetters", "letters", 2048), ("openKeys", "keys", 288):
+    data = open(f"{sys.argv[1]}/{rom}.bin", "rb").read()[:size]
+    assert len(data) == size
+    print(f"static const uint8_t {name}[{size}] = {{")
+    for i in range(0, size, 32):
+        print("\t" + ",".join(str(b) for b in data[i:i + 32]) + ",")
+    print("};")
+at = [int(line.split()[2].rstrip("Hh"), 16) for n in (1, 2) for line in open(f"{sys.argv[1]}/open{n}.sym") if line.split()[0].lower() == "keytabs"]
+assert len(at) == 2
+print(f"enum {{ OPEN_KEYS = {at[0]}, OPEN_KEYS2 = {at[1]} }};")
 P
+rm "$to/letters.asm" "$to/letters.bin" "$to/keys.bin" "$to/open1.sym" "$to/open2.sym"
 [ -n "$1" ] || rm -r "$to"

@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026 Magnominus
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""font.py > font.asm: the BIOS's characters, in the order of the international MSX's. They're drawn here: eight rows each, a
+"""font.py [japanese] > font.asm: the BIOS's characters, in the order of the international MSX's or a Japanese one's. They're drawn here: eight rows each, a
 digit a row, whose five bits (0 to 9, then A to V) are its points from the left. Accents, lines and blocks are put together."""
+import sys
+
 ascii = """00000000 44444040 AAA00000 AAVAVAA0 4FKE5U40 OP248J30 8KK8LID0 44800000 24888420 84222480 04LEL400 044V4400 00000448
 000V0000 00000CC0 01248G00 EHJLPHE0 4C4444E0 EH1248V0 V2421HE0 26AIV220 VGU11HE0 68GUHHE0 V1248880 EHHEHHE0 EHHF12C0 0CC0CC00
 0CC0C480 248G8420 00V0V000 84212480 EH124040 EH1DLLE0 4AHHVHH0 UHHUHHU0 EHGGGHE0 SIHHHIS0 VGGUGGV0 VGGUGGG0 EHGNHHF0 HHHVHHH0
@@ -64,6 +66,22 @@ font += [points(t) for t in (
 font += [drawing(s) for s in ("44AAHV00", "44V4V440", "00ALLLA0")]
 font += [points(t) for t in (lambda x, y: True, lambda x, y: y > 3, lambda x, y: x < 4, lambda x, y: x > 3, lambda x, y: y < 4)]
 font += [drawing(s) for s in greek]
+
+if "japanese" in sys.argv:
+    # A Japanese MSX's: the days and numbers, card suits and the kana, from kana.txt. Rows there are two hexadecimal digits of
+    # seven points, or one digit of five as above
+    kana = {}
+    for line in open("kana.txt", encoding="utf-8"):
+        name, *rows = line.split()
+        kana[name] = drawing(rows[0]) if len(rows) == 1 else [int(r, 16) << 1 for r in rows]
+        kana[name] += [0] * (8 - len(kana[name]))
+    kana[" "] = [0] * 8
+    old, font = font, []
+    font += [kana[" "]] + [kana[c] for c in "月火水木金土日年円時分秒百千万π"] + old[0x11:0x1D] + [kana[c] for c in "大中小"]
+    font += old[0x20:0x5C] + [old[0x9D]] + old[0x5D:0x80]
+    font += [old[c] for c in (6, 3, 5, 4, 9)] + [drawing("0EVVVE00")] + [kana[c] for c in "をぁぃぅぇぉゃゅょっ あいうえおかきくけこさしすせそ"]
+    font += [kana[c] for c in " 。「」、・ヲァィゥェォャュョッーアイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワン゛゜"]
+    font += [kana[c] for c in "たちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわん "] + [old[0xFF]]
 assert len(font) == 256 and all(len(g) == 8 for g in font), len(font)
 print("; Made by font.py")
 for g in font:

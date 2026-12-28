@@ -77,6 +77,8 @@ HIMEM	equ 0FC4Ah
 INTFLG	equ 0FC9Bh
 JIFFY	equ 0FC9Eh
 INTVAL	equ 0FCA0h
+KANAST	equ 0FCACh		; the accent for the next letter, or that the kana are on
+KANAMD	equ 0FCADh
 INTCNT	equ 0FCA2h
 LOWLIM	equ 0FCA4h
 WINWID	equ 0FCA5h

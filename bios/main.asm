@@ -451,41 +451,23 @@ keydown:
 	ld a,(NEWKEY+6)
 	ld c,a			; Shift, Ctrl, Graph, Caps and Code, 0 for down
 	ld a,e
+	cp 52
+	jr z,kd1		; (Code)
 	cp 48
 	jr nc,kdspec
-	ld a,c
-	and 14h
-	cp 14h
-	ret nz			; (Graph's and Code's own letters aren't here yet)
-	ld hl,keysplain
-	bit 0,c
-	jr nz,kd1
-	ld hl,keysshift
-kd1:	add hl,de
-	ld a,(hl)
+kd1:	in a,(0A8h)
+	ld b,a
+	and 0CFh
+	out (0A8h),a
+	jp xkey
+xkeyed:	ld a,b
+	out (0A8h),a
+	ret nc
+	ld a,e
+	call keyput
+	ld a,d
 	or a
 	ret z
-	bit 1,c
-	jr nz,kd2
-	cp 40h
-	ret c
-	and 1Fh
-	jr keyput
-	part
-kd2:	ld b,a
-	ld a,(CAPST)
-	or a
-	ld a,b
-	jr z,keyput
-	and 0DFh
-	cp 'A'
-	jr c,kd3
-	cp 'Z'+1
-	jr nc,kd3
-	ld a,b
-	xor 20h
-	ld b,a
-kd3:	ld a,b
 
 ; A character to the keyboard's buffer, with a click
 keyput:
@@ -602,14 +584,6 @@ kd7:	ld a,(hl)
 	ret
 	part
 
-	if PARTS=0
-keysplain:
-	db "0123456789-=",5Ch,"[];",27h,60h,",./",0
-	db "abcdefghijklmnopqrstuvwxyz"
-keysshift:
-	db ")!@#$%^&*(_+|{}:",22h,"~<>?",0
-	db "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
-	endif
 keyspecial:
 	db 27,9,0,8,18h,13
 	db 32,11,12h,7Fh,1Dh,1Eh,1Fh,1Ch
@@ -3656,8 +3630,172 @@ joybits:
 	in a,(PSGRD)
 	ret
 
+; What key E types, with C as above: E, and D if that isn't 0, with carry, or nothing. BASIC's program is away meanwhile, and so may
+; the stack be: B says what was there
 	hole 8000h
+xkey:	ld a,(2Ch)
+	and 0F0h
+	ld d,a			; 0 in Japan
+	ld a,e
+	cp 52
+	jp z,xkcode
+	ld hl,keytabs
+	bit 1,c			; (Ctrl leaves the others out)
+	jr z,xk2
+	ld hl,keytabs+96
+	bit 2,c
+	jr z,xk2
+	ld a,d
+	or a
+	ld a,c
+	jr nz,xk1
+	ld a,(KANAST)		; (in Japan it stays on)
+	cpl
+xk1:	ld hl,keytabs+192
+	and 10h
+	jr z,xk2
+	ld hl,keytabs
+xk2:	ld a,e
+	bit 0,c
+	jr nz,xk3
+	add a,48
+xk3:	add a,l
+	ld l,a
+	jr nc,xk4
+	inc h
+xk4:	ld e,(hl)
+	ld a,e
+	or a
+	jr z,xknone
+	cp 5
+	jr nc,xk5
+	ld (KANAST),a		; an accent, for the next one
+	jp xknone
+xk5:	bit 1,c
+	jr z,xkctrl
+	bit 2,c
+	jr nz,xk6
+	sub 40h
+	cp 20h
+	jr nc,xkdone
+	ld d,e
+	ld e,1
+	scf
+	jp xkeyed
+xkctrl:	cp 40h
+	jr c,xk5a
+	and 1Fh
+	ld e,a
+	jp xkdone
+xk5a:	ld a,d
+	or a
+	jr z,xkdone		; (in Japan)
+xknone:	and a
+	jp xkeyed
+xkdone:	ld d,0
+	scf
+	jp xkeyed
+xk6:	ld a,(CAPST)
+	or a
+	jr z,xk9
+	ld a,e
+	cp 'a'
+	jr c,xk7
+	cp 'z'+1
+	jr nc,xk7
+	sub 20h
+	ld e,a
+	jr xk9
+xk7:	ld a,d
+	or a
+	ld a,e
+	jr nz,xk8
+	cp 'A'			; In Japan Shift gives the small ones then, and the kana are the square ones
+	jr c,xkdone
+	cp 'Z'+1
+	jr c,xkadd
+	cp 86h
+	jr c,xkdone
+	cp 0A0h
+	jr nc,xk7a
+	cp 90h
+	jr z,xkdone
+xkadd:	add a,20h
+	ld e,a
+	jp xkdone
+xk7a:	cp 0E0h
+	jr c,xkdone
+	sub 20h
+	ld e,a
+	jp xkdone
+xk8:	cp 80h
+	jr c,xk9
+	ld hl,bigs
+xk8a:	ld a,(hl)
+	or a
+	jr z,xk9
+	inc hl
+	cp e
+	jr z,xk8b
+	inc hl
+	jr xk8a
+xk8b:	ld e,(hl)
+xk9:	ld a,d
+	or a
+	jr z,xkdone
+	ld a,(KANAST)
+	or a
+	jr z,xkdone
+	ld c,a
+	xor a
+	ld (KANAST),a
+	ld hl,accents
+xk10:	ld a,(hl)
+	or a
+	jr z,xkdone
+	cp e
+	jr z,xk11
+	ld a,l
+	add a,5
+	ld l,a
+	jr nc,xk10
+	inc h
+	jr xk10
+xk11:	inc hl
+	dec c
+	jr nz,xk11
+	ld a,(hl)
+	or a
+	jr z,xkdone
+	ld e,a
+	jp xkdone
+; Code turns the kana on and off in Japan, and their light
+xkcode:	ld a,d
+	or a
+	jp nz,xknone
+	ld a,(KANAST)
+	cpl
+	ld (KANAST),a
+	ld a,15
+	out (PSGADR),a
+	in a,(PSGRD)
+	xor 80h
+	out (PSGWR),a
+	jp xknone
+; The capitals of Code's letters, or those without their accent where there are none
+bigs:	db 84h,8Eh,86h,8Fh,87h,80h,81h,9Ah,82h,90h,91h,92h,94h,99h,0A4h,0A5h,0B1h,0B0h,0B3h,0B2h,0B5h,0B4h,0B7h,0B6h,0B9h,0B8h
+	db 83h,'A',85h,'A',0A0h,'A',88h,'E',89h,'E',8Ah,'E',8Bh,'I',8Ch,'I',8Dh,'I',0A1h,'I',93h,'O',95h,'O',0A2h,'O'
+	db 96h,'U',97h,'U',0A3h,'U',98h,'Y',0
+; A letter with each accent: ` ' ^ and "
+accents:
+	db 'a',85h,0A0h,83h,84h,'e',8Ah,82h,88h,89h,'i',8Dh,0A1h,8Ch,8Bh,'o',95h,0A2h,93h,94h,'u',97h,0A3h,96h,81h,'y',0,0,0,98h
+	db 'A',0,0,0,8Eh,'E',0,90h,0,0,'O',0,0,0,99h,'U',0,0,0,9Ah,0
+keytabs:
+	include "keys.asm"
+
 xinifnk:
+	ld a,40h		; (the kana are where typewriters have them)
+	ld (KANAMD),a
 	ld hl,fnkinit
 	ld de,FNKSTR
 	ld bc,160

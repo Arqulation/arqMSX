@@ -1132,23 +1132,28 @@ bool msx2SetBios(struct Msx* o, const uint8_t* bios, size_t size, const uint8_t*
 	return true;
 }
 
-// The letters, the date, the picture's rate and the keyboard that it says it has: all 0 in Japan
-static void openBiosFrom(struct Msx* o, bool japanese) {
+// The letters, the date, the picture's rate and the keyboard, and what it says of them: all 0 in Japan
+static void openBiosFrom(struct Msx* o, bool japanese, unsigned keys) {
 	if (japanese) {
 		o->bios[0x2B] = o->bios[0x2C] = 0;
+		memcpy(o->bios + (o->bios[4] | o->bios[5] << 8), openLetters, sizeof(openLetters));
+		memcpy(o->bios + keys, openKeys, sizeof(openKeys));
 	}
 }
 
 void msxSetOpenBios(struct Msx* o, bool japanese) {
 	setRom(o->bios, sizeof(o->bios), openBios, sizeof(openBios), 0xFF);
-	openBiosFrom(o, japanese);
+	openBiosFrom(o, japanese, OPEN_KEYS);
+	if (japanese) {
+		memcpy(o->bios + 0x0DA5, openKeys, 96);  // (a copy for programs that read the keyboard themselves)
+	}
 	o->msx2 = o->plus = false, o->open = true;
 	turboOff(o);
 }
 
 void msx2SetOpenBios(struct Msx* o, bool japanese) {
 	setRom(o->bios, sizeof(o->bios), openBios2, sizeof(openBios2), 0xFF);
-	openBiosFrom(o, japanese);
+	openBiosFrom(o, japanese, OPEN_KEYS2);
 	setRom(o->subBios, 0x4000, openSub, sizeof(openSub), 0xFF);
 	o->msx2 = o->open = true, o->plus = false;
 	turboOff(o);

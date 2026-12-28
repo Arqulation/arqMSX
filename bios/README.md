@@ -34,7 +34,8 @@ That needs Python 3 only: `tools/z80asm.py` is the assembler.
 | `bcall.asm` | `CALL` |
 | `bcalls.asm`, `bplaces.asm`, `bmathtab.asm`, `inner.asm`, `inner2.asm` | the addresses in BASIC that programs in machine code call |
 | `work.asm` | the names of the work area at F380h to FFFFh |
-| `font.py` | the 256 characters, drawn for it; it makes `font.asm` |
+| `font.py`, `kana.txt` | the 256 characters, drawn for it, and those a Japanese MSX has instead; it makes `font.asm` |
+| `keys.asm`, `keysj.asm` | what each key types, on an international keyboard and on a Japanese one |
 
 ## Where it comes from
 
@@ -84,4 +85,4 @@ shouldn't be called one.
 - MSX-DOS 2
 - an MSX2's light pen
 - an MSX2+'s and a turbo R's own parts
-- `SCANR` and `SCANL` (the two for `PAINT`), touch pads, and the Graph, Code and dead keys
+- `SCANR` and `SCANL` (the two for `PAINT`) and touch pads
