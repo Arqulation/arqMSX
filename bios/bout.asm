@@ -114,6 +114,7 @@ UF	equ HOLD2
 UB	equ HOLD2+1
 UC	equ HOLD2+2
 USIGN	equ HOLD2+3
+UEXP	equ HOLD2+4
 UAT	equ FBUFFR+25		; where the point is
 using:	ld (UF),a
 	ld (UC),bc		; (B is behind C)
@@ -143,8 +144,19 @@ us3:	ld c,a			; the digits behind the point
 	ld a,(UF)
 	rra
 	jp c,usepow
-	ld a,c
+	ld a,(DAC)
+	cp 79
+	jr c,us3b
+	ld hl,FBUFFR		; 1E14 and more: as PRINT has it, whatever the places are
+	ld (hl),'%'
+	push hl
+	xor a
+	call xpufout
+	pop hl
+	ret
+us3b:	ld a,c
 	call roundat
+us3c:
 	ld hl,UAT
 	ld a,(DAC)
 	or a
@@ -165,8 +177,9 @@ us4:	dec b
 	or a
 	jr z,us6
 	ld a,(UF)
-	and 40h
-	jr z,us4
+	and 41h			; (none with an exponent)
+	cp 40h
+	jr nz,us4
 	ld a,c
 us7:	sub 3
 	jr z,us8
@@ -175,8 +188,12 @@ us7:	sub 3
 us8:	dec hl
 	ld (hl),','
 	jr us4
-us5:	call uswide		; a 0, when there's room besides the sign
+us5:	ld a,(UC)		; a 0, when there's room besides the sign, or nothing else
+	cp 2
+	jr c,us5b
+	call uswide
 	jr z,us6
+us5b:
 	dec hl
 	ld (hl),'0'
 us6:	ld a,(UF)
@@ -225,7 +242,11 @@ us15:	ld a,'0'
 us16:	ld (hl),a
 	inc hl
 	jr us14
-us12:	call ussign
+us12:	ld a,(UF)
+	rra
+	ld a,(UEXP)
+	call c,foexp
+	call ussign
 	ld (hl),0
 	pop hl
 	ret
@@ -246,7 +267,10 @@ ussign:	ld a,(UF)
 	inc hl
 	ret
 ; Z when B is no more than the sign's place
-uswide:	ld a,(USIGN)
+uswide:	ld a,(UB)
+	or a
+	ret z
+	ld a,(USIGN)
 	cp ' '
 	ld a,(UB)
 	jr z,uw1
@@ -286,6 +310,9 @@ roundat:
 	dec (hl)
 	ret z
 	ld b,a
+	add a,(hl)
+	sub 78			; (there are no digits behind the last)
+	ret p
 	push bc
 	ld hl,half5
 	call mam
@@ -300,9 +327,7 @@ usepow:	ld a,(UF)		; (all of them when the sign's behind it)
 	and 4
 	ld a,(UB)
 	jr nz,ue1
-	or a
-	jr z,ue1
-	dec a
+	dec a			; (-1 without any: a zero behind the point, then)
 ue1:	ld b,a
 	add a,c
 	ld e,a			; all digits
@@ -326,44 +351,12 @@ ue1:	ld b,a
 	sub 64
 	sub b
 	ld d,a
-ue2:	ld hl,FBUFFR+1
-	ld a,(UB)
-	or a
-	jr z,ue3
-	ld a,(UF)
-	and 4
-	jr nz,ue3
-	ld a,(USIGN)
-ue4:	ld (hl),a
-	inc hl
-ue3:	ld c,0
-	inc b
-ue5:	dec b
-	jr z,ue6
-	call uedig
-	jr ue5
-ue6:	ld a,(UC)
-	or a
-	jr z,ue8
-	ld (hl),'.'
-	inc hl
-	ld b,a
-ue7:	dec b
-	jr z,ue8
-	call uedig
-	jr ue7
-ue8:	ld a,d
-	call foexp
-	call ussign
-	ld (hl),0
-	ld hl,FBUFFR+1
-	ret
-uedig:	ld a,c
-	inc c
-	call usdig
+	ld a,b			; its digits are put as that number's from here on
+	add a,64
 	ld (hl),a
-	inc hl
-	ret
+ue2:	ld a,d
+	ld (UEXP),a
+	jp us3c
 
 ; The whole number in DAC with base 2, 8 and 16, without zeros in front
 xfoutb:	ld bc,1001h

@@ -78,7 +78,15 @@ fe4:	push hl
 ; The left one goes on the stack, then the right one's worked out. C is what's to be done, B how much it binds
 fe5:	push de
 	ex de,hl
-	call getypr
+	ld a,c
+	cp 0F6h			; (what works on whole numbers has its left one whole before the right one's looked at)
+	jr c,fe5b
+	push bc
+	push de
+	call frcint
+	pop de
+	pop bc
+fe5b:	call getypr
 	jr z,fe7
 	jp m,fe7
 	jp po,fe6
@@ -278,12 +286,7 @@ ro3:	ld a,c
 	pop bc
 	jp intop
 ro5:	jp power
-ro4:	call jphl
-	ld a,(FORTYP)
-	cp 8
-	ret z
-	jp frcsng
-jphl:	jp (hl)
+ro4:	jp (hl)			; (what comes out is always a double, from singles too)
 
 ; Two strings: together, or compared
 	chunk
@@ -1088,8 +1091,7 @@ inpfn:	call frcadr
 	ld c,l
 	in a,(c)
 	jp fnbyte
-posfn:	ld a,(CSRX)
-	dec a
+posfn:	ld a,(TTYPOS)
 	jp fnbyte
 lposfn:	ld a,(LPTPOS)
 	jp fnbyte

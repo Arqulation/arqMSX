@@ -62,8 +62,7 @@ oc5:	ld a,(PRTFLG)
 	or a
 	ld a,(LPTPOS)
 	ret nz
-	ld a,(CSRX)
-	dec a
+	ld a,(TTYPOS)		; (not where the cursor is: CLS and others don't touch it)
 	ret
 ; Back to the screen
 toscreen:
@@ -125,9 +124,7 @@ fits:	call isflio
 	ld a,(PRTFLG)
 	or a
 	ret nz
-	ld a,(CSRX)
-	dec a
-	ret z
+	ld a,(TTYPOS)		; (at a line's start too)
 	add a,b
 	jr c,ft1
 	dec a
@@ -183,19 +180,7 @@ prcomma:
 	or a
 	ld a,238
 	jr nz,pm1
-	ld a,(LINLEN)		; the last place that there's another 14 columns behind
-	ld c,-28 and 0FFh
-pm0:	push af
-	ld a,c
-	add a,14
-	ld c,a
-	pop af
-	sub 14
-	jr nc,pm0
-	ld a,c
-	or a
-	jp p,pm1
-	xor a
+	ld a,(CLMLST)		; (242 for less than 14 columns: never, then)
 pm1:	cp b
 	jr z,pm3
 	jr c,pm3
@@ -210,6 +195,20 @@ pm3:	call crlf
 pm5:	pop hl
 prsemi:	rst 10h
 	jp pr2
+; The last place that there's another 14 columns behind, for the comma
+setzones:
+	ld a,(LINLEN)
+	ld c,-28 and 0FFh
+pm0:	push af
+	ld a,c
+	add a,14
+	ld c,a
+	pop af
+	sub 14
+	jr nc,pm0
+	ld a,c
+	ld (CLMLST),a
+	ret
 prspc:	call prarg
 	jr pt2
 prtab:	call prarg
@@ -233,32 +232,18 @@ manysp:	ld a,' '
 	rst 18h
 	djnz manysp
 	ret
-; B the number in brackets, within the screen's width
+; B the number in brackets
 prarg:	rst 10h
 	call posint
 	rst 8
 	db ')'
 	dec hl
 	push hl
-	ld b,e
 	ld a,d
 	or a
-	jr nz,pa1
-	ld a,(PRTFLG)
-	or a
-	jr nz,pa3
-	call isflio
-	jr nz,pa3
-pa1:	ex de,hl
-	ld a,(LINLEN)
-	ld e,a
-	ld d,0
-pa2:	or a
-	sbc hl,de
-	jr nc,pa2
-	add hl,de
-	ld b,l
-pa3:	pop hl
+	jp nz,fcer
+	ld b,e			; (it can go on for lines)
+	pop hl
 	inc hl
 	ret
 
@@ -315,6 +300,10 @@ pu4:	push af
 	call getypr
 	jp z,tmerr
 	pop bc
+	ld a,b			; 24 places at the most
+	add a,c
+	cp 25
+	jp nc,fcer
 	pop af
 	or 80h
 	call pufout
@@ -327,8 +316,9 @@ pu5:	pop hl
 	cp ','
 	jp nz,synerr
 pu7:	rst 10h
-	jr z,pu9
-	jr pu2
+	jr nz,pu2
+	call utail
+	jr pu9
 pu8:	ld a,(UANY)
 	or a
 	jp z,fcer

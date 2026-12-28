@@ -60,13 +60,22 @@ xtangent:
 	call xsine
 	ld hl,ARG
 	call popto
+	ld a,(ARG)
+	or a
+	jp z,overr
 	jp decdiv
 xcosine:	ld hl,turninv
 	call timesc
 	ld hl,quarter
 	call plusc
 	jr si1
-xsine:	ld hl,turninv
+xsine:	ld a,(DAC)
+	rla
+	jr nc,sin1
+	call negfn8		; (below zero it's the mirror image, and the smallest ones aren't lost)
+	call sin1
+	jp negfn8
+sin1:	ld hl,turninv
 	call timesc
 si1:	call pushdac		; the part of a turn
 	call dblint
@@ -210,36 +219,65 @@ tento:	ld a,(DAC)
 	ld hl,(DECTMP)
 	ld a,h
 	or a
-	jr nz,ex5
+	jp nz,overr
 	ld a,l
-	cp 64
-	jr nc,ex5
+	cp 66
+	jp nc,overr
 	call decsub
 	ld a,(DAC)
-	push af
+	ld c,a
 	and 7Fh
 	ld (DAC),a
+	pop de			; (D: the whole power's sign)
+	push de
+	ld a,(DECTMP)
+	cp 65
+	jr c,ex2
+	ld a,c			; 65 and more, up or down: too much
+	or a
+	jp z,overr
+	jp p,overr
+ex2:	ld a,c
+	xor d
+	push af
 	ld hl,expcoef
 	call poly
 	pop af
 	rla
 	call c,onedivby
 	ld hl,DAC
+	pop af
+	rla
 	ld a,(DECTMP)
+	jr c,ex3
 	add a,(hl)
 	jp m,overr
 	ld (hl),a
+	ret
+ex3:	ld b,a
+	ld a,(hl)
+	sub b
+	jp z,zerdac
+	jp c,zerdac
+	ld (hl),a
+	ret
+; Three figures and more: too much, but -129 to -32768 is just nothing
+ex5:	call digits5
+	jp c,overr
 	pop af
 	rla
-	ret nc
+	jp nc,overr
+	ld de,129
+	rst 20h
+	jp c,overr
+	ld de,32769
+	rst 20h
+	jp nc,overr
+	jp zerdac
 onedivby:
 	call maf
 	call mfmone
 	jp decdiv
-ex5:	pop af
-	rla
-	jp nc,overr
-	jp zerdac
 
 xsqroot:	ld a,(DAC)
 	or a

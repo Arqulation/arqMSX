@@ -308,7 +308,7 @@ decmul:	ld hl,DAC
 	sub 64
 	jp c,zerdac2
 	jp z,zerdac2
-	cp 129
+	cp 128			; (also when its first digit turns out to be zero)
 	jp nc,overr
 	ld e,a
 	push de
@@ -558,7 +558,15 @@ iadd:	push hl
 	jp dbltyp
 ; HL DE by HL, and DE what's left
 	chunk
-idiv:	call divide
+idiv:	ld a,h
+	and l
+	inc a
+	jr nz,iv1
+	ex de,hl		; by -1: 32768 is no whole number
+	ld d,a
+	ld e,a
+	jp isub
+iv1:	call divide
 	jp makint
 imod:	call divide
 	ex de,hl
@@ -743,6 +751,27 @@ frcadr:	call getypr
 	jp nz,overr
 fa2:	call minushl
 fa1:	jp makint
+; B less 31, or A when that's 0 or more than it
+clamp:	ld c,a
+	ld a,b
+	sub 32
+	cp c
+	inc a
+	ret c
+	ld a,c
+	ret
+; The cursor to column H, line L, as text does it: not beyond the edges, and a cursor that shows goes along
+	chunk
+setcur:	ld a,1Bh
+	call chput
+	ld a,'Y'
+	call chput
+	ld a,l
+	add a,1Fh
+	call chput
+	ld a,h
+	add a,1Fh
+	jp chput
 ; HL what DAC is, carry when it's too much
 	chunk
 whole:	call digits5

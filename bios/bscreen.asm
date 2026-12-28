@@ -791,6 +791,7 @@ sc01:
 	else
 	call 5Fh
 	endif
+	call setzones
 	xor a
 	ld (DRWFLG),a
 	pop hl
@@ -980,6 +981,11 @@ wd2:	push hl
 	cp b
 	jr z,wd4		; (nothing at all when it's that wide already)
 	ld (hl),a
+	push af
+	call setzones
+	xor a
+	ld (TTYPOS),a
+	pop af
 	ld c,a
 	ld a,(SCRMOD)
 	cp 2
@@ -1000,8 +1006,8 @@ wd2:	push hl
 	call 5Fh
 	jr wd4
 	endif
-wd3:	xor a			; the text goes, the characters' shapes and colours stay
-	call 0C3h
+wd3:	ld a,12			; the text goes, the characters' shapes and colours stay (and a cursor shows again)
+	rst 18h
 wd4:	pop hl
 	ret
 locatestt:
@@ -1032,7 +1038,10 @@ lo1:	rst 8
 lo2:	rst 8
 	db ','
 	call getb
-	push hl
+	ex (sp),hl		; the place first, or the cursor stays at the old one as well
+	push af
+	call 0C6h
+	pop af
 	or a
 	ld a,1Bh
 	rst 18h
@@ -1043,9 +1052,9 @@ lo2b:	rst 18h
 	ld a,'5'
 	rst 18h
 	pop hl
+	ret
 lo3:	ex (sp),hl
 	call 0C6h
-	call notecol
 	pop hl
 	ret
 beepstt:

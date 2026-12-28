@@ -730,6 +730,7 @@ cu1:	pop af			; (17h behind the hook's return: a cartridge that prints by itself
 	ret
 	part
 putcsr:	call putch
+	call notecol
 	ld a,(CSRSW)
 	or a
 	ret z
@@ -897,9 +898,7 @@ controls:
 	db 1Fh
 	dw godown
 
-posit:
-	ld (CSRY),hl
-	ret
+posit:	jp setcur
 	part
 gohome:
 	ld hl,0101h
@@ -1119,24 +1118,14 @@ es3:	ld (hl),c
 	part
 esline:	ld a,4
 	ld (ESCCNT),a
-	ld a,b
-	sub 31
-	ld b,a
 	call lines
-	cp b
-	ret c
-	ld a,b
+	call clamp
 	ld (CSRY),a
 	ret
 escol:	xor a
 	ld (ESCCNT),a
-	ld a,b
-	sub 31
-	ld b,a
 	ld a,(LINLEN)
-	cp b
-	ret c
-	ld a,b
+	call clamp
 	ld (CSRX),a
 	ret
 	part
@@ -1521,6 +1510,7 @@ instop:
 	ld a,10
 	call chput
 	xor a
+	ld (TTYPOS),a
 	ld (BUF),a
 	ld (CSTYLE),a
 	ld hl,BUF-1
@@ -1547,8 +1537,12 @@ ie3:	call rdvrm
 	inc hl
 	ld (de),a
 	inc de
+	ld a,e
+	cp (BUF+254) and 0FFh	; (what's behind 254 characters is lost)
+	jr z,ie3b
 	djnz ie3
-	pop hl
+ie3b:	pop hl
+	jr z,ie4
 	call getlink
 	jr nz,ie4
 	inc l
@@ -1575,7 +1569,8 @@ ie7:	inc de
 	ld a,10
 	call chput
 	ld hl,BUF-1
-	or a
+	xor a
+	ld (TTYPOS),a
 	ret
 	part
 ; L the first of the lines that the cursor's is one of
@@ -3510,7 +3505,7 @@ outd0:	push af
 	or a
 	jr nz,outd1
 	pop af
-	call chput
+	jp chput
 notecol: push af
 	ld a,(CSRX)
 	dec a

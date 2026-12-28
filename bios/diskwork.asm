@@ -6,6 +6,7 @@ MOTOR	equ 0F1C1h		; frames until it stops
 FRESH	equ 0F1C2h		; and for each drive, those in which its disk can't have been changed
 TRACK	equ 0F1C4h		; each drive's track, FFh when it isn't known
 DRIVE	equ 0F1C6h		; the one that's selected
+FDRUP	equ 0F1C7h		; 5Ah once the turbo R's controller was told how to work
 HASRTC	equ 0F338h		; not 0 when there is a clock: MSX-DOS asks for the date otherwise
 RESIDE	equ 0F1C9h		; code: see diskboot.asm
 DMA	equ 0F23Dh
