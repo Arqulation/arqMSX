@@ -582,6 +582,10 @@ ug3:	rst 18h
 inputstt:
 	cp '#'
 	jp z,infile
+	push hl			; (INPUT is on a text screen; LINE INPUT stays where it is)
+	call totext
+	pop hl
+	ld a,(hl)
 	cp '"'
 	jr nz,ip1
 	inc hl
