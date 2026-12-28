@@ -68,3 +68,137 @@ voices:
 	db 21h,20h,00h,07h,0F0h,0E0h,00h,05h	; engine 2
 	db 00h,00h,3Fh,00h,0Fh,0Fh,0F0h,0FFh	; silence
 plain	equ voices		; (the program's own voice before it gives one)
+
+; The same as VOICE COPY gives them, 32 bytes each: name (8), transposition (2), feedback (bits 1 to 3), 5 unused, then for each of
+; the two parts multiple, level, attack and decay, sustain level and release, and 4 unused. The wave shapes have no place there.
+; (A driver for the chip looks for the first one's name from 4E00h on.)
+	ds 7000h-$,0FFh
+names:
+	db "Piano 1 ",0,0,00h,0,0,0,0,0
+	db 13h,99h,0F2h,11h,00h,00h,00h,00h,01h,00h,0C4h,23h,00h,00h,00h,00h
+	db "Piano 2 ",0,0,08h,0,0,0,0,0
+	db 13h,1Ch,0F3h,22h,00h,00h,00h,00h,11h,00h,0D4h,24h,00h,00h,00h,00h
+	db "Violin  ",0,0,0Eh,0,0,0,0,0
+	db 71h,1Eh,0D0h,00h,00h,00h,00h,00h,61h,00h,78h,17h,00h,00h,00h,00h
+	db "Flute 1 ",0,0,0Eh,0,0,0,0,0
+	db 31h,0Eh,0A8h,70h,00h,00h,00h,00h,61h,00h,64h,27h,00h,00h,00h,00h
+	db "Clarinet",0,0,0Ch,0,0,0,0,0
+	db 32h,1Eh,0E0h,00h,00h,00h,00h,00h,21h,00h,76h,28h,00h,00h,00h,00h
+	db "Oboe    ",0,0,0Ah,0,0,0,0,0
+	db 31h,16h,0E0h,00h,00h,00h,00h,00h,22h,00h,71h,18h,00h,00h,00h,00h
+	db "Trumpet ",0,0,0Eh,0,0,0,0,0
+	db 21h,1Dh,82h,10h,00h,00h,00h,00h,61h,00h,81h,07h,00h,00h,00h,00h
+	db "PipeOrg1",0,0,0Ch,0,0,0,0,0
+	db 22h,24h,75h,00h,00h,00h,00h,00h,21h,00h,62h,08h,00h,00h,00h,00h
+	db "Xylophon",0,0,00h,0,0,0,0,0
+	db 17h,18h,0FAh,0A6h,00h,00h,00h,00h,02h,00h,0F8h,0A8h,00h,00h,00h,00h
+	db "Organ   ",0,0,08h,0,0,0,0,0
+	db 23h,2Dh,0A2h,00h,00h,00h,00h,00h,21h,00h,72h,07h,00h,00h,00h,00h
+	db "Guitar  ",0,0,0Ah,0,0,0,0,0
+	db 13h,1Ah,0D8h,23h,00h,00h,00h,00h,41h,00h,0F7h,13h,00h,00h,00h,00h
+	db "Santoor1",0,0,08h,0,0,0,0,0
+	db 03h,16h,0F6h,54h,00h,00h,00h,00h,01h,00h,0F4h,34h,00h,00h,00h,00h
+	db "E.Piano1",0,0,06h,0,0,0,0,0
+	db 16h,20h,0F6h,34h,00h,00h,00h,00h,01h,00h,0D3h,25h,00h,00h,00h,00h
+	db "Clavich1",0,0,0Ah,0,0,0,0,0
+	db 05h,1Ah,0FAh,42h,00h,00h,00h,00h,01h,00h,0F6h,34h,00h,00h,00h,00h
+	db "Harpsi 1",0,0,02h,0,0,0,0,0
+	db 13h,83h,0FAh,10h,00h,00h,00h,00h,01h,00h,0E4h,04h,00h,00h,00h,00h
+	db "Harpsi 2",0,0,0Ch,0,0,0,0,0
+	db 14h,14h,0FAh,20h,00h,00h,00h,00h,02h,00h,0E5h,14h,00h,00h,00h,00h
+	db "Vibraphn",0,0,0Eh,0,0,0,0,0
+	db 17h,24h,0F8h,22h,00h,00h,00h,00h,0C1h,00h,0F8h,12h,00h,00h,00h,00h
+	db "Koto 1  ",0,0,0Ah,0,0,0,0,0
+	db 12h,17h,0F9h,53h,00h,00h,00h,00h,01h,00h,0F5h,34h,00h,00h,00h,00h
+	db "Taiko   ",0,0,0Ch,0,0,0,0,0
+	db 01h,06h,0F8h,75h,00h,00h,00h,00h,00h,00h,0F6h,46h,00h,00h,00h,00h
+	db "Engine 1",0,0,0Eh,0,0,0,0,0
+	db 20h,02h,0F0h,00h,00h,00h,00h,00h,20h,00h,0F0h,05h,00h,00h,00h,00h
+	db "UFO     ",0,0,0Ah,0,0,0,0,0
+	db 0E2h,10h,31h,10h,00h,00h,00h,00h,0E1h,00h,32h,04h,00h,00h,00h,00h
+	db "SynBell ",0,0,04h,0,0,0,0,0
+	db 07h,1Ch,0F4h,33h,00h,00h,00h,00h,02h,00h,0F3h,24h,00h,00h,00h,00h
+	db "Chime   ",0,0,00h,0,0,0,0,0
+	db 0Dh,22h,0F3h,22h,00h,00h,00h,00h,01h,00h,0F2h,22h,00h,00h,00h,00h
+	db "SynBass ",0,0,0Ah,0,0,0,0,0
+	db 61h,0Ch,0C2h,20h,00h,00h,00h,00h,50h,00h,0F5h,42h,00h,00h,00h,00h
+	db "Synth   ",0,0,00h,0,0,0,0,0
+	db 41h,0Bh,85h,71h,00h,00h,00h,00h,61h,00h,0F7h,07h,00h,00h,00h,00h
+	db "SynPercs",0,0,0Eh,0,0,0,0,0
+	db 03h,08h,0F9h,86h,00h,00h,00h,00h,00h,00h,0F7h,57h,00h,00h,00h,00h
+	db "SynRhyth",0,0,0Eh,0,0,0,0,0
+	db 0Eh,06h,0FAh,87h,00h,00h,00h,00h,00h,00h,0F8h,68h,00h,00h,00h,00h
+	db "HarmDrum",0,0,0Eh,0,0,0,0,0
+	db 0Eh,04h,0F7h,66h,00h,00h,00h,00h,02h,00h,0F6h,56h,00h,00h,00h,00h
+	db "Cowbell ",0,0,0Ah,0,0,0,0,0
+	db 08h,10h,0FAh,86h,00h,00h,00h,00h,05h,00h,0F8h,78h,00h,00h,00h,00h
+	db "HihatCls",0,0,0Eh,0,0,0,0,0
+	db 0Eh,00h,0FCh,0A9h,00h,00h,00h,00h,0Fh,00h,0FAh,9Ah,00h,00h,00h,00h
+	db "Snare   ",0,0,0Eh,0,0,0,0,0
+	db 0Eh,00h,0F9h,87h,00h,00h,00h,00h,01h,00h,0F8h,77h,00h,00h,00h,00h
+	db "BassDrum",0,0,08h,0,0,0,0,0
+	db 01h,0Ch,0F9h,86h,00h,00h,00h,00h,00h,00h,0F7h,67h,00h,00h,00h,00h
+	db "Piano 3 ",0,0,04h,0,0,0,0,0
+	db 11h,18h,0F3h,12h,00h,00h,00h,00h,01h,00h,0C3h,24h,00h,00h,00h,00h
+	db "E.Piano2",0,0,04h,0,0,0,0,0
+	db 14h,22h,0F5h,24h,00h,00h,00h,00h,11h,00h,0D3h,25h,00h,00h,00h,00h
+	db "Santoor2",0,0,06h,0,0,0,0,0
+	db 07h,18h,0F7h,55h,00h,00h,00h,00h,01h,00h,0F4h,34h,00h,00h,00h,00h
+	db "Brass   ",0,0,0Eh,0,0,0,0,0
+	db 21h,17h,83h,10h,00h,00h,00h,00h,21h,00h,82h,17h,00h,00h,00h,00h
+	db "Flute 2 ",0,0,06h,0,0,0,0,0
+	db 22h,1Ch,96h,30h,00h,00h,00h,00h,61h,00h,74h,17h,00h,00h,00h,00h
+	db "Clavich2",0,0,0Ch,0,0,0,0,0
+	db 03h,14h,0FAh,42h,00h,00h,00h,00h,01h,00h,0F5h,34h,00h,00h,00h,00h
+	db "Clavich3",0,0,08h,0,0,0,0,0
+	db 06h,18h,0FAh,42h,00h,00h,00h,00h,02h,00h,0F5h,34h,00h,00h,00h,00h
+	db "Koto 2  ",0,0,08h,0,0,0,0,0
+	db 04h,19h,0F9h,53h,00h,00h,00h,00h,01h,00h,0F4h,33h,00h,00h,00h,00h
+	db "PipeOrg2",0,0,0Ah,0,0,0,0,0
+	db 24h,20h,75h,00h,00h,00h,00h,00h,22h,00h,62h,08h,00h,00h,00h,00h
+	db "Rhodes L",0,0,04h,0,0,0,0,0
+	db 1Ah,24h,0F7h,34h,00h,00h,00h,00h,01h,00h,0D3h,25h,00h,00h,00h,00h
+	db "Rhodes R",0,0,04h,0,0,0,0,0
+	db 1Eh,26h,0F7h,34h,00h,00h,00h,00h,11h,00h,0D3h,25h,00h,00h,00h,00h
+	db "Orch. L ",0,0,0Eh,0,0,0,0,0
+	db 61h,1Bh,64h,10h,00h,00h,00h,00h,61h,00h,55h,16h,00h,00h,00h,00h
+	db "Orch. R ",0,0,0Eh,0,0,0,0,0
+	db 62h,1Dh,64h,10h,00h,00h,00h,00h,61h,00h,55h,16h,00h,00h,00h,00h
+	db "SynViol.",0,0,0Eh,0,0,0,0,0
+	db 0E1h,18h,72h,00h,00h,00h,00h,00h,61h,00h,63h,16h,00h,00h,00h,00h
+	db "SynOrgan",0,0,0Ch,0,0,0,0,0
+	db 24h,18h,0B3h,00h,00h,00h,00h,00h,61h,00h,82h,08h,00h,00h,00h,00h
+	db "SynBrass",0,0,0Eh,0,0,0,0,0
+	db 61h,14h,85h,20h,00h,00h,00h,00h,21h,00h,83h,17h,00h,00h,00h,00h
+	db "Tube    ",0,0,04h,0,0,0,0,0
+	db 21h,24h,84h,20h,00h,00h,00h,00h,22h,00h,72h,17h,00h,00h,00h,00h
+	db "Shamisen",0,0,0Ch,0,0,0,0,0
+	db 03h,16h,0FBh,53h,00h,00h,00h,00h,02h,00h,0F6h,45h,00h,00h,00h,00h
+	db "Magical ",0,0,04h,0,0,0,0,0
+	db 0C5h,1Ah,0A3h,22h,00h,00h,00h,00h,0C1h,00h,72h,14h,00h,00h,00h,00h
+	db "Huwawa  ",0,0,0Ah,0,0,0,0,0
+	db 0E1h,08h,53h,20h,00h,00h,00h,00h,0C0h,00h,42h,15h,00h,00h,00h,00h
+	db "WandFlat",0,0,06h,0,0,0,0,0
+	db 0E2h,1Eh,73h,20h,00h,00h,00h,00h,61h,00h,52h,14h,00h,00h,00h,00h
+	db "HardRock",0,0,0Eh,0,0,0,0,0
+	db 61h,09h,0F1h,20h,00h,00h,00h,00h,41h,00h,0E3h,13h,00h,00h,00h,00h
+	db "Machine ",0,0,0Eh,0,0,0,0,0
+	db 2Bh,06h,0F1h,10h,00h,00h,00h,00h,20h,00h,0F1h,06h,00h,00h,00h,00h
+	db "MachineV",0,0,0Eh,0,0,0,0,0
+	db 6Bh,06h,0F1h,10h,00h,00h,00h,00h,60h,00h,0F1h,06h,00h,00h,00h,00h
+	db "Comic   ",0,0,0Ah,0,0,0,0,0
+	db 41h,10h,0A7h,43h,00h,00h,00h,00h,02h,00h,0F6h,45h,00h,00h,00h,00h
+	db "ComicEff",0,0,0Ch,0,0,0,0,0
+	db 0C3h,08h,97h,43h,00h,00h,00h,00h,42h,00h,0D6h,46h,00h,00h,00h,00h
+	db "Laser   ",0,0,0Eh,0,0,0,0,0
+	db 43h,06h,0F5h,55h,00h,00h,00h,00h,44h,00h,0F5h,45h,00h,00h,00h,00h
+	db "Noise   ",0,0,0Eh,0,0,0,0,0
+	db 2Fh,00h,0F0h,00h,00h,00h,00h,00h,2Eh,00h,0F1h,06h,00h,00h,00h,00h
+	db "Star 1  ",0,0,08h,0,0,0,0,0
+	db 0CFh,12h,0F4h,33h,00h,00h,00h,00h,45h,00h,0F3h,24h,00h,00h,00h,00h
+	db "Star 2  ",0,0,08h,0,0,0,0,0
+	db 0CBh,10h,0F4h,33h,00h,00h,00h,00h,47h,00h,0F3h,24h,00h,00h,00h,00h
+	db "Engine 2",0,0,0Eh,0,0,0,0,0
+	db 21h,00h,0F0h,00h,00h,00h,00h,00h,20h,00h,0E0h,05h,00h,00h,00h,00h
+	db "Silence ",0,0,00h,0,0,0,0,0
+	db 00h,3Fh,0Fh,0F0h,00h,00h,00h,00h,00h,00h,0Fh,0FFh,00h,00h,00h,00h
