@@ -98,6 +98,7 @@ SLTTBL	equ 0FCC5h
 SLTATR	equ 0FCC9h
 HOOKS	equ 0FD9Ah
 HOOKEND	equ 0FFCAh
+HMDTM	equ 0FF93h		; (a turbo R's MIDI timer)
 HKEYI	equ 0FD9Ah
 HTIMI	equ 0FD9Fh
 HCHPU	equ 0FDA4h

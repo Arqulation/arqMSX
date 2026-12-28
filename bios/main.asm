@@ -311,7 +311,8 @@ keyint1:
 	push af
 	push iy
 	push ix
-	call HKEYI
+keyhk:	call HKEYI
+keyhkd:
 	in a,(VDPREG)
 	or a
 	jp p,kiend

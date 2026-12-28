@@ -10,7 +10,7 @@ CPUSP	equ 0FFFDh		; the stack from one processor to the other, 0 when there's no
 	org 1
 	jp tpower
 	org 2Dh
-	db 3
+	db 3,1			; (1: with MIDI)
 	org 0E1h
 	jp notape
 	jp notape
@@ -302,9 +302,12 @@ flnm2:	push af
 fondk2:	ld a,0FDh
 	ld (FRDEV),a
 	jp fnamed
-nmsec2:	ld a,0FCh
-	ld (FRDEV),a
-	jp fnamed
+; The MIDI's timer has a hook of its own, before the one for every interrupt. What's there answers it
+tkeyi:	in a,(0E9h)
+	and 80h
+	call nz,HMDTM
+	call HKEYI
+	jp keyhkd
 	ds scalxy-$		; (and here)
 	org turbroom
 ; Silence is 80h, or a 0 and how long it is
@@ -404,6 +407,9 @@ bdost:	ld a,(XSLOTS)
 	ei
 	pop af
 	ret
+nmsec2:	ld a,0FCh
+	ld (FRDEV),a
+	jp fnamed
 	ds blnote-$
 	org bsnotr
 flhd2:	ld a,(TTYPOS)
@@ -423,6 +429,8 @@ turdrv:	cp 25
 td1:	ld l,a
 	ret
 	ds bsnote-$
+	org keyhk
+	jp tkeyi
 	org devices+1		; it doesn't know CAS:, nor these
 	db 1
 	org csavestt
