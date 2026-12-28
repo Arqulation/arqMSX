@@ -16,7 +16,7 @@ With no program it has a cartridge that only waits, to write one into memory wit
 > b 4010 if a == 5        stop at 4010 when A is 5
 > w C000:C0FF             stop when something is written there
 > do 2 regs; c            and only show the registers each time
-> c                       go on
+> c                       go on (in what `do` has: with what was going on, such as the rest of a `c 300`)
 > n                       a step, over a call
 > back 20                 the last 20 instructions
 > sym program.sym         an assembler's symbols, for addresses and in what's shown

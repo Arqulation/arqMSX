@@ -67,4 +67,13 @@ c 3
 c 3
 expect pc == C202 && iff == 0
 s
+bd all
+-- what a stop's own commands go on with is the wait it broke into, however often
+e C300 21 00 00 23 18 FD
+set pc C300
+b C303
+do 5 e D210 1; c
+e D210 0 0 frame&FF
+c 2
+expect [D210] == 1 && ((frame - [D212]) & FF) == 2
 q

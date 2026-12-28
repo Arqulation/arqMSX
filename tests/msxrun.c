@@ -36,6 +36,8 @@
 //                   or a key (enum MsxKey) change
 //   FRAMES=1        a line a frame: its number, and its picture's and sound's CRC-32
 //   DUMP=1          the registers, slots, VDP and stack at the end, for an MSX2
+//   STILLS=1        what stayed on the screen for 20 frames, each picture's CRC-32 and when it was first there
+//   AFTER=n         ends n frames after a tape was last listened to, if that's sooner
 //   SHOTS=n         keeps every nth picture too, as picture.ppm.<frame>
 //   TOOFAST=1       what comes too soon for an MSX's video chip goes wrong
 //   TYPED=file      what's in it is typed, from frame 500 or TYPEAT on, a line at a time as each is taken
@@ -460,12 +462,18 @@ int main(int argc, char** argv) {
 	FILE* const sound = argc > 5 ? fopen(argv[5], "wb") : NULL;
 	msxPower(&msx);
 	uint8_t* const state = malloc(msxStateSize(&msx));
-	int const frames = atoi(argv[3]);
+	int frames = atoi(argv[3]);
 	uLong pictures = crc32(0, NULL, 0), sounds = pictures, last = 0;
 	static uLong seen[300];
 	int different = 0, at = -1, best = 0, bestAt = 0;
 	int lastTape = 0, tapeFrames = 0;
 	char line[128];
+	enum { STILLS = 1024 };
+	static uLong still[STILLS];
+	static int stillAt[STILLS];
+	int stills = 0, stays = 0;
+	uLong before = 0;
+	int const after = getenv("AFTER") ? atoi(getenv("AFTER")) : 0;
 	int heard = 0;  // frames with the sound cartridge's SCC-I playing
 	for (int frame = 0; frame < frames; frame++) {
 		while (input && at <= frame) {
@@ -548,6 +556,20 @@ int main(int argc, char** argv) {
 		last = msx.msx2 ? crc32(crc32(0, NULL, 0), (const Bytef*) msx.picture2, sizeof(msx.picture2)) :
 			crc32(crc32(0, NULL, 0), msx.picture, MSX_WIDTH * MSX_HEIGHT);
 		pictures = crc32(pictures, (const Bytef*) &last, sizeof(last));
+		stays = last == before ? stays + 1 : 0;
+		before = last;
+		if (stays == 20 && getenv("STILLS") && countColours() >= 2) {
+			int i = 0;
+			while (i < stills && still[i] != last) {
+				i++;
+			}
+			if (i == stills && stills < STILLS) {
+				still[stills] = last, stillAt[stills++] = frame - 20;
+			}
+		}
+		if (after && msx.tape && lastTape && frame - lastTape == after - 300) {
+			frames = frame + 300;
+		}
 		if (frame % 10 == 0) {
 			int const count = countColours();
 			if (count > best) {
@@ -580,6 +602,13 @@ int main(int argc, char** argv) {
 	}
 	if (printed) {
 		fclose(printed);
+	}
+	if (getenv("STILLS")) {
+		printf("stills");
+		for (int n = 0; n < stills; n++) {
+			printf(" %08lx@%d", still[n], stillAt[n]);
+		}
+		printf("\n");
 	}
 	if (getenv("TEXT")) {
 		// (the width, and where NAMBAS says the letters are)

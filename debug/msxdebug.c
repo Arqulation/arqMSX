@@ -462,6 +462,14 @@ static unsigned runSteps = 1, runFrame = ~0u;
 static uint16_t runTo, runStack;
 static bool wasReturn;  // the last instruction was a RET
 
+// The run that a stop with commands of its own broke into: a "c" among them goes on with it
+static struct Broken {
+	bool is;
+	enum Run run;
+	unsigned steps, frame;
+	uint16_t to, stack;
+} broken;
+
 static FILE* trace;
 static uint64_t instructions;
 
@@ -617,6 +625,10 @@ static struct Source {
 static int sourceCount;
 
 static bool addSource(FILE* file, const char* text, int64_t times) {
+	// (Those with nothing left first, or a stop's commands that go on would pile up)
+	while (sourceCount && !sources[sourceCount - 1].file && !*sources[sourceCount - 1].at && sources[sourceCount - 1].times <= 1) {
+		free(sources[--sourceCount].text);
+	}
 	if (sourceCount == SOURCES) {
 		printf("too many commands inside others\n");
 		file && file != stdin ? (void) fclose(file) : (void) 0;
@@ -908,6 +920,8 @@ static bool command(const char* s) {
 	bool const more = *s != 0;
 #define IS(x) (!strcmp(name, x))
 	if (IS("s") || IS("n") || IS("c") || IS("go") || (IS("out") && !more)) {
+		struct Broken const old = broken;
+		broken.is = false;
 		run = RUN_ON;
 		runFrame = ~0u;
 		runStack = cpu->sp;
@@ -931,8 +945,10 @@ static bool command(const char* s) {
 			int const before = stopNumber;
 			addStop(s, ON_RUN, -1, true);
 			return stopNumber != before;
-		} else if (count(&s, &n)) {
-			runFrame = frame + (unsigned) n;
+		} else if (more) {
+			count(&s, &n) ? (void) (runFrame = frame + (unsigned) n) : (void) 0;
+		} else if (old.is) {
+			run = old.run, runSteps = old.steps, runFrame = old.frame, runTo = old.to, runStack = old.stack;
 		}
 		return true;
 	}
@@ -1174,6 +1190,7 @@ static void prompt(void) {
 	if (*reason && !quiet) {
 		printf("%s\n", reason);
 	}
+	broken = (struct Broken) { quiet, run, runSteps, runFrame, runTo, runStack };
 	if (then) {
 		(void) addSource(NULL, then, 1);
 		then = NULL;
