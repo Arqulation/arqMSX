@@ -1328,8 +1328,9 @@ bool msxTapeWantsMsx2(uint32_t crc) {
 }
 
 // Every condition in this one's set asks for 15 at FFEF, where an MSX2's BIOS keeps the V9938's palette register
+// The second one's own data runs over BASIC's stack, which an MSX's BIOS doesn't get over and an MSX2's does
 bool msxCartSetWantsMsx2(uint32_t crc) {
-	return crc == 0xAAE7028B;
+	return crc == 0xAAE7028B || crc == 0x9EBD4CF0;
 }
 
 void msxPoke(struct Msx* o, int segment, uint16_t address, uint8_t v) {
