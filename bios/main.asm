@@ -2263,17 +2263,10 @@ tapion:
 	out (PPICTL),a
 	ld a,14
 	out (PSGADR),a
-	ld b,1			; half a second, while the motor comes up to speed
-	ld hl,0
-to1:	dec hl
-	ld a,h
-	or l
-	jr nz,to1
-	djnz to1
 	in a,(PSGRD)
 	and 80h
 	ld e,a
-; A header is 1,024 halves that are all about as long
+; A header is 1,024 halves that are all about as long. (A real one doesn't wait for the motor first)
 to2:	call breakx
 	ret c
 	call half		; (some of this one went by before)
