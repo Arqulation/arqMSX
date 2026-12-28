@@ -145,7 +145,9 @@ intop:	ld a,c
 	jp z,imult
 	cp 3
 	jr nc,bitop
-	push bc			; / and ^ are done with real ones
+	cp 2
+	jp z,intexp
+	push bc			; / is done with real ones
 	call todacs
 	pop bc
 	jp ro3

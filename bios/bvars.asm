@@ -421,42 +421,39 @@ spaces:	ld a,(hl)
 	jr spaces
 ; DE where variable BC of VALTYP holds what it does, or carry
 findvar:
-	ld hl,(ARYTAB)
-	ex de,hl
+	ld de,(ARYTAB)
 	ld hl,(VARTAB)
-	ld a,(VALTYP)
 	jr fv2
 fv1:	ld a,(hl)		; over this one
-	inc hl
-	inc hl
-	inc hl
+	add a,3
 	add a,l
 	ld l,a
-	jr nc,fv1b
+	jr nc,fv2
 	inc h
-fv1b:	ld a,(VALTYP)
-fv2:	push af
-	rst 20h
-	jr z,fv9
-	pop af
+fv2:	ld a,l			; (every variable a program has goes through this for each it uses: no RST 20h)
+	cp e
+	jr z,fv4
+fv3:	inc hl
+	ld a,(hl)
+	inc hl
+	cp b
+	ld a,(hl)
+	dec hl
+	dec hl
+	jr nz,fv1
+	cp c
+	jr nz,fv1
+	ld a,(VALTYP)
 	cp (hl)
 	jr nz,fv1
 	inc hl
-	ld a,(hl)
-	cp b
-	jr nz,fv3
 	inc hl
-	ld a,(hl)
-	cp c
-	jr z,fv4
-	dec hl
-fv3:	dec hl
-	jr fv1
-fv4:	inc hl
+	inc hl
 	ex de,hl
-	or a
-	ret
-fv9:	pop af
+	ret			; (no carry: they were the same)
+fv4:	ld a,h
+	cp d
+	jr nz,fv3
 	scf
 	ret
 ; DE a new one, BC of VALTYP, with nothing in it

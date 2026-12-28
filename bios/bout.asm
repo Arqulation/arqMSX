@@ -1085,19 +1085,34 @@ xcutoff:	ld a,(DAC)
 	jr z,ct2
 	cp 14
 	jr nc,ct3
-	ld c,a
+	push hl
 	ld b,0			; whether there's any
-ct1:	ld a,c
-	call digit
-	sub '0'
+	srl a
+	ld c,a
+	ld hl,DAC+1
+	jr nc,ct1
+	add a,l
+	ld l,a
+	ld a,(hl)		; half a byte is one's before the point
+	and 0Fh
+	ld b,a
+	xor (hl)
+	ld (hl),a
+	inc c
+	ld l,(DAC+1) and 0FFh
+ct1:	ld a,l
+	add a,c
+	ld l,a
+ct1b:	ld a,l
+	cp (DAC+8) and 0FFh
+	jr z,ct1c
+	ld a,(hl)
 	or b
 	ld b,a
-	ld a,c
-	call xnodigit
-	inc c
-	ld a,c
-	cp 14
-	jr nz,ct1
+	ld (hl),0
+	inc hl
+	jr ct1b
+ct1c:	pop hl
 	ld a,b
 	or a
 	ret
@@ -1106,21 +1121,6 @@ ct2:	xor a			; all of it is
 	inc a
 	ret
 ct3:	xor a
-	ret
-xnodigit:
-	push hl
-	srl a
-	push af
-	add a,(DAC+1) and 0FFh
-	ld l,a
-	ld h,DAC/256
-	pop af
-	ld a,0Fh
-	jr nc,nd5
-	ld a,0F0h
-nd5:	and (hl)
-	ld (hl),a
-	pop hl
 	ret
 ; DE by HL, which isn't 0: HL, and DE what's left
 xdivide:

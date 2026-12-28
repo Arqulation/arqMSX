@@ -393,7 +393,43 @@ pw5:	ld hl,HOLD
 	call decmul
 	jp xexpo
 ; DE to the xpower of HL
-xintexp:	push de
+xintexp: ld a,h			; small powers of whole numbers, as long as they are small too
+	or a
+	jr nz,ie9
+	ld a,l
+	dec a
+	cp 15
+	jr nc,ie9
+	push hl
+	push de
+	ex de,hl
+	call neghl
+	ld a,e			; how often
+	ex de,hl		; DE the number, HL it so far
+	ld h,d
+	ld l,e
+ie1:	dec a
+	jr z,ie2
+	push af
+	ld b,h
+	ld c,l
+	call mul16
+	jr c,ie8
+	bit 7,h
+	jr nz,ie8
+	pop af
+	jr ie1
+ie2:	pop de
+	pop bc
+	bit 7,d
+	jr z,ie3
+	bit 0,c
+	call nz,minushl
+ie3:	jp hltodac
+ie8:	pop af
+	pop de
+	pop hl
+ie9:	push de
 	call hltodac
 	call maf
 	pop hl
@@ -480,8 +516,10 @@ rnda:	db 21h,13h,24h,86h,54h,05h,19h	; once, twice, 4 and 8 times
 	db 69h,05h,98h,92h,32h,41h,52h
 rndc:	db 14h,38h,98h,20h,42h,08h,21h
 	include "bcoef.asm"
-; The digits of DAC divided by ARG
+; The digits of DAC divided by ARG: what's left stays where it is, and what's taken off it is there twice, the other time a digit
+; further. It's over when there's nothing left
 xdvloop:
+	push ix
 	ld hl,DAC+1
 	ld de,HOLD8+1
 	ld bc,7
@@ -489,60 +527,131 @@ xdvloop:
 	xor a
 	ld (HOLD8),a
 	ld (ARG),a
-	ld hl,ARG+8		; no more of it than there are digits in ARG
-dv0:	dec hl
-	cp (hl)
-	jr z,dv0
-	ld (DVEND),hl
+	ex de,hl
+	ld b,9
+dv0:	ld (hl),a
+	inc hl
+	djnz dv0
+	ex de,hl
+	ld hl,ARG
+	ld c,8
+	ldir
+	ld (de),a
+	ld hl,DVLOW
+	ld b,9
+dv1:	rrd
+	inc hl
+	djnz dv1
+	call dvlast
+	ld (DVLOWE),hl
+	sub (DVLOW-1) and 0FFh
+	ld (DVLOWN),a
+	ld hl,ARG+8
+	call dvlast
+	ld (DVHIGHE),hl
+	sub (ARG-1) and 0FFh
+	ld (DVHIGHN),a
+	ld de,HOLD8
 	ld hl,DAC+1
-	ld b,8
-dv1:	push bc
+dv2:	push hl
+	ld a,(ARG+1)
+	ld c,a
+	ld hl,(DVHIGHE)
+	ld a,(DVHIGHN)
 	call dvdigit
 	rlca
 	rlca
 	rlca
 	rlca
+	pop hl
 	ld (hl),a
+	push hl
+	ld a,(DVLOW+1)
+	ld c,a
+	ld hl,(DVLOWE)
+	ld a,(DVLOWN)
 	call dvdigit
+	pop hl
 	or (hl)
 	ld (hl),a
 	inc hl
-	pop bc
-	djnz dv1
-	ret
-; A how often ARG goes into what's left
-dvdigit:
+	inc de
 	push hl
-	ld c,0
-dv2:	call dvset
-dv3:	ld a,(de)
+	ld h,d
+	ld l,e
+	xor a
+dv3:	cp (hl)			; (at the latest DVLOW+1 isn't 0)
+	inc hl
+	jr z,dv3
+	ld a,l
+	pop hl
+	cp (DVLOW+2) and 0FFh
+	ld a,l
+	jr z,dv4
+	cp (DAC+9) and 0FFh
+	jr nz,dv2
+	pop ix
+	ret
+dv4:	cp (DAC+9) and 0FFh
+	jr z,dv5
+	ld (hl),0
+	inc hl
+	ld a,l
+	jr dv4
+dv5:	pop ix
+	ret
+; The last one before HL that isn't 0, and A its address's low byte
+dvlast:	xor a
+dl1:	dec hl
+	cp (hl)
+	jr z,dl1
+	ld a,l
+	ret
+; A how often the A bytes that end at HL, the first digits of which are C, go into what's left at DE. (All in the same page)
+dvdigit:
+	ld ixh,a
+	ld ixl,0
+	ld (DVEND),hl
+dg1:	ld h,d
+	ld l,e
+	ld a,(hl)
+	or a
+	jr nz,dg2
+	inc hl
+	ld a,(hl)
+	cp c
+	jr c,dg5
+dg2:	push de
+	ld a,e
+	add a,ixh
+	dec a
+	ld e,a
+	ld hl,(DVEND)
+	ld b,ixh
+	or a
+dg3:	ld a,(de)
 	sbc a,(hl)
 	daa
 	ld (de),a
 	dec hl
 	dec de
-	djnz dv3
-	jr c,dv4
-	inc c
-	jr dv2
-dv4:	call dvset
-dv5:	ld a,(de)
+	djnz dg3
+	jr c,dg4
+	pop de
+	inc ixl
+	jr dg1
+dg4:	ld a,e
+	add a,ixh
+	ld e,a
+	ld hl,(DVEND)
+	ld b,ixh
+dg4b:	ld a,(de)
 	adc a,(hl)
 	daa
 	ld (de),a
 	dec hl
 	dec de
-	djnz dv5
-	ld hl,HOLD8+7
-	call shl8
-	ld a,c
-	pop hl
-	ret
-dvset:	ld hl,(DVEND)
-	ld a,l
-	sub ARG-HOLD8		; (they're in the same page)
-	ld e,a
-	ld d,h
-	sub (HOLD8-1) and 0FFh
-	ld b,a			; (and no carry)
+	djnz dg4b
+	pop de
+dg5:	ld a,ixl
 	ret
