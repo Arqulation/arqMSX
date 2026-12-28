@@ -1,6 +1,6 @@
 -- The open BIOS's BASIC: a program on a disk, which checks what it works out itself. D000h counts what's right
 c 3600
-expect [D000] == 19
+expect [D000] == 1A
 expect [D001] == 1
 -- Changing the screen puts the standard colours back, on an MSX2
 expect [D002] == 4D

@@ -124,4 +124,19 @@ c 40
 expect pc == C021
 expect [D001] == 52
 expect [D000] == 3
+-- A program's own routine in page 2 gets its line interrupts while the BIOS looks at a key that's down
+e C000 f3 3e c3 32 9a fd 21 00 90 22 9b fd 3a df f3 f6 10 47 0e 00 cd 47 00 fb cd 56 01 18 fa
+e 9000 3e 01 d3 99 3e 8f d3 99 db 99 4f af d3 99 3e 8f d3 99 79 0f d0 3a 01 d0
+e 9018 3c fe e8 38 02 3e c0 32 01 d0 d3 99 3e 93 d3 99 21 00 d0 34 20 01 35 c9
+e D000 00 C0
+set iff 0
+set im 1
+set sp EF00
+set pc C000
+key a 1600
+c 1500
+expect [9000] == 3E
+e D000 00
+c 20
+expect [D000] == 14
 q

@@ -767,7 +767,7 @@ int main(int argc, char** argv) {
 			printf(" %02x", v->reg[i]);
 		}
 		printf(" y=%d command=%02x running=%d\n  stack", v->y, v->command.code, v->command.running);
-		for (int i = 0; i < 16; i++) {
+		for (int i = 0; i < (getenv("DUMP")[0] == '1' ? 16 : 64); i++) {
 			printf(" %04x", msxPeek(&msx, (uint16_t) (sp + i * 2)) | msxPeek(&msx, (uint16_t) (sp + i * 2 + 1)) << 8);
 		}
 		printf("\n  code");

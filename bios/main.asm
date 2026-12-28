@@ -461,17 +461,28 @@ keydown:
 	ld c,a			; Shift, Ctrl, Graph, Caps and Code, 0 for down
 	ld a,e
 	cp 52
-	jr z,kd1		; (Code)
+	jp z,kd1		; (Code)
 	cp 48
 	jr nc,kdspec
-kd1:	in a,(0A8h)
+	jp kd1
+	chunk 0
+kd1:	ld a,i
+	push af
+	in a,(0A8h)
 	ld b,a
 	and 0CFh
+	di			; (a program's own routine for lines can be in page 2)
 	out (0A8h),a
 	jp xkey
+	endchunk
+	part
 xkeyed:	ld a,b
 	out (0A8h),a
-	ret nc
+	pop bc			; (they're on again if they were, and the carry stays)
+	bit 2,c
+	jr z,kd2
+	ei
+kd2:	ret nc
 	ld a,e
 	call keyput
 	ld a,d
