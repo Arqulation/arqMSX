@@ -45,10 +45,11 @@ basic:	ld sp,(HIMEM)
 	if MSX2
 	ld ix,0218h		; the screen SET SCREEN kept, and SET TITLE's
 	call extrom
+	call dspfnk0
 	else
 	call initxt
+	call dspfnk
 	endif
-	call dspfnk0
 	call hellomsg
 	call diskgo
 	jp ready
@@ -119,12 +120,14 @@ basmem:	pop hl
 	call scratch
 	ld hl,(TEMP3)
 	jp (hl)
+	if MSX2
 	chunk
 dspfnk0:
 	ld a,(CNSDFG)
 	or a
 	jp nz,dspfnk
 	ret
+	endif
 
 ; Files' buffers for MAXFIL and 0, strings of DE bytes and the stack below HIMEM
 	chunk

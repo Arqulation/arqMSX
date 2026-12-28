@@ -23,7 +23,10 @@ logarith:	call xrom
 	dw xlogarith
 expo:	call xrom
 	dw xexpo
-dvloop:	call xrom
+dvloop:	ld a,(XSLOTS)		; a part that's there already divides too
+	or a
+	jp nz,xdvloop
+	call xrom
 	dw xdvloop
 sqroot:	call xrom
 	dw xsqroot

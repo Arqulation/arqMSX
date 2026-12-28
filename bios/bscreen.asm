@@ -1749,6 +1749,7 @@ ru1:	jp runc
 
 ; --- PLAY
 playstt:
+	call HPLAY
 	ld ix,VCBA
 	ld b,3
 py1:	push bc

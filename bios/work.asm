@@ -119,6 +119,7 @@ HPHYD	equ 0FFA7h
 HFORM	equ 0FFACh
 HLPTO	equ 0FFB6h
 HLPTS	equ 0FFBBh
+HPLAY	equ 0FFC5h		; PLAY, with HL behind it
 ; What an MSX2 has more
 DPPAGE	equ 0FAF5h
 ACPAGE	equ 0FAF6h
