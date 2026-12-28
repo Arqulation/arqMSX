@@ -1,10 +1,11 @@
 # arqMSX's open BIOS
 
-An MSX's main ROM, an MSX2's with its sub-ROM, and a floppy drive's, written for arqMSX and under its licence (GPL-2.0-or-later). System > BIOS set to arqMSX uses it, and
-disks and tapes do when there's no real one. An MSX2+ or a turbo R doesn't start with it.
+An MSX's main ROM, an MSX2's with its sub-ROM, a floppy drive's and MSX-MUSIC's, written for arqMSX and under its licence
+(GPL-2.0-or-later). arqMSX uses it when there's no real one, or always with System > BIOS set to arqMSX. An MSX2+ or a turbo R
+doesn't start with it.
 
     bios/build.sh          makes it, and src/msx/openbios.inc, which is what's built into arqMSX
-    bios/build.sh FOLDER   keeps the four ROMs there as files too
+    bios/build.sh FOLDER   keeps the five ROMs there as files too
 
 That needs Python 3 only: `tools/z80asm.py` is the assembler.
 
@@ -21,6 +22,7 @@ That needs Python 3 only: `tools/z80asm.py` is the assembler.
 | `diskfile.asm`, `diskcon.asm` | MSX-DOS 1's functions: files, and the keyboard and screen |
 | `dosslots.asm`, `slotsub.asm`, `diskslot.asm` | what's in page 0 under MSX-DOS: the slot routines and the interrupt. `build.sh` makes `dosslots.inc` of it |
 | `play.asm` | `PLAY` |
+| `music.asm`, `voices.asm` | MSX-MUSIC's ROM: the calls for the FM chip, and its 64 voices |
 | `bcore.asm`, `bcold.asm`, `bflow.asm`, `bskip.asm`, `brenum.asm` | BASIC: its start, the prompt, and the statements for a program's course; `RENUM` |
 | `baswork.asm`, `bwords.asm`, `bmsgs.asm`, `bstub.asm` | BASIC's memory, its words, its messages, and the way to what's in other parts |
 | `bexpr.asm`, `bmath.asm`, `bfuncs.asm`, `bnumber.asm`, `bout.asm`, `bcoef.py` | expressions, the arithmetic in decimal, the functions, and the numbers those are made with |
@@ -73,8 +75,9 @@ shouldn't be called one.
 
 ## What's missing
 
+- MSX-MUSIC's BASIC (`CALL MUSIC` and what comes with it)
 - `SET PASSWORD`, and the last digits of `SQR`, `TAN`, `ATN` and `EXP` can differ from a real one's
 - MSX-DOS 2
-- an MSX2's `KNJPRT`, light pen and pictures from and to disks
+- an MSX2's light pen
 - an MSX2+'s and a turbo R's own parts
 - `SCANR` and `SCANL` (the two for `PAINT`), touch pads, and the Graph, Code and dead keys

@@ -6,9 +6,8 @@ what's missing).
 
 ## BIOS
 
-None is needed: C-BIOS, the free one, is built in. It runs cartridges but has no BASIC. arqMSX's own, in
-`bios`, is built in too, for an MSX and an MSX2, with BASIC: disks and tapes use it when there's no real one, and System >
-BIOS chooses it for all. A real one is used in their place from the system folder:
+None is needed for an MSX and an MSX2: arqMSX's own, in `bios`, is built in. It has BASIC and runs cartridges, disks and
+tapes, and System > BIOS can choose it over a real one. A real one is used in its place from the system folder:
 
 | File | What it is |
 |---|---|
@@ -22,7 +21,7 @@ BIOS chooses it for all. A real one is used in their place from the system folde
 | `fs-a1gt_firmware.rom` | A turbo R's (Panasonic's FS-A1GT), all 4 MB: games for it on disk need it. Or its parts: `MSXTR.ROM`, `MSXTREXT.ROM`, `MSXTRMUS.ROM`, `MSXDOS23.ROM` and, if there, `MSXTROPT.ROM` |
 | `MSXKANJI.ROM` | An MSX2+'s Kanji BASIC, which a few of its games need |
 | `KANJI.ROM` or `fs-a1gt_kanjifont.rom` | The Kanji characters of a Japanese MSX2, MSX2+ or turbo R |
-| `MSX2PMUS.ROM` | MSX-MUSIC's, which a few games need for their FM music |
+| `MSX2PMUS.ROM` | MSX-MUSIC's, in place of our own, for the BASIC programs that play FM music |
 | `FMPAC.ROM` | The FM-PAC's, for the MSX-MUSIC option's FM-PAC |
 | `PHILIPSDISK.ROM` or `DISK.ROM` | A floppy drive's, for games on disk (with an MSX2's two). `NATIONALDISK.ROM`, `MICROSOLDISK.ROM` and `PANASONICDISK.ROM` are used without either, and the last for the two disks known to need it |
 | `MOONSOUND.rom` | The Moonsound cartridge's instruments (Yamaha's YRW801), 2 MB. It's in for the games known to use it, or by its option |
@@ -116,6 +115,4 @@ This makes `arq_msx_libretro.so`. `-DARQ_MSX_APP=ON` builds the app too.
 
 ## Licence
 
-GPL-2.0-or-later. The table of known cartridges is made from MAME's software lists (CC0-1.0). C-BIOS is under
-`LICENSES/BSD-2-Clause-C-BIOS.txt`. Arqulators
-lists its own parts' licences.
+GPL-2.0-or-later. The table of known cartridges is made from MAME's software lists (CC0-1.0). Arqulators lists its own parts' licences.

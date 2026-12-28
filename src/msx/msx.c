@@ -1089,7 +1089,6 @@ uint8_t msxPeek(const struct Msx* o, uint16_t address) {
 
 // --- Loading, power and states
 
-#include "cbios.inc"
 #include "openbios.inc"
 
 // Another machine's BIOS: the turbo R's drive goes with it
@@ -1111,7 +1110,7 @@ bool msxSetBios(struct Msx* o, const uint8_t* bios, size_t size, const uint8_t* 
 	if (logo) {
 		memcpy(o->bios + 0x8000, logo, logoSize < 0x4000 ? logoSize : 0x4000);
 	}
-	o->msx2 = o->plus = o->cbios = o->open = false;
+	o->msx2 = o->plus = o->open = false;
 	turboOff(o);
 	return true;
 }
@@ -1128,24 +1127,9 @@ bool msx2SetBios(struct Msx* o, const uint8_t* bios, size_t size, const uint8_t*
 	memset(o->bios, 0xFF, sizeof(o->bios));
 	memcpy(o->bios, bios, size < sizeof(o->bios) ? 0x8000 : sizeof(o->bios));  // (48 KB: all three parts of slot 0)
 	memcpy(o->subBios, sub, 0x4000);
-	o->msx2 = true, o->plus = o->cbios = o->open = false;
+	o->msx2 = true, o->plus = o->open = false;
 	turboOff(o);
 	return true;
-}
-
-void msx2SetCbios(struct Msx* o) {
-	setRom(o->bios, 0x8000, cbiosMain2, sizeof(cbiosMain2), cbiosMain2Fill);
-	setRom(o->bios + 0x8000, 0x4000, cbiosLogo2, sizeof(cbiosLogo2), cbiosLogo2Fill);
-	setRom(o->subBios, 0x4000, cbiosSub, sizeof(cbiosSub), cbiosSubFill);
-	o->msx2 = o->cbios = true, o->plus = o->open = false;
-	turboOff(o);
-}
-
-void msxSetCbios(struct Msx* o) {
-	setRom(o->bios, 0x8000, cbiosMain, sizeof(cbiosMain), cbiosMainFill);
-	setRom(o->bios + 0x8000, 0x4000, cbiosLogo, sizeof(cbiosLogo), cbiosLogoFill);
-	o->msx2 = o->plus = o->open = false, o->cbios = true;
-	turboOff(o);
 }
 
 // The letters, the date, the picture's rate and the keyboard that it says it has: all 0 in Japan
@@ -1158,7 +1142,7 @@ static void openBiosFrom(struct Msx* o, bool japanese) {
 void msxSetOpenBios(struct Msx* o, bool japanese) {
 	setRom(o->bios, sizeof(o->bios), openBios, sizeof(openBios), 0xFF);
 	openBiosFrom(o, japanese);
-	o->msx2 = o->plus = o->cbios = false, o->open = true;
+	o->msx2 = o->plus = false, o->open = true;
 	turboOff(o);
 }
 
@@ -1166,7 +1150,7 @@ void msx2SetOpenBios(struct Msx* o, bool japanese) {
 	setRom(o->bios, sizeof(o->bios), openBios2, sizeof(openBios2), 0xFF);
 	openBiosFrom(o, japanese);
 	setRom(o->subBios, 0x4000, openSub, sizeof(openSub), 0xFF);
-	o->msx2 = o->open = true, o->plus = o->cbios = false;
+	o->msx2 = o->open = true, o->plus = false;
 	turboOff(o);
 }
 
@@ -1180,7 +1164,7 @@ bool msxSetKanjiBasic(struct Msx* o, const uint8_t* rom, size_t size) {
 
 bool msxSetMusicRom(struct Msx* o, const uint8_t* rom, size_t size) {
 	if (!rom) {
-		setRom(o->musicRom, sizeof(o->musicRom), cbiosMusic, sizeof(cbiosMusic), cbiosMusicFill);
+		setRom(o->musicRom, sizeof(o->musicRom), openMusic, sizeof(openMusic), 0xFF);
 	} else if (size != sizeof(o->musicRom) || memcmp(rom + 0x18, "APRLOPLL", 8)) {
 		return false;  // (what programs look for to know it's built in and always answers)
 	} else {
@@ -1434,17 +1418,6 @@ void msxUnload(struct Msx* o) {
 	}
 }
 
-// C-BIOS knows of no 50 Hz: where it clears the VDP's later registers at the start (FFE7h to FFF6h), one from Europe sets
-// register 9's bit in the same number of bytes
-static void cbiosRate(struct Msx* o) {
-	static const uint8_t clear[14] = { 0x3E, 0x00, 0x21, 0xE7, 0xFF, 0x77, 0x11, 0xE8, 0xFF, 0x01, 0x0F, 0x00, 0xED, 0xB0 };
-	static const uint8_t with50[14] = { 0x21, 0xF6, 0xFF, 0xAF, 0x06, 0x0E, 0x77, 0x2B, 0x10, 0xFC, 0x36, 0x02, 0x2B, 0x77 };
-	uint8_t* const at = o->bios + 0xF89;
-	if (!memcmp(at, clear, sizeof(clear)) || !memcmp(at, with50, sizeof(with50))) {
-		memcpy(at, o->pal ? with50 : clear, sizeof(clear));
-	}
-}
-
 void msxReset(struct Msx* o) {
 	struct MsxMachine* const m = &o->m;
 	msx = o;
@@ -1455,7 +1428,6 @@ void msxReset(struct Msx* o) {
 	if (o->msx2) {
 		// (Its BIOS sets the VDP to 50 or 60 Hz by bit 7 of this byte, which is what tells the regions' machines apart)
 		o->bios[0x2B] = (uint8_t) ((o->bios[0x2B] & 0x7F) | (o->pal ? 0x80 : 0));
-		cbiosRate(o);
 		msxVdp2Power(o);
 		o->m2.vdp.v9958 = o->plus;
 		o->m2.subslots = 0;

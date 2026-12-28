@@ -242,12 +242,12 @@ static void states(void) {
 	free(state);
 }
 
-// C-BIOS built in: it starts a cartridge, which says so in RAM
-static void cbios(void) {
+// The BIOS that's built in: it starts a cartridge, which says so in RAM
+static void builtIn(void) {
 	static const uint8_t cart[0x2000] = { 'A', 'B', 0x10, 0x40, [0x10] = 0x3E, 0x5A, 0x32, 0x00, 0xE0, 0x18, 0xFE };
 	msxUnload(&o);
 	memset(&o, 0, sizeof(o));
-	msxSetCbios(&o);
+	msxSetOpenBios(&o, false);
 	CHECK(msxInsert(&o, 0, cart, sizeof(cart), CART_PLAIN));
 	o.cart[0].start = 1;
 	msxPower(&o);
@@ -257,13 +257,13 @@ static void cbios(void) {
 	CHECK(o.m.ram[MSX_RAM_AT(0xE000)] == 0x5A);
 }
 
-// The MSX2's own: C-BIOS starts a cartridge on it, which writes the video RAM through the V9938; the mapper,
+// The MSX2's: it starts a cartridge on it, which writes the video RAM through the V9938; the mapper,
 // the expanded slot and the clock
 static void msx2(void) {
 	static const uint8_t cart[0x2000] = { 'A', 'B', 0x10, 0x40, [0x10] = 0x3E, 0x5A, 0x32, 0x00, 0xE0, 0x18, 0xFE };
 	msxUnload(&o);
 	memset(&o, 0, sizeof(o));
-	msx2SetCbios(&o);
+	msx2SetOpenBios(&o, false);
 	CHECK(msxInsert(&o, 0, cart, sizeof(cart), CART_PLAIN));
 	o.cart[0].start = 1;
 	msxPower(&o);
@@ -343,7 +343,7 @@ static void kanjiBasic(void) {
 		rom[i] = (uint8_t) (i ^ i >> 8);
 	}
 	fresh();
-	msx2SetCbios(&o);
+	msx2SetOpenBios(&o, false);
 	CHECK(!msxSetKanjiBasic(&o, rom, sizeof(rom)) && !o.hasKanjiBasic);
 	rom[0] = 'A', rom[1] = 'B';
 	CHECK(!msxSetKanjiBasic(&o, rom, 0x4000));
@@ -375,7 +375,7 @@ static void music(void) {
 	for (int kind = 0; kind < 4; kind++) {  // played, muted, without the chip, an MSX
 		fresh();
 		if (kind < 3) {
-			msx2SetCbios(&o);
+			msx2SetOpenBios(&o, false);
 		}
 		CHECK(msxSetMusicRom(&o, rom, sizeof(rom)));
 		o.music = kind != 2;
@@ -433,7 +433,7 @@ static void fmPac(void) {
 	for (int kind = 0; kind < 2; kind++) {
 		fresh();
 		if (kind) {
-			msx2SetCbios(&o);
+			msx2SetOpenBios(&o, false);
 		}
 		CHECK(msxSetMusicRom(&o, NULL, 0));
 		CHECK(msxInsert(&o, 1, pac, sizeof(pac), CART_NONE) && o.cart[1].type == CART_FMPAC && o.cart[1].sramSize == 0x2000);
@@ -734,7 +734,7 @@ static void rowInState(void) {
 	for (int two = 0; two < 2; two++) {
 		fresh();
 		if (two) {
-			msx2SetCbios(&o);
+			msx2SetOpenBios(&o, false);
 			msxPower(&o);
 		}
 		static const uint8_t set[][2] = { { 0, 0x00 }, { 1, 0x40 }, { 7, 0xF4 } };
@@ -956,7 +956,7 @@ static void tape(void) {
 		memcpy(file, image, 8), memset(file + 8, 0xD0, 10), memcpy(file + 18, names[i][0], 6);
 		struct ArqTape* const named = arqTapeOpen(file, sizeof(file));
 		msxSetTape(&o, named);
-		o.startTape = true, o.cbios = false;
+		o.startTape = true;
 		o.c.waited = 20;
 		static const uint8_t pointers[] = { 0x10, 0xFC, 0x10, 0xFC };  // (so near the buffer's end that it goes round)
 		for (int k = 0; k < 4; k++) {
@@ -1003,7 +1003,7 @@ static void tape(void) {
 	o.c.waited = 0;
 	// No key gets there before the command that loads it
 	o.keys[0] = 1;
-	o.startTape = true, o.cbios = false;
+	o.startTape = true;
 	CHECK(msxPortRead(&o, 0xA9) == 0xFF);
 	o.c.waited = 100;
 	CHECK(msxPortRead(&o, 0xA9) == 0xFE);
@@ -1047,7 +1047,7 @@ static void tape(void) {
 
 static void soundCart(void) {
 	fresh();
-	msx2SetCbios(&o);
+	msx2SetOpenBios(&o, false);
 	msxSoundCart(&o, 1);
 	msxPower(&o);
 	msxPortWrite(&o, 0xAB, 0x82);
@@ -1094,7 +1094,7 @@ static void drive(void) {
 	for (int kind = 0; kind < 2; kind++) {
 		fresh();
 		if (kind) {
-			msx2SetCbios(&o);
+			msx2SetOpenBios(&o, false);
 		}
 		CHECK(msxSetDiskRom(&o, rom, sizeof(rom)));
 		msxSetDisk(&o, disk, false);
@@ -1580,7 +1580,7 @@ static int spriteDots(bool v9938, uint8_t mode0, uint8_t mode1, uint32_t attribu
 	static const uint8_t cart[0x2000] = { 'A', 'B' };
 	msxUnload(&o);
 	memset(&o, 0, sizeof(o));
-	v9938 ? msx2SetCbios(&o) : msxSetBios(&o, bios, sizeof(bios), NULL, 0);
+	v9938 ? msx2SetOpenBios(&o, false) : msxSetBios(&o, bios, sizeof(bios), NULL, 0);
 	CHECK(msxInsert(&o, 0, cart, sizeof(cart), CART_PLAIN));
 	msxPower(&o);
 	o.allSprites = all;
@@ -1829,7 +1829,7 @@ static void disassembler(void) {
 
 int main(void) {
 	devices();
-	cbios();
+	builtIn();
 	tooFast();
 	allSprites();
 	mix();

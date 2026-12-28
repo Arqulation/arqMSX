@@ -178,7 +178,7 @@ enum {
 	TAPE_PROMPT = 100      // and those BASIC has waited since
 };
 static inline bool tapeToStart(const struct Msx* o) {
-	return o->startTape && !o->cbios && o->c.waited <= TAPE_TYPE_AFTER;
+	return o->startTape && o->c.waited <= TAPE_TYPE_AFTER;
 }
 
 // The mouse and the dial in the joystick ports (port.c): port B written, what they give, and the frame over

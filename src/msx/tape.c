@@ -196,7 +196,7 @@ void tapeFrame(struct Msx* o, int32_t frame) {
 	c->clock -= frame;
 	c->busy = c->reads;
 	c->reads = 0;
-	if (!o->startTape || o->cbios) {
+	if (!o->startTape) {
 		return;
 	}
 	uint16_t const at = word(o, PUTPNT);

@@ -1,0 +1,29 @@
+-- The open BIOS's MSX-MUSIC ROM, on an MSX2 with no game: a program finds it in slot 3-1 and plays a tune twice
+c 420
+expect [FAF8] != FF
+-- ENASLT, INIOPL (HL comes back behind its memory), MSTART with 2, then OPLDRV after each interrupt
+e C000 f3 3e 87 21 00 40 cd 24 00 21 00 d0 cd 13 41 22 f0 d1 3e 02 21 00 d2 cd
+e C018 16 41 fb 76 f3 cd 1f 41 18 f8
+-- a tune with one part: volume 2, instrument 3, a C for 32 frames
+e D200 12 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 62 73 25 20 ff
+set iff 0
+set im 1
+set sp EF00
+set pc C000
+c 10
+expect [4018] == 41 && [401C] == 4F
+expect {D1F0} == D0A0
+-- how often it's still to be played, and the ninth voice's registers 28h (the key's down) and 38h
+expect [D000] == 2
+expect [D068] == 16 && [D069] == 32
+c 32
+expect [D000] == 1 && [D068] == 16
+c 32
+expect [D000] == 0 && [D068] == 6
+-- a voice, which leaves the registers alone, then the end
+e C100 f3 3e 02 21 00 d3 cd 1c 41 18 fe
+e D307 0 5a
+set pc C100
+c 2
+expect pc == C109 && a == 2 && {D300} == 6171 && [D307] == 17 && [D308] == 5A
+q

@@ -301,8 +301,7 @@ struct Msx {
 	// without the second drive.
 	uint8_t holdCtrl;
 	uint8_t bios[0xC000], subBios[0x4000];
-	bool cbios;       // its BIOS is C-BIOS: there's no BASIC
-	bool open;        // or it's our own
+	bool open;        // its BIOS is our own
 	bool ramInSlot2;  // an MSX's RAM is there, as some makers had it, and not in slot 3 (with no cartridge in 2; a drive is in 3 then)
 	uint8_t ramPart;  // which part of slot 3 an MSX2's RAM is in: 0, or 2 as in Philips's, or 3 as in a few
 	bool msx2, plus;  // an MSX2 or later, and the MSX2+ among them, with a V9958
@@ -359,16 +358,13 @@ double msxSoundHz(void);
 // The colours 0 to 15 as 0xRRGGBB
 extern const uint32_t msxColors[16];
 
-// The BIOS, 32 KB, and C-BIOS's logo (16 KB, NULL without it), which it has at 8000
+// The BIOS, 32 KB, and what it has at 8000 if that's in another file (16 KB, else NULL)
 bool msxSetBios(struct Msx*, const uint8_t* bios, size_t size, const uint8_t* logo, size_t logoSize);
-// C-BIOS, the free one built in: it runs cartridges but has no BASIC
-void msxSetCbios(struct Msx* o);
 // Our own, from bios/. Some games look in it for whether the machine is a Japanese one
 void msxSetOpenBios(struct Msx* o, bool japanese);
-// The same for an MSX2, or an MSX2+ with plus set after, whose sub-ROM is another 16 KB. Each of the four
+// The same for an MSX2, or an MSX2+ with plus set after, whose sub-ROM is another 16 KB. Each of these
 // makes the machine that kind.
 bool msx2SetBios(struct Msx*, const uint8_t* bios, size_t size, const uint8_t* sub, size_t subSize);
-void msx2SetCbios(struct Msx* o);
 void msx2SetOpenBios(struct Msx* o, bool japanese);
 // The MSX turbo R, by its firmware: all 4 MB, or 512 KB with only the machine's own ROMs where that has them (its
 // BIOS at 50000, sub-ROM at 70000 and Kanji driver after it, disk system at 60000, MSX-MUSIC at 7C000 and the option
@@ -376,7 +372,7 @@ void msx2SetOpenBios(struct Msx* o, bool japanese);
 bool msxSetTurbo(struct Msx*, const uint8_t* firmware, size_t size);
 // The ROM with an MSX2+'s Kanji BASIC (CALL KANJI), 32 KB; NULL takes it away. False when it isn't one
 bool msxSetKanjiBasic(struct Msx*, const uint8_t* rom, size_t size);
-// MSX-MUSIC for an MSX2, by its ROM (16 KB), or C-BIOS's own for NULL. music in struct Msx takes it away.
+// MSX-MUSIC for an MSX2, by its ROM (16 KB), or our own for NULL. music in struct Msx takes it away.
 bool msxSetMusicRom(struct Msx*, const uint8_t* rom, size_t size);
 // A floppy drive, by its interface's ROM, which says which kind it is. NULL takes it away. An MSX has it in slot 2's place. False when the ROM is another kind's.
 bool msxSetDiskRom(struct Msx*, const uint8_t* rom, size_t size);

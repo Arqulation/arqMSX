@@ -7,11 +7,11 @@
 // the last picture, of every picture and of the sound, how many different pictures there were in the last
 // 300 frames, how many colours are in the last one, and the Z80's PC. It writes the last picture as a PPM
 // and the sound as raw 16-bit stereo. In the environment:
-//   LOGO=file       C-BIOS's logo ROM
+//   LOGO=file       what the BIOS has at 8000, when that's another file
 //   PAL=1           a 50 Hz machine
 //   SUB=file        an MSX2 with this sub-ROM
 //   PLUS=1          that MSX2 an MSX2+ (whose BIOS and sub-ROM the two files should be)
-//   MSX2=1          an MSX2 with the C-BIOS built in
+//   MSX2=1          an MSX2 with the BIOS built in
 //   RAMPART=n       the part of slot 3 that MSX2's RAM is in: 0, 2 or 3
 //   CART2=file      a cartridge in slot 2
 //   DISKROM=file    a floppy drive, by its interface's ROM
@@ -19,7 +19,7 @@
 //   TAPE=file       a cassette, started at BASIC's prompt; REALTAPE=1 plays it as long as it is
 //   SOUND=1         Konami's sound cartridge, in slot 1 without another there, else 2
 //   PAC=file        the FM-PAC, by its ROM, in slot 2; what it saved is told of at the end
-//   MUSIC=file      MSX-MUSIC, by its ROM, or C-BIOS's for "-"
+//   MUSIC=file      MSX-MUSIC, by its ROM, or the one built in for "-"
 //   CTRL=n          holds Ctrl until n frames after the first sector's read (else only for the disks known to need it)
 //   TYPE=n          the cartridge's kind (cart.h) rather than the one found
 //   PLAY=1          plays: from frame 300 on, now and then a direction, a trigger or a key, on joystick 1
@@ -345,7 +345,7 @@ int main(int argc, char** argv) {
 			return 1;
 		}
 	} else if (getenv("MSX2")) {
-		msx2SetCbios(&msx);
+		msx2SetOpenBios(&msx, false);
 	} else if (sub ? !msx2SetBios(&msx, bios, size, sub, subSize) : !msxSetBios(&msx, bios, size, logo, logoSize)) {
 		fprintf(stderr, "no BIOS\n");
 		return 1;

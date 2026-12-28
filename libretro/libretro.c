@@ -77,9 +77,9 @@ static struct retro_core_option_v2_definition optionDefinitions[] = {
 		NULL, "system", { { "auto", "Auto" }, { "msx", "MSX" }, { "msx2", "MSX2" }, { "msx2plus", "MSX2+" }, { "turbor", "MSX turbo R" }, { NULL, NULL } }, "auto" },
 	{ "arq_msx_bios", "BIOS", NULL,
 		"Auto: a Japanese or international MSX BIOS from the system folder, to match the game's name, or an Arabic MSX's "
-		"for the cartridges that need it, else C-BIOS for cartridges and our own for disks and tapes. "
-		"C-BIOS: a free one, for cartridges. arqMSX: our own, with BASIC, for the cartridges, disks and tapes of an MSX and an MSX2. Applies on Restart.",
-		NULL, "system", { { "auto", "Auto" }, { "international", "International" }, { "japanese", "Japanese" }, { "arabic", "Arabic" }, { "cbios", "C-BIOS" }, { "open", "arqMSX" }, { NULL, NULL } }, "auto" },
+		"for the cartridges that need it. Without one, arqMSX's own, which is built in. arqMSX: always that one. It has BASIC, and "
+		"runs the cartridges, disks and tapes of an MSX and an MSX2. Applies on Restart.",
+		NULL, "system", { { "auto", "Auto" }, { "international", "International" }, { "japanese", "Japanese" }, { "arabic", "Arabic" }, { "open", "arqMSX" }, { NULL, NULL } }, "auto" },
 	{ "arq_msx_cpu_speed", "CPU Speed", NULL,
 		"How fast the Z80 runs. Faster, games that slow down when much is going on don't. Those that keep time by their "
 		"own loops run fast, and some go wrong. A turbo R's R800 and a turning tape keep their speed.",
@@ -1204,7 +1204,7 @@ static bool loadDiskRom(void) {
 	return msxSetOpenDiskRom(&msx);  // (what BASIC wants from it isn't there)
 }
 
-// MSX-MUSIC, by a machine's ROM for it, or C-BIOS's
+// MSX-MUSIC, by a machine's ROM for it, or our own
 static void loadMusicRom(void) {
 	static const char* const names[] = { "MSX2PMUS.ROM", "MSX2PMUS.rom", "msx2pmus.rom" };
 	for (size_t i = 0; i < sizeof(names) / sizeof(*names); i++) {
@@ -1475,8 +1475,7 @@ static void setBiosFor(const char* path) {
 	const char* const dot = path ? strrchr(path, '.') : NULL;
 	bool const automatic = !model || !strcmp(model, "auto");
 	bool const plus = model && !strcmp(model, "msx2plus") ? true : automatic && !gameOnTape && (folderIsPlus(path) || (gameOnDisk && msxWantsPlus(firstDisk)));
-	bool const cbios = optionIs(environ_cb, "arq_msx_bios", "open") || optionIs(environ_cb, "arq_msx_bios", "cbios");
-	bool const open = optionIs(environ_cb, "arq_msx_bios", "open") || gameOnDisk || gameOnTape;  // (C-BIOS doesn't start those)
+	bool const open = optionIs(environ_cb, "arq_msx_bios", "open");
 	bool const known = automatic && !gameOnTape && (folderIsTurbo(path) || (gameOnDisk && msxWantsTurbo(firstDisk)));
 	bool const msx2 = plus || (model && (!strcmp(model, "msx2") || !strcmp(model, "turbor"))) ? true : model && !strcmp(model, "msx") ? false :
 		(gameOnDisk && !msxDiskWantsMsx(firstDisk)) || (gameOnTape && msxTapeWantsMsx2(tapesCrc())) || cartForMsx2(path) || (!gameOnDisk && !gameOnTape && msxCartSetWantsMsx2(msx.cart[0].crc)) || msxWantsAudio(msx.cart[0].crc) ||
@@ -1528,25 +1527,23 @@ static void setBiosFor(const char* path) {
 	if (msx2 && !gameOnDisk && !gameOnTape && msxWantsArabic(msx.cart[0].crc) && !loadArabic(true) && logger) {
 		logger(RETRO_LOG_WARN, "arqMSX: this game is for an Arabic MSX2, whose ROM isn't in the system folder (ARAB1.ROM or ARABIC.rom)\n");
 	}
-	if (plus && !cbios && loadBios2(BIOS_PLUS)) {
+	if (plus && !open && loadBios2(BIOS_PLUS)) {
 		msx.plus = true;
 		loadKanjiBasic();
 		return;
 	}
-	if (!cbios && (load(first) || load(!first))) {
+	if (!open && (load(first) || load(!first))) {
 		return;
 	}
 	// (A tape can't do without BASIC: an MSX's then, if that's what there is)
-	if (!cbios && msx2 && gameOnTape && (loadBios(first) || loadBios(!first))) {
+	if (!open && msx2 && gameOnTape && (loadBios(first) || loadBios(!first))) {
 		return;
 	}
 	if (msx2) {
-		msx.ramPart = open ? ramPart() : 0;
-		open ? msx2SetOpenBios(&msx, fromJapan) : msx2SetCbios(&msx);
-	} else if (open) {
-		msxSetOpenBios(&msx, fromJapan);
+		msx.ramPart = ramPart();
+		msx2SetOpenBios(&msx, fromJapan);
 	} else {
-		msxSetCbios(&msx);
+		msxSetOpenBios(&msx, fromJapan);
 	}
 }
 
@@ -1556,8 +1553,8 @@ static void setMachine(const char* path) {
 	if (!drive && !msx.disk && disksCount()) {
 		loadDiskRom();  // (the turbo R's own went with it)
 	}
-	if (msx.disk && (msx.cbios || msx.open)) {
-		msxSetOpenDiskRom(&msx);  // (the others are for a BIOS with BASIC)
+	if (msx.disk && msx.open) {
+		msxSetOpenDiskRom(&msx);  // (the others go on in a real BIOS's BASIC)
 	}
 	if (!gameOnDisk && msx.disk && !msx.msx2 && msx.cart[1].type != CART_NONE && msx.cart[1].type != CART_SOUND) {
 		// An MSX has two slots: the drive's interface would be in the second cartridge's
@@ -1850,7 +1847,7 @@ bool retro_load_game(const struct retro_game_info* game) {
 		arqLoadError(environ_cb, logger, "arqMSX", "a game on disk needs a disk ROM in the system folder: PHILIPSDISK.ROM or DISK.ROM");
 		return false;
 	}
-	if (hard && (msx.cbios || msx.open)) {
+	if (hard && msx.open) {
 		retro_unload_game();
 		arqLoadError(environ_cb, logger, "arqMSX", "a hard disk needs an MSX2 BIOS in the system folder: MSX2.ROM and MSX2EXT.ROM");
 		return false;

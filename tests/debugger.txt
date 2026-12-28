@@ -1,4 +1,4 @@
--- The debugger on a program of its own, in the RAM of a machine with no game: C-BIOS, so no other files
+-- The debugger on a program of its own, in the RAM of a machine with no game, on the BIOS that's built in
 c 60
 expect frame == .60
 regs
