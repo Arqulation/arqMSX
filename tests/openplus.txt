@@ -1,0 +1,12 @@
+-- The open BIOS as an MSX2+: its version, the screens only one has, and scrolling. openplus's BASIC program keeps
+-- SCRMOD, and registers 25, 26, 27 and 23 as the BIOS has them, after each step
+c 900
+expect [002D] == 2
+expect [D000] == 1 && [D001] == 0
+expect [D008] == 8 && [D009] == 18
+expect [D010] == 8 && [D011] == 18
+expect [D018] == 8 && [D019] == 8
+expect [D020] == 8 && [D021] == 3 && [D022] == 3 && [D023] == 4 && [D024] == 1E
+expect [D028] == 8 && [D029] == 0 && [D02A] == 0 && [D02B] == 0 && [D02C] == 0
+expect [D031] == C8 && [D032] == 63
+q

@@ -1,8 +1,8 @@
 # arqMSX's open BIOS
 
 An MSX's main ROM, an MSX2's with its sub-ROM, a floppy drive's and MSX-MUSIC's, written for arqMSX and under its licence
-(GPL-2.0-or-later). arqMSX uses it when there's no real one, or always with System > BIOS set to arqMSX. An MSX2+ or a turbo R
-doesn't start with it.
+(GPL-2.0-or-later). arqMSX uses it when there's no real one, or always with System > BIOS set to arqMSX. An MSX2+ has
+the MSX2's, which finds out what it runs on. A turbo R doesn't start with it.
 
     bios/build.sh          makes it, and src/msx/openbios.inc, which is what's built into arqMSX
     bios/build.sh FOLDER   keeps the five ROMs there as files too
@@ -90,7 +90,7 @@ shouldn't be called one.
 - `SET PASSWORD`, and the last digits of `SQR`, `TAN`, `ATN`, `EXP` and of a division can differ from a real one's
 - MSX-DOS 2
 - an MSX2's light pen
-- an MSX2+'s and a turbo R's own parts
+- a turbo R's own parts, and an MSX2+'s Kanji BASIC (its ROM works with this one)
 - `SCANR` and `SCANL` (the two for `PAINT`) and touch pads
 - an Arabic MSX's BASIC: letters print and type, but a line that's typed is read back as their shapes
 - places inside Microsoft's BASIC that hardly anything uses. An Arabic BASIC on cartridge (6488CC19) needs about 190 of them

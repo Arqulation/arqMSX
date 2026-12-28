@@ -6,7 +6,7 @@ what's missing).
 
 ## BIOS
 
-None is needed for an MSX and an MSX2: arqMSX's own, in `bios`, is built in. It has BASIC and runs cartridges, disks and
+None is needed for an MSX, an MSX2 and an MSX2+: arqMSX's own, in `bios`, is built in. It has BASIC and runs cartridges, disks and
 tapes, and System > BIOS can choose it over a real one. A real one is used in its place from the system folder:
 
 | File | What it is |
@@ -17,11 +17,11 @@ tapes, and System > BIOS can choose it over a real one. A real one is used in it
 | `MSXAR.ROM` and `ARAB1.ROM` | An Arabic MSX's (Sakhr's AX-150), used for the cartridges known to need one in place of our own |
 | `MSX2.ROM` and `MSX2EXT.ROM` | An international MSX2's BIOS and its second ROM |
 | `MSX2J.rom` and `MSX2JEXT.rom` | A Japanese MSX2's |
-| `MSX2P.ROM` and `MSX2PEXT.ROM` | An MSX2+'s, for its games on disk and the Computer option's MSX2+ |
+| `MSX2P.ROM` and `MSX2PEXT.ROM` | An MSX2+'s |
 | `fs-a1gt_firmware.rom` | A turbo R's (Panasonic's FS-A1GT), all 4 MB: games for it on disk need it. Or its parts: `MSXTR.ROM`, `MSXTREXT.ROM`, `MSXTRMUS.ROM`, `MSXDOS23.ROM` and, if there, `MSXTROPT.ROM` |
 | `MSXKANJI.ROM` | An MSX2+'s Kanji BASIC, which a few of its games need |
 | `KANJI.ROM` or `fs-a1gt_kanjifont.rom` | The Kanji characters of a Japanese MSX2, MSX2+ or turbo R |
-| `MSX2PMUS.ROM` | MSX-MUSIC's, in place of our own, for the BASIC programs that play FM music |
+| `MSX2PMUS.ROM` | MSX-MUSIC's, in place of our own |
 | `FMPAC.ROM` | The FM-PAC's, for the MSX-MUSIC option's FM-PAC |
 | `PHILIPSDISK.ROM` or `DISK.ROM` | A floppy drive's, for games on disk (with an MSX2's two). `NATIONALDISK.ROM`, `MICROSOLDISK.ROM` and `PANASONICDISK.ROM` are used without either, and the last for the two disks known to need it |
 | `MOONSOUND.rom` | The Moonsound cartridge's instruments (Yamaha's YRW801), 2 MB. It's in for the games known to use it, or by its option |
