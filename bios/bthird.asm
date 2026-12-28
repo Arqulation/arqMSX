@@ -42,6 +42,10 @@ notelen: call xrom
 	dw xnotelen
 packet:	call xrom
 	dw xpacket
+vdpof:	call xrom
+	dw xvdpof
+baseof:	call xrom
+	dw xbaseof
 turned:	call xrom
 	dw xturned
 random:	call xrom
@@ -81,6 +85,10 @@ romslot:	call xrom
 	chunk 0
 ; This one's text can be all of BUF: so the stack's elsewhere
 crunch:
+	xor a
+	ld d,a
+	ld e,a
+	call HCRUN
 	di
 	ld (XSP),sp
 	ld sp,0F74Eh+100	; (PARM2: nothing's worked out now)

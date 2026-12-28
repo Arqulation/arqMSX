@@ -225,6 +225,11 @@ INRAM	equ 0
 	jp nrdvrm
 	jp nwrvrm
 	endif
+	if MSX2
+	ds 17Ah-$,0C9h
+	jp rdres		; an MSX2+'s
+	jp wrres
+	endif
 	ds 1B0h-$,0C9h
 	jp bascall		; (for our sub-ROM)
 	jp basgo		; (for our disk's ROM)

@@ -1,5 +1,96 @@
 ; arqMSX's open BIOS: BASIC's lines, boxes and circles. Copyright (c) 2026 Magnominus. SPDX-License-Identifier: GPL-2.0-or-later
 	local
+; VDP(DE) in A, or carry when there's none
+xvdpof:	ld a,d
+	if MSX2
+	or a
+	jr z,vf1
+	ld a,e			; VDP(-1) on are the other status registers
+	neg
+	cp 10
+	jr nc,vfbad
+	call vdpsta
+	or a
+	ret
+vf1:	ld a,e
+	cp 8
+	jr z,vf2
+	jr c,vf3
+	cp 25
+	ld hl,RG8SAV-9
+	jr c,vf4
+	jr z,vfbad
+	cp 29
+	jr nc,vfbad
+	call isplus
+	jr c,vfbad
+	ld hl,RG25SAV-26
+	jr vf4
+	else
+	or a
+	jr nz,vfbad
+	ld a,e
+	cp 8
+	jr z,vf2
+	jr nc,vfbad
+	endif
+vf3:	ld hl,RG0SAV
+vf4:	add hl,de
+	ld a,(hl)
+	or a
+	ret
+vf2:	ld a,(STATFL)
+	or a
+	ret
+vfbad:	scf
+	ret
+; BASE(E) in HL, or carry when there's none
+xbaseof: ld a,e
+	cp 20
+	jr nc,bf1
+	ld c,e
+	call baseat
+bf2:	ld a,(hl)
+	inc hl
+	ld h,(hl)
+	ld l,a
+	or a
+	ret
+bf1:
+	if MSX2
+	cp 45
+	jr c,bf0
+	call isplus
+	ret c
+	cp 65
+	ccf
+	ret c
+bf0:	sub 20
+	cp 5
+	jr c,bf3
+	ld c,0			; (screen 6's are where screen 5's are, and 8's and an MSX2+'s where 7's)
+	cp 15
+	jr c,bf5
+	ld c,5
+bf5:	cp 10
+	jr c,bf6
+	sub 5
+	jr bf5
+bf6:	add a,c
+bf3:	ld e,a
+	ld d,0
+	ld hl,bigbases
+	add hl,de
+	add hl,de
+	jr bf2
+bigbases:
+	dw 1800h,2000h,0,1E00h,3800h
+	dw 0,0,0,7600h,7800h
+	dw 0,0,0,0FA00h,0F000h
+	else
+	scf
+	ret
+	endif
 ; DRAW's way BC and DE, times the scale and turned: where it ends
 xturned:	ld h,d
 	ld l,e
@@ -391,7 +482,7 @@ bl2:	ld (BLK+8),de
 	and 0Fh
 	or 70h
 	ld (BLK+14),a
-	ld ix,topage
+	ld ix,drawbox
 	jp jpix
 bigbox:	ld hl,(GXP)
 	push hl
@@ -803,11 +894,13 @@ xb1:	scf
 	ret
 ; From where the graphics cursor is, HL gets how many points to the right are like the first, DE at most, and NZ when
 ; they're free: neither the border's colour nor the paint's. The cursor's behind them. BC stays
-xspan:	push bc
+xspan:
 	if MSX2
 	call bigscreen
-	jp nc,xbspan
+	ld ix,022Dh
+	jp nc,extrom
 	endif
+	push bc
 	call xbits
 	jr c,xs5
 	call xfree
@@ -914,17 +1007,8 @@ xf1:	pop hl
 xspanl:
 	if MSX2
 	call bigscreen
-	jr c,xl0
-	xor a
-	ld (PINV),a
-	ld b,4
-	call xnearest		; (the furthest right of the two)
-	ex de,hl
-	ld hl,(CLOC)
-	or a
-	sbc hl,de
-	ret
-xl0:
+	ld ix,0230h
+	jp nc,extrom
 	endif
 	call xbits
 	jr c,xl4
@@ -1027,104 +1111,3 @@ xdone:	and 0Fh
 	ret
 RDVRM2	equ 4Ah
 
-	if MSX2
-; The same on a screen whose points are bytes' parts: the video chip has a command that looks for a colour
-xbspan:	push de
-	ld hl,(CLOC)
-	push hl
-	call xfree
-	push af
-	jr z,xbb
-	ld a,0FFh
-	ld (PINV),a
-	ld b,0
-	call xnearest
-	jr xbe
-xbb:	ld b,2			; as far as it's this colour, then if the next is one of them too
-	call xsearch
-	ld (CLOC),hl
-	ex de,hl
-	call xwidth
-	rst 20h
-	ex de,hl
-	jr z,xbe
-	call xfree
-	jr z,xbb
-xbe:	pop af
-	pop de			; where it was
-	push af
-	or a
-	sbc hl,de
-	ex de,hl
-	pop af
-	ex (sp),hl		; HL the most
-	push af
-	rst 20h
-	jr nc,xbf
-	ld e,l
-	ld d,h
-xbf:	pop af
-	pop hl
-	push af
-	add hl,de
-	ld (CLOC),hl
-	ex de,hl
-	pop af
-	pop bc
-	ret
-; The nearest point that's the border's colour or the paint's, B 0 to the right, 4 to the left: HL its x, on the left 1 more
-xnearest:
-	ld a,(PBORD)
-	call xsearch
-	push hl
-	ld hl,(PBORD)		; (and PCOL)
-	ld a,h
-	cp l
-	pop hl
-	ret z
-	push hl
-	call xsearch
-	pop de
-	rst 20h			; C when HL is less
-	ld a,b
-	jr nc,xn1
-	xor 4
-xn1:	or a
-	ret nz
-	ex de,hl
-	ret
-; Colour A, or with B 2 one that isn't that
-xsearch:
-	push bc
-	ld (BLK+12),a
-	push bc
-	call pointat
-	pop bc
-	ld a,b
-	ld (BLK+13),a
-	ld a,60h
-	ld (BLK+14),a
-	ld hl,BLK
-	call command
-	call cmdwait
-	ld a,2
-	call vdpsta
-	pop bc
-	and 10h
-	jr z,xs11
-	ld a,8
-	call vdpsta
-	ld l,a
-	ld a,9
-	call vdpsta
-	and 1
-	ld h,a
-	jr xs12
-xs11:	bit 2,b
-	jp z,xwidth
-	ld hl,-1
-xs12:	bit 2,b
-	ret z
-	inc hl
-	ret
-	endif

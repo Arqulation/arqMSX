@@ -70,8 +70,8 @@ setbig:
 	and 0Fh
 	or 50h
 	ld (BLK+14),a
-	ld hl,BLK
-	call command
+	call adapt10
+	call sendblk
 	pop bc
 	pop hl
 	ret
@@ -87,7 +87,20 @@ readbig:
 	call cmdwait
 	ld a,7
 	call vdpsta
-	pop bc
+	ld b,a
+	call is10
+	ld a,b
+	jr nz,re2
+	bit 3,b			; (a point of the picture around it has none of the 16)
+	ld a,0FFh
+	jr z,re2
+	ld a,b
+	rrca
+	rrca
+	rrca
+	rrca
+	and 0Fh
+re2:	pop bc
 	pop hl
 	ret
 	chunk 0
@@ -148,8 +161,19 @@ fillbox:
 	and 0Fh
 	or 80h
 	ld (BLK+14),a
+drawbox: call adapt10
 	jp topage
 
+	if INSUB=0
+	chunk 0
+nvbxfl:	push ix
+	ld ix,0CDh
+	jp subrom
+nvbxln:	push ix
+	ld ix,0C9h
+	jp subrom
+	endif
+	if INSUB
 ; From BC and DE to GXPOS and GYPOS, filled
 nvbxfl:
 	ld hl,(GXPOS)
@@ -243,6 +267,7 @@ upright:
 	ld (BLK+8),hl
 	jp fillbox
 
+	endif
 	if INSUB
 	chunk 0
 ; PATWRK's 8 by 8 points at CLOC, in the two colors
@@ -256,6 +281,7 @@ quickly:
 	or 0B0h
 	ld (BLK+14),a
 	ld de,(FORCLR)		; (E is the letter's, and D what's around it)
+	call letter10
 	ld hl,PATWRK
 	ld a,(hl)
 	add a,a

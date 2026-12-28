@@ -5,7 +5,7 @@
 	chunk
 newst0:
 ns0:	ld (SAVTXT),hl
-	ld b,42			; what a real one takes longer, here and at each number: games are written for its speed
+	ld b,38			; what a real one takes longer, here and at each number: games are written for its speed
 ns9:	djnz ns9
 	ld (SAVSTK),sp
 	ei
@@ -15,6 +15,7 @@ ns9:	djnz ns9
 	ld a,(INTFLG)
 	or a
 	call nz,stopped
+	call HNEWS
 	ld a,(hl)
 	cp ':'
 	jr z,gone
@@ -34,7 +35,8 @@ ns9:	djnz ns9
 	or a
 	call nz,trace
 gone:	rst 10h
-gone2:	ld de,newstt
+gone2:	call HGONE
+	ld de,newstt
 	push de
 	ret z
 gone3:	cp '_'

@@ -263,7 +263,7 @@ static void msx2(void) {
 	static const uint8_t cart[0x2000] = { 'A', 'B', 0x10, 0x40, [0x10] = 0x3E, 0x5A, 0x32, 0x00, 0xE0, 0x18, 0xFE };
 	msxUnload(&o);
 	memset(&o, 0, sizeof(o));
-	msx2SetOpenBios(&o, false);
+	msx2SetOpenBios(&o, false, false);
 	CHECK(msxInsert(&o, 0, cart, sizeof(cart), CART_PLAIN));
 	o.cart[0].start = 1;
 	msxPower(&o);
@@ -343,7 +343,7 @@ static void kanjiBasic(void) {
 		rom[i] = (uint8_t) (i ^ i >> 8);
 	}
 	fresh();
-	msx2SetOpenBios(&o, false);
+	msx2SetOpenBios(&o, false, false);
 	CHECK(!msxSetKanjiBasic(&o, rom, sizeof(rom)) && !o.hasKanjiBasic);
 	rom[0] = 'A', rom[1] = 'B';
 	CHECK(!msxSetKanjiBasic(&o, rom, 0x4000));
@@ -375,7 +375,7 @@ static void music(void) {
 	for (int kind = 0; kind < 4; kind++) {  // played, muted, without the chip, an MSX
 		fresh();
 		if (kind < 3) {
-			msx2SetOpenBios(&o, false);
+			msx2SetOpenBios(&o, false, false);
 		}
 		CHECK(msxSetMusicRom(&o, rom, sizeof(rom)));
 		o.music = kind != 2;
@@ -433,7 +433,7 @@ static void fmPac(void) {
 	for (int kind = 0; kind < 2; kind++) {
 		fresh();
 		if (kind) {
-			msx2SetOpenBios(&o, false);
+			msx2SetOpenBios(&o, false, false);
 		}
 		CHECK(msxSetMusicRom(&o, NULL, 0));
 		CHECK(msxInsert(&o, 1, pac, sizeof(pac), CART_NONE) && o.cart[1].type == CART_FMPAC && o.cart[1].sramSize == 0x2000);
@@ -734,7 +734,7 @@ static void rowInState(void) {
 	for (int two = 0; two < 2; two++) {
 		fresh();
 		if (two) {
-			msx2SetOpenBios(&o, false);
+			msx2SetOpenBios(&o, false, false);
 			msxPower(&o);
 		}
 		static const uint8_t set[][2] = { { 0, 0x00 }, { 1, 0x40 }, { 7, 0xF4 } };
@@ -1047,7 +1047,7 @@ static void tape(void) {
 
 static void soundCart(void) {
 	fresh();
-	msx2SetOpenBios(&o, false);
+	msx2SetOpenBios(&o, false, false);
 	msxSoundCart(&o, 1);
 	msxPower(&o);
 	msxPortWrite(&o, 0xAB, 0x82);
@@ -1094,7 +1094,7 @@ static void drive(void) {
 	for (int kind = 0; kind < 2; kind++) {
 		fresh();
 		if (kind) {
-			msx2SetOpenBios(&o, false);
+			msx2SetOpenBios(&o, false, false);
 		}
 		CHECK(msxSetDiskRom(&o, rom, sizeof(rom)));
 		msxSetDisk(&o, disk, false);
@@ -1580,7 +1580,7 @@ static int spriteDots(bool v9938, uint8_t mode0, uint8_t mode1, uint32_t attribu
 	static const uint8_t cart[0x2000] = { 'A', 'B' };
 	msxUnload(&o);
 	memset(&o, 0, sizeof(o));
-	v9938 ? msx2SetOpenBios(&o, false) : msxSetBios(&o, bios, sizeof(bios), NULL, 0);
+	v9938 ? msx2SetOpenBios(&o, false, false) : msxSetBios(&o, bios, sizeof(bios), NULL, 0);
 	CHECK(msxInsert(&o, 0, cart, sizeof(cart), CART_PLAIN));
 	msxPower(&o);
 	o.allSprites = all;

@@ -157,6 +157,12 @@ INRAM	equ 0
 	jp startscr		; 0218
 	jp askprompt		; 021B
 	jp numbers		; 021E
+	jp adapt10		; 0221
+	jp noscroll		; 0224
+	jp modeset		; 0227
+	jp setscroll		; 022A
+	jp spanbig		; 022D
+	jp spanlbig		; 0230
 
 compare:
 	ld a,h
@@ -171,6 +177,7 @@ compare:
 	include "multi.asm"
 	include "video2.asm"
 	include "points2.asm"
+	include "paint2.asm"
 	include "memdisk.asm"
 TREM	equ 8Fh
 TDATA	equ 84h

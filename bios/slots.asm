@@ -93,6 +93,8 @@ calslt:
 calsub:
 	call subset
 	push hl
+	push hl			; (Kanji BASIC counts on how deep it is from here: it changes where a hook returns to)
+	push hl
 	call newreg
 	ld hl,calback
 	push hl
@@ -105,6 +107,8 @@ calsub:
 calback:
 	ex af,af'
 	exx
+	pop hl
+	pop hl
 	pop hl
 	ld a,i			; interrupts stay as what was called left them: programs wait for one after a call
 	di

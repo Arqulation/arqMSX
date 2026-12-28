@@ -173,9 +173,11 @@ setstt:	cp 0C5h			; SCREEN
 	call isdate
 	jp nc,setdate
 	cp 'A'
-	jr z,se3
+	jp z,se3
 	cp 'T'
 	jp z,se4
+	cp 'S'
+	jp z,setscroll
 	call wordis
 	db "P",0
 	cp 'A'
@@ -226,6 +228,37 @@ sb2:	ld a,b
 	ld c,2Ah
 	ld ix,1F9h
 	jr se1b
+	chunk
+; SET SCROLL across,down,mask,pages: an MSX2+'s. What isn't given stays
+setscroll:
+	call isplus
+	jp c,synerr
+	call wordis
+	db "SCROLL",0
+	call chrgot
+	jp z,moerr
+	ld b,0
+sl1:	cp ','
+	jr z,sl2
+	push bc
+	call getint
+	pop bc
+	push bc
+	push hl
+	ld ix,022Ah
+	call extrom
+	pop hl
+	pop bc
+	jp c,fcer
+sl2:	call chrgot
+	ret z
+	rst 8
+	db ','
+	inc b
+	bit 2,b
+	jr z,sl1
+	jp synerr
+	chunk
 sbnum:	push bc
 	call getb
 	pop bc

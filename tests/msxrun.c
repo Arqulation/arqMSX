@@ -78,6 +78,23 @@ static uint8_t* readFile(const char* path, size_t* size) {
 	return data;
 }
 
+// The hooks of BASIC that a program's own routines are in: HOOKS=1 lists them
+static uint8_t hooks[115];
+static void noteHooks(const struct Msx* o) {
+	uint8_t now[115];
+	int used = 0;
+	for (unsigned i = 0; i < 115; i++) {
+		unsigned const at = 0xFD9A + i * 5;
+		now[i] = o->msx2 ? o->m2.ram[(o->m2.segment[3] * 0x4000u + (at & 0x3FFF)) % MSX2_RAM] : o->m.ram[MSX_RAM_AT(at)];
+		used += now[i] != 0xC9;
+	}
+	for (unsigned i = 0; used < 40 && i < 115; i++) {
+		if (now[i] != 0xC9) {
+			hooks[i] = now[i];
+		}
+	}
+}
+
 static void writePicture(const struct Msx* o, const char* path) {
 	FILE* f = fopen(path, "wb");
 	if (!f) {
@@ -348,7 +365,7 @@ int main(int argc, char** argv) {
 			return 1;
 		}
 	} else if (getenv("MSX2")) {
-		msx2SetOpenBios(&msx, false);
+		msx2SetOpenBios(&msx, false, getenv("PLUS") != NULL);
 	} else if (sub ? !msx2SetBios(&msx, bios, size, sub, subSize) : !msxSetBios(&msx, bios, size, logo, logoSize)) {
 		fprintf(stderr, "no BIOS\n");
 		return 1;
@@ -567,7 +584,15 @@ int main(int argc, char** argv) {
 			}
 			if (i == stills && stills < STILLS) {
 				still[stills] = last, stillAt[stills++] = frame - 20;
+				if (strcmp(getenv("STILLS"), "1")) {  // (a path: their pictures too)
+					char path[4096];
+					snprintf(path, sizeof(path), "%s.%d", getenv("STILLS"), stills);
+					writePicture(&msx, path);
+				}
 			}
+		}
+		if (getenv("HOOKS") && frame % 16 == 0) {
+			noteHooks(&msx);
 		}
 		if (after && msx.tape && lastTape && frame - lastTape == after - 300) {
 			frames = frame + 300;
@@ -604,6 +629,15 @@ int main(int argc, char** argv) {
 	}
 	if (printed) {
 		fclose(printed);
+	}
+	if (getenv("HOOKS")) {
+		printf("hooks");
+		for (unsigned i = 0; i < 115; i++) {
+			if (hooks[i]) {
+				printf(" %04X:%02X", 0xFD9A + i * 5, hooks[i]);
+			}
+		}
+		printf("\n");
 	}
 	if (getenv("STILLS")) {
 		printf("stills");

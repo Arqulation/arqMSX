@@ -133,6 +133,7 @@ LOGOPR	equ 0FB02h
 GXPOS	equ 0FCB3h
 GYPOS	equ 0FCB5h
 RG8SAV	equ 0FFE7h
+RG25SAV	equ 0FFFAh		; an MSX2+: registers 25 to 27
 MINROM	equ 0FFF7h
 BLK	equ LINWRK		; a command: SX, SY, DX, DY, NX, NY, the colour, the direction and itself
 ; Ports

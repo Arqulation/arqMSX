@@ -365,7 +365,7 @@ void msxSetOpenBios(struct Msx* o, bool japanese);
 // The same for an MSX2, or an MSX2+ with plus set after, whose sub-ROM is another 16 KB. Each of these
 // makes the machine that kind.
 bool msx2SetBios(struct Msx*, const uint8_t* bios, size_t size, const uint8_t* sub, size_t subSize);
-void msx2SetOpenBios(struct Msx* o, bool japanese);
+void msx2SetOpenBios(struct Msx* o, bool japanese, bool plus);
 bool msxSetOpenArabic(struct Msx* o);  // beside either BIOS
 // The MSX turbo R, by its firmware: all 4 MB, or 512 KB with only the machine's own ROMs where that has them (its
 // BIOS at 50000, sub-ROM at 70000 and Kanji driver after it, disk system at 60000, MSX-MUSIC at 7C000 and the option

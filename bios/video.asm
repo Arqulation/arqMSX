@@ -333,7 +333,12 @@ putfont:
 	ld a,(CGPNT)
 	cp (hl)
 	pop hl
+	if INSUB
+	ld ix,5Ch		; (the main ROM isn't here)
+	jp z,inmain
+	else
 	jp z,ldirvm
+	endif
 ; From another slot, a byte at a time
 	ex de,hl
 	call setwrt

@@ -37,6 +37,15 @@ extrom:
 	pop iy
 	ret
 	chunk 0
+; An MSX2+'s note of whether it has been started already
+rdres:	in a,(0F4h)
+	cpl
+	ret
+	chunk 0
+wrres:	cpl
+	out (0F4h),a
+	ret
+	chunk 0
 ; Carry on screens 0 to 4
 chknew:
 	ld a,(SCRMOD)
@@ -109,7 +118,11 @@ setatr2:
 	jr nc,sa2
 	pop af
 	jp setatr
-sa2:	pop af
+sa2:	call is10
+	jr nz,sa3
+	pop af
+	jp setatr
+sa3:	pop af
 	ld (ATRBYT),a
 	or a
 	ret
@@ -189,6 +202,12 @@ c23:	push hl
 	ld a,c
 	cp 24
 	jr nz,c23
+	ld a,(002Dh)
+	cp 2
+	ld a,0FFh
+	jr c,c24
+	out (0F5h),a		; an MSX2+ turns on what it has inside, the Kanji ROM too
+c24:
 	ld a,(002Bh)		; 50 pictures a second or 60, as this ROM says of itself
 	rlca
 	rlca

@@ -1534,8 +1534,11 @@ static void setBiosFor(const char* path) {
 		return;
 	}
 	if (msx2) {
-		msx.ramPart = ramPart();
-		msx2SetOpenBios(&msx, fromJapan);
+		msx.ramPart = plus ? 0 : ramPart();
+		msx2SetOpenBios(&msx, fromJapan || (plus && !(bios && !strcmp(bios, "international"))), plus);
+		if (plus) {
+			loadKanjiBasic();
+		}
 	} else {
 		msxSetOpenBios(&msx, fromJapan);
 	}

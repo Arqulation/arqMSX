@@ -17,13 +17,112 @@ kk2:	add hl,bc
 	ld b,a
 	ld a,c
 	cp 24
-	ld a,b
-	jr nc,kk4
-	ld (hl),a
-kk4:	pop bc
+	jr nc,kk5
+	ld (hl),b
+kk4:	ld a,b
+	pop bc
 	ld b,0			; (as WRTVDP leaves it)
 	pop hl
 	ret
+kk5:	sub 25			; (an MSX2+'s, two further on)
+	cp 3
+	jr nc,kk4
+	inc hl
+	inc hl
+	ld (hl),b
+	jr kk4
+
+	chunk 0
+; Z on an MSX2+'s screen 10, where a point's own 16 colours are in the upper bits of a byte whose lower three are colour of
+; the picture around it
+is10:	ld a,(RG25SAV)
+	cpl
+	and 10h
+	ret nz
+	ld a,(MODE)
+	and 20h
+	ret
+	chunk 0
+; A colour of those as the bits of a byte: Z and 8 more for a point that takes it
+bits10:	add a,a
+	add a,a
+	add a,a
+	add a,a
+	ret
+	if INSUB=0
+adapt10:
+	call is10
+	ret nz
+	push ix
+	ld ix,0221h
+	jp subrom
+	chunk 0
+sendblk: ld hl,BLK
+	jp command
+	else
+	chunk 0
+; The command in BLK with a colour in it, for screen 10: without an operation the byte's lower bits stay, which takes two
+adapt10:
+	call is10
+	ret nz
+	push hl
+	ld hl,BLK+12
+	ld a,(hl)
+	call bits10
+	ld (hl),a
+	ld a,(BLK+14)
+	and 0Fh
+	jr nz,ad9
+	push bc
+	ld a,(ACPAGE)
+	ld (BLK+7),a
+	ld a,(hl)
+	or 8
+	push af
+	ld (hl),7
+	ld hl,BLK+14
+	ld a,(hl)
+	push af
+	inc (hl)		; AND
+	call sendblk
+	pop af
+	or 2			; OR
+	ld (BLK+14),a
+	pop af
+	ld (BLK+12),a
+	pop bc
+ad9:	pop hl
+	ret
+	chunk 0
+sendblk: ld hl,BLK
+	jp command
+	chunk 0
+; The same for a letter, whose two colours are E and D
+letter10:
+	call is10
+	ret nz
+	ld a,e
+	call bits10
+	ld e,a
+	ld a,d
+	call bits10
+	ld d,a
+	ld a,(BLK+14)
+	and 0Fh
+	ret nz
+	push de
+	ld a,7
+	ld (BLK+12),a
+	ld a,81h
+	ld (BLK+14),a
+	call sendblk
+	ld a,0B2h
+	ld (BLK+14),a
+	pop de
+	set 3,e
+	set 3,d
+	ret
+	endif
 
 	chunk 0
 ; HL to read from or to write to. Screens 0 to 3 have 16 KB, as an MSX's, while bit 3 of MODE is 0; 5 to 8 the page that's drawn on
@@ -198,11 +297,130 @@ plain:
 	ld b,0
 	ld c,11
 	call wrtvdp
+	call noscroll
 	xor a
 	call setlines
 	pop de
 	pop hl
 	ret
+	chunk 0
+; An MSX2+'s registers for scrolling and for screens 10 to 12, when they aren't 0
+noscroll:
+	ld hl,(RG25SAV+1)
+	ld a,(RG25SAV)
+	ld b,a
+	or h
+	or l
+	ret z
+	if INSUB=0
+	push ix
+	ld ix,0224h
+	jp subrom
+	else
+	ld a,b
+	and 0E4h
+	ld b,a
+	ld c,25
+	call wrtvdp
+	ld b,0
+	ld c,26
+	call wrtvdp
+	ld b,0
+	ld c,27
+	call wrtvdp
+	ld b,0
+	ld c,23
+	jp wrtvdp
+; Screen A from 9 on, carry when there's none. 10 to 12 are screen 8 with a bit or two in register 25, and don't clear it when
+; it's there already
+modeset:
+	cp 10
+	ret c
+	cp 13
+	ccf
+	ret c
+	ld b,a
+	ld a,(SCRMOD)
+	cp 8
+	push bc
+	ld a,8
+	call nz,chgmod
+	pop bc
+	ld hl,MODE
+	ld a,b
+	ld b,18h
+	cp 11
+	jr c,ms1
+	jr nz,ms3
+	set 5,(hl)
+	jr ms2
+ms3:	ld b,8
+	jr ms2
+ms1:	res 5,(hl)
+ms2:	ld a,(RG25SAV)
+	and 0E7h
+	or b
+wr25:	ld b,a
+	ld c,25
+wr25b:	call wrtvdp
+	or a
+	ret
+; SET SCROLL: DE for its number B, from 0. Carry when that's too much
+setscroll:
+	ld a,d
+	djnz sr2
+	or a			; down
+	jr nz,srbad
+	ld b,e
+	ld c,23
+	jr wr25b
+sr2:	inc b
+	jr nz,sr3
+	cp 2			; across: the eights of points, upwards, and how many points less
+	ccf
+	ret c
+	ld hl,7
+	add hl,de
+	srl h
+	rr l
+	srl h
+	rr l
+	srl h
+	rr l
+	ld a,l
+	and 3Fh
+	ld b,a
+	ld c,26
+	call wrtvdp
+	ld a,e
+	neg
+	and 7
+	ld b,a
+	ld c,27
+	jr wr25b
+sr3:	or a
+	jr nz,srbad
+	ld a,e
+	cp 2
+	ccf
+	ret c
+	or a
+	bit 0,b			; 2 the mask, 3 the pages
+	ld b,2
+	jr z,sr4
+	dec b
+sr4:	or a
+	ld a,(RG25SAV)
+	jr z,sr5
+	or b
+	jr wr25
+sr5:	cpl
+	or b
+	cpl
+	jr wr25
+srbad:	scf
+	ret
+	endif
 	chunk 0
 ; 212 lines when A is 80h, 192 when it's 0
 setlines:
@@ -215,6 +433,14 @@ setlines:
 	jp wrtvdp
 
 ; Screen 0 with more than 40 columns has its tables elsewhere
+	if INSUB=0
+wide:	push ix
+	ld ix,0D5h
+	jp subrom
+settxt80: push ix
+	ld ix,0E5h
+	jp subrom
+	else
 wide:
 	ld hl,0
 	ld (NAMBAS),hl
@@ -240,6 +466,7 @@ settxt80:
 	ld bc,0204h
 	jp wrtvdp
 
+	endif
 ; Screens 4 to 8
 chgmod2:
 	cp 9
@@ -463,7 +690,13 @@ cls2:
 	ld a,(BAKCLR)
 	call fillbyte
 	ld (BLK+12),a
-	xor a
+	call is10
+	jr nz,cl10
+	ld a,(BAKCLR)
+	call bits10
+	or 8
+	ld (BLK+12),a
+cl10:	xor a
 	ld (BLK+13),a
 	ld a,0C0h
 	ld (BLK+14),a

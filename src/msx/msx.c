@@ -1151,11 +1151,12 @@ void msxSetOpenBios(struct Msx* o, bool japanese) {
 	turboOff(o);
 }
 
-void msx2SetOpenBios(struct Msx* o, bool japanese) {
+void msx2SetOpenBios(struct Msx* o, bool japanese, bool plus) {
 	setRom(o->bios, sizeof(o->bios), openBios2, sizeof(openBios2), 0xFF);
 	openBiosFrom(o, japanese, OPEN_KEYS2);
 	setRom(o->subBios, 0x4000, openSub, sizeof(openSub), 0xFF);
-	o->msx2 = o->open = true, o->plus = false;
+	o->bios[0x2D] = plus ? 2 : 1;  // (it asks itself which it is)
+	o->msx2 = o->open = true, o->plus = plus;
 	turboOff(o);
 }
 

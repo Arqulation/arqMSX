@@ -1,5 +1,11 @@
 ; Copyright (c) 2026 Magnominus. SPDX-License-Identifier: GPL-2.0-or-later
 ; Screen 3. (Apart from video.asm, as it wouldn't fit before the main ROM's next fixed address)
+MLTSUB	equ MSX2*(1-INSUB)
+	if MLTSUB
+inimlt:	push ix
+	ld ix,0E1h
+	jp subrom
+	else
 inimlt:
 	call disscr
 	ld a,3
@@ -29,3 +35,4 @@ im3:	out (VDPDAT),a
 	call chgclr
 	call setmlt
 	jp shown
+	endif

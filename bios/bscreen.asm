@@ -186,6 +186,13 @@ pointfn:
 	call JREADC
 	ld l,a
 	ld h,0
+	if MSX2
+	inc a
+	jr nz,pf1
+	call is10
+	jr nz,pf1
+	dec h			; (-1)
+	endif
 pf1:	call makint
 	pop hl
 	pop bc
@@ -583,8 +590,7 @@ drawstt:
 	call frestr
 	ld ix,DVOICE
 	call vstring
-	xor a			; (in the colour that was last drawn in, or COLOR's when that came after)
-	ld (LGOP),a
+; (in the colour that was last drawn in, or COLOR's when that came after, and with the operation that was last given)
 dw1:	ld (DPREF),a
 dw2:	call pchar
 	jr c,dw8
@@ -761,15 +767,14 @@ dcoord:	call pnum
 ; --- The screen itself
 	chunk
 screenstt:
+	call HSCRE
 	cp ','
 	jr z,sc1
 	call getb
-	if MSX2
-	cp 9
-	else
+	if MSX2=0
 	cp 4
-	endif
 	jp nc,fcer
+	endif
 	push hl
 	push af
 	ld a,(SCRMOD)
@@ -777,7 +782,19 @@ screenstt:
 	pop bc
 	ld a,b
 	call c,sclk
+	if MSX2
+	cp 9
+	jr nc,sc00
 	call 5Fh
+	jr sc01
+sc00:	call isplus
+	ld ix,0227h
+	call nc,extrom
+	jp c,fcer
+sc01:
+	else
+	call 5Fh
+	endif
 	xor a
 	ld (DRWFLG),a
 	pop hl
@@ -836,6 +853,15 @@ sc6:	call argnext
 	pop hl
 	endif
 	ret
+	if MSX2
+	chunk
+; Carry when it isn't an MSX2+ or a later one. A stays
+isplus:	ld c,a
+	ld a,(002Dh)
+	cp 2
+	ld a,c
+	ret
+	endif
 ; The tape's speed: A 0 for 1200 baud, 1 for 2400
 setbaud:
 	push hl
@@ -902,7 +928,14 @@ cs1:	push bc
 	push af
 	ld a,(SCRMOD)
 	cp 8
+	if MSX2
+	jr nz,cs2b
+	call is10
+	jr nz,cs3
+cs2b:
+	else
 	jr z,cs3
+	endif
 	pop af
 	cp 16
 	jp nc,fcer
@@ -926,6 +959,7 @@ clsstt:	ret nz
 	ret
 widthstt:
 	call getb
+	call HWIDT
 	or a
 	jp z,fcer
 	ld c,a
@@ -1513,7 +1547,14 @@ vdpstt:	call vdpnum
 	dec c			; VDP(9) on are registers 8 on
 	cp 25
 	jr c,vs1
-	sub 33
+	cp 28
+	jr nc,vs3
+	push bc
+	call isplus
+	pop bc
+	jr nc,vs1
+	jp fcer
+vs3:	sub 33
 	cp 14
 	jr c,vs1
 vs2:	jp fcer
@@ -1526,38 +1567,9 @@ vs1:	call 47h
 	ret
 vdpfn:	call vdpnum
 	push hl
-	ld a,d
-	if MSX2
-	or a
-	jr z,vf1
-	ld a,e			; VDP(-1) on are the other status registers
-	neg
-	cp 10
-	jp nc,fcer
-	call vdpsta
-	jr vf9
-vf1:	ld a,e
-	cp 8
-	jr z,vf2
-	jr c,vf3
-	cp 25
-	jp nc,fcer
-	ld hl,RG8SAV-9
-	jr vf4
-	else
-	or a
-	jp nz,fcer
-	ld a,e
-	cp 8
-	jr z,vf2
-	jp nc,fcer
-	endif
-vf3:	ld hl,RG0SAV
-vf4:	add hl,de
-	ld a,(hl)
-	jr vf9
-vf2:	ld a,(STATFL)
-vf9:	call fnbyte
+	call vdpof
+	jp c,fcer
+	call fnbyte
 	pop hl
 	ret
 basesteps: db 10,6,11,7,11,13
@@ -1631,49 +1643,11 @@ baseat:	ld hl,TXTNAM
 	ret
 basefn:	call vdpnum
 	push hl
-	ld a,e
-	cp 20
-	jr nc,bf1
-	ld c,e
-	call baseat
-bf2:	ld e,(hl)
-	inc hl
-	ld d,(hl)
-	ex de,hl
+	call baseof
+	jp c,fcer
 	call fnword
 	pop hl
 	ret
-bf1:
-	if MSX2
-	cp 45
-	jp nc,fcer
-	sub 20
-	cp 5
-	jr c,bf3
-	cp 15
-	jr c,bf4		; (screen 6's are where screen 5's are, and 8's where 7's)
-	ld c,5
-	jr bf4b
-bf4:	ld c,0
-bf4b:
-bf5:	cp 10
-	jr c,bf6
-	sub 5
-	jr bf5
-bf6:	add a,c
-bf3:	ld e,a
-	ld d,0
-	ld hl,bigbases
-	add hl,de
-	add hl,de
-	jr bf2
-bigbases:
-	dw 1800h,2000h,0,1E00h,3800h
-	dw 0,0,0,7600h,7800h
-	dw 0,0,0,0FA00h,0F000h
-	else
-	jp fcer
-	endif
 
 ; --- Memory
 	chunk
