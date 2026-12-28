@@ -14,7 +14,7 @@ tapes, and System > BIOS can choose it over a real one. A real one is used in it
 | `msx.rom` | An international MSX's BIOS and BASIC, 32 KB |
 | `msxj.rom` | A Japanese MSX's |
 | `msx.zip` | Both, under those names |
-| `MSXAR.ROM` and `ARAB1.ROM` | An Arabic MSX's (Sakhr's AX-150), used for the cartridges known to need one |
+| `MSXAR.ROM` and `ARAB1.ROM` | An Arabic MSX's (Sakhr's AX-150), used for the cartridges known to need one in place of our own |
 | `MSX2.ROM` and `MSX2EXT.ROM` | An international MSX2's BIOS and its second ROM |
 | `MSX2J.rom` and `MSX2JEXT.rom` | A Japanese MSX2's |
 | `MSX2P.ROM` and `MSX2PEXT.ROM` | An MSX2+'s, for its games on disk and the Computer option's MSX2+ |

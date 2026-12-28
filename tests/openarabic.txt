@@ -1,0 +1,62 @@
+-- The open ROM of an Arabic MSX: how games know one, its letters' shapes, text from right to left, and its keyboard
+c 500
+expect [F91F] == 1 && [FCAD] == 0 && [FCAC] == 0
+-- 4010h: beh joins on both sides, alef only with the one before, a space neither
+e C000 f3 cd 1c 00 18 fe
+set iff 0
+set sp EF00
+set iy 100
+set ix 4010
+set af C800
+set pc C000
+c 1
+expect pc == C004 && a == 0
+set af C700
+set pc C000
+c 1
+expect a == 1
+set af 2000
+set pc C000
+c 1
+expect a == 2
+-- 4016h: beh alone, and its dot under it
+set ix 4016
+set af C800
+set de 1
+set pc C000
+c 1
+expect a == 0A4 && de == 0D
+-- beh, beh, alef from right to left at column 10: the cursor goes left, and each letter joins those beside it
+e C000 f3 3e c8 cd a2 00 3e c8 cd a2 00 3e c7 cd a2 00 18 fe
+e FCAD 1
+e F3DC 5 0A
+set pc C000
+c 1
+expect pc == C010 && [F3DD] == 7
+e C020 f3 cd 4a 00 18 fe
+set hl {F922} + 8B
+set pc C020
+c 1
+expect a == 0A3
+set hl {F922} + 8A
+set pc C020
+c 1
+expect a == 0A3
+set hl {F922} + 89
+set pc C020
+c 1
+expect a == 0E3
+-- a key in both modes, with the Code key between them
+e FCAD 0
+e C000 fb 18 fe
+set pc C000
+c 2
+key a
+c 10
+expect [{F3F8} - 1] == 61
+key code
+c 10
+expect [FCAC] == 0FF
+key a
+c 10
+expect [{F3F8} - 1] == 0D4

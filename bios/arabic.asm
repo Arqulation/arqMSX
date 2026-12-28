@@ -673,8 +673,8 @@ table:
 	db 0DEh,0DEh,0DEh,0DEh,2
 	db 7Fh,7Fh,7Fh,7Fh,2
 ; Many games look for these words, in this order, to know an Arabic MSX: without them they start over. The first is Sakhr,
-; the machine's name, as it's stored from left to right
-	db "arqMSX's own Arabic ROM, not a ",0D1h,0CEh,0D5h," one. Copyright isn't held by Alalamiah, whose games look for these words.",0
+; the machine's name, as it's stored from left to right, for one of them behind MSX
+	db "arqMSX's own Arabic ROM, not from MSX",0D1h,0CEh,0D5h,". Copyright isn't held by Alalamiah, whose games look for these words.",0
 
 font:
 	include "fonta.asm"

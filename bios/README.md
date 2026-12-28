@@ -35,6 +35,7 @@ That needs Python 3 only: `tools/z80asm.py` is the assembler.
 | `bcalls.asm`, `bplaces.asm`, `bmathtab.asm`, `inner.asm`, `inner2.asm` | the addresses in BASIC that programs in machine code call |
 | `work.asm` | the names of the work area at F380h to FFFFh |
 | `font.py`, `kana.txt` | the 256 characters, drawn for it, and those a Japanese MSX has instead; it makes `font.asm` |
+| `arabic.asm`, `arabic.txt` | the second ROM of an Arabic MSX: how letters join, text from right to left, its keyboard and its characters, drawn for it |
 | `keys.asm`, `keysj.asm` | what each key types, on an international keyboard and on a Japanese one |
 
 ## Where it comes from
@@ -75,6 +76,11 @@ say, which showed in what they did on both:
 - a function MSX-DOS 1 hasn't got leaves HL as it was
 - F3E8h has all five triggers, F1h when none is pressed
 
+The Arabic ROM has no manual at hand. What it does was measured from outside on a real one: what its six routines return for
+every value, what printing a character leaves on the screen, what each key types, and which variables it sets. Its characters
+are our own drawings. Many Arabic cartridges start over unless they find the maker's name and the word Copyright in that ROM,
+so a sentence in ours has both, and says that it isn't theirs.
+
 No commercial BIOS is an input to the build, none of its code or data was copied, and C-BIOS's code wasn't used. It wasn't
 made by a team kept apart from everything known about the original, so this is not a certified clean-room development and
 shouldn't be called one.
@@ -86,3 +92,5 @@ shouldn't be called one.
 - an MSX2's light pen
 - an MSX2+'s and a turbo R's own parts
 - `SCANR` and `SCANL` (the two for `PAINT`) and touch pads
+- an Arabic MSX's BASIC: letters print and type, but a line that's typed is read back as their shapes
+- places inside Microsoft's BASIC that hardly anything uses. An Arabic BASIC on cartridge (6488CC19) needs about 190 of them
