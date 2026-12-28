@@ -251,7 +251,7 @@ usetabs:
 
 	if INSUB=0
 	if PARTS=0
-	ds 777h-$
+clsgap:	ds 777h-$		; (a turbo R has some of its own here: turbo.asm)
 	jp clsany		; three disks call this address, in the middle of the first BIOS, to clear the screen
 	part
 grpjmp:	jp grpprt		; (what's at 008Fh is this address's upper half, and one disk runs into it: 07h does nothing)

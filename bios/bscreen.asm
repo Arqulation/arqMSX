@@ -1382,30 +1382,6 @@ ps8:	push hl
 	call spwrite
 	pop hl
 	ret
-	if MSX2
-; Sprite SPN's 16 lines in colour A
-spritecolor:
-	push af
-	call sprcolors
-	pop af
-	ld bc,16
-	jp 16Bh
-; HL where sprite SPN's lines' colours are
-sprcolors:
-	ld a,(SPN)
-	ld l,a
-	ld h,0
-	add hl,hl
-	add hl,hl
-	add hl,hl
-	add hl,hl
-	ld de,(ATRBAS)
-	add hl,de
-	ld de,-512
-	add hl,de
-	ret
-	endif
-
 ; --- The chips and the memory
 	chunk
 vpokestt:

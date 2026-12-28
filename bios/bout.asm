@@ -497,7 +497,7 @@ xspplace:
 	and 80h
 	ld c,a
 	push bc
-	call sprcolors
+	call xsprcolors
 	pop bc
 	ld b,16
 sp1:	push bc
@@ -521,7 +521,7 @@ xspside:
 	ld a,(PARM1+65)
 	jr nz,sd1
 	push bc
-	call sprcolors
+	call xsprcolors
 	call RVRAM
 	pop bc
 sd1:	and 80h
@@ -563,7 +563,7 @@ sw3:	ld a,(SPN)
 	cp 32
 	ret nc
 	ld (SPN),a
-	call sprcolors
+	call xsprcolors
 	ld bc,1000h		; (and C all their marks)
 sw4:	push bc
 	call RVRAM
@@ -590,4 +590,229 @@ sw2:	push bc
 	inc hl
 	inc de
 	djnz sw2
+	ret
+; The digits and the power that fin found, C, D and the sign as carry, as a number of its type
+xfintype:
+	push af
+	ld a,d
+	or a
+	jr z,xi20
+	ld a,(DECCNT)
+	add a,64
+	jr z,xi20
+	jp m,overr		; (as wrong when it's too small as when it's too large)
+	ld (DAC),a
+	call decrou
+	pop af
+	push af
+	call c,negfn8
+; Its type
+xi20:	ld a,(DECCNT+1)
+	or a
+	jr nz,xi22
+	ld a,d
+	cp 7
+	ld a,8
+	jr nc,xi23
+	ld a,c
+	inc a
+	ld a,4
+	jr nz,xi23
+	call whole
+	ld a,4
+	jr c,xi23
+	call makint
+	jr xi25
+xi22:	cp 2
+	jr z,xi26
+xi23:	push af
+	call dbltyp
+	pop af
+	cp 4
+	call z,frcsng
+	jr xi25
+xi26:	call dbltyp
+	call frcint
+xi25:	pop af
+	ret
+	if MSX2
+; Sprite SPN's 16 lines in color A
+xspritecolor:
+	push af
+	call xsprcolors
+	pop af
+	ld bc,16
+	jp 16Bh
+; HL where sprite SPN's lines' colors are
+xsprcolors:
+	ld a,(SPN)
+	ld l,a
+	ld h,0
+	add hl,hl
+	add hl,hl
+	add hl,hl
+	add hl,hl
+	ld de,(ATRBAS)
+	add hl,de
+	ld de,-512
+	add hl,de
+	ret
+	endif
+; PDL and PAD
+xpdlfn:	call dacbyte
+	dec a
+	cp 12
+	jp nc,fcer
+	inc a
+	call gtpdl
+	jp fnbyte
+xpadfn:	call dacbyte
+	cp 20
+	jp nc,fcer
+	push af
+	if MSX2
+	call gtpad2
+	else
+	call gtpad
+	endif
+	pop bc
+	ld c,a
+	ld a,b
+	and 3			; (the places are numbers, the rest is yes or no)
+	jr z,pf1
+	cp 3
+	jr z,pf1
+	ld a,c
+	jp fnbyte
+pf1:	ld a,c
+	ld l,a
+	ld h,a
+	jp makint
+; BHL as a number
+xfilelen:
+	push bc
+	call fnword
+	pop bc
+	ld a,b
+	or a
+	ret z
+	push bc
+	call frcdbl
+	pop bc
+lf1:	push bc
+	call maf
+	ld hl,n65536
+	call mfm
+	call decadd
+	pop bc
+	djnz lf1
+	ret
+n65536:	db 69,65h,53h,60h,0,0,0,0
+xnotraps:
+	push hl
+	ld hl,TRPTBL
+	ld b,54
+	xor a
+nt5:	ld (hl),a
+	inc hl
+	djnz nt5
+	ld (ONGSBF),a
+	pop hl
+	ret
+; COPY's names: from FILNM2 on drive C, to FILNAM on FRDEV's
+xcystart:
+	ld a,c
+	call xcydrv
+	ld (CYFROM),a
+	ld a,(FRDEV)
+	call xcydrv
+	ld (CYTO),a
+	xor a
+	ld (CYDONE),a
+	ld a,(FILNAM)
+	cp ' '
+	jr nz,xcs1
+	ld hl,FILNM2
+	ld de,FILNAM
+	ld bc,11
+	ldir
+xcs1:
+	ld hl,FILNM2
+	ld de,CYNAME
+	ld bc,11
+	ldir
+	ld hl,FILNAM
+	ld c,11
+	ldir
+	ret
+; Drive A, 1 the first: 0 is the one that's current
+xcydrv:	or a
+	ret nz
+	ld c,19h
+	call bdos
+	inc a
+	ret
+; The next file that's like the first name: that's in FILNAM then, and what it's called there in FILNM2. Carry after the last
+xcynext:
+	ld de,CYFCB
+	ld a,(CYFROM)
+	ld (FRDEV),a
+	ld (de),a
+	inc de
+	ld hl,CYNAME
+	call fcbname
+	ld b,25
+	xor a
+xcy1:	ld (de),a
+	inc de
+	djnz xcy1
+	ld de,CYDMA
+	ld c,1Ah
+	call bdos
+	ld a,(CYDONE)
+	inc a
+	ld b,a
+	ld c,11h
+xcy2:	push bc
+	ld de,CYFCB
+	call bdos
+	pop bc
+	or a
+	jr nz,xcy6
+	ld c,12h
+	djnz xcy2
+	ld hl,CYDONE
+	inc (hl)
+	ld hl,CYDMA+1
+	ld de,FILNAM
+	ld bc,11
+	ldir
+	ld hl,CYNAME+11
+	ld de,FILNM2
+	call fcbname
+	ld hl,FILNAM
+	ld de,FILNM2
+	ld bc,0B00h
+xcy3:	ld a,(de)
+	cp '?'
+	jr nz,xcy4
+	ld a,(hl)
+	ld (de),a
+xcy4:	xor (hl)
+	or c
+	ld c,a
+	inc hl
+	inc de
+	djnz xcy3
+	ld hl,CYFROM		; not onto itself
+	ld a,(CYTO)
+	xor (hl)
+	or c
+	jp z,fcer
+	or a
+	ret
+xcy6:	ld a,(CYDONE)
+	or a
+	jp z,notfnd
+	scf
 	ret

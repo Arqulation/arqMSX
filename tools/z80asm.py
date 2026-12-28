@@ -233,4 +233,5 @@ if __name__=='__main__':
     if packing: print('free: '+' '.join('%04x+%d'%(a,b-a) for a,b in free if b>a)+', %d in all'%sum(b-a for a,b in free))
     open(sys.argv[2],'wb').write(bytes(out.get(a,0xC9 if packing else 0) for a in range(lo,hi+1)))
     print(os.path.basename(sys.argv[1]),'%04x-%04x'%(lo,hi))
+    if os.environ.get('PATCHES'): open(os.environ['PATCHES'],'wb').write(b''.join(a.to_bytes(2,'little')+bytes([out[a]]) for a in sorted(out)))
     if os.environ.get('SYMBOLS'): open(os.environ['SYMBOLS'],'w').write(''.join('%s equ %04Xh\n'%(k,v&0xffff) for k,v in sorted(sym.items(),key=lambda t:t[1])))

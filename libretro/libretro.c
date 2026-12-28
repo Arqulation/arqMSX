@@ -1493,14 +1493,17 @@ static void setBiosFor(const char* path) {
 		memcpy(msx.date, date, sizeof(date));
 	}
 	if (known || (model && !strcmp(model, "turbor") && !gameOnTape)) {
-		if (loadTurbo()) {
+		bool real = !open && loadTurbo();
+		if (!real) {
+			loadKanjiBasic();
+			if (logger && !open) {
+				logger(RETRO_LOG_INFO, "arqMSX: a turbo R's ROMs aren't in the system folder (fs-a1gt_firmware.rom): arqMSX's own instead\n");
+			}
+		}
+		if (real || msxSetOpenTurbo(&msx)) {
 			msx.music = !optionIs(environ_cb, "arq_msx_music", "disabled");
 			loadKanji();
 			return;
-		}
-		if (logger) {
-			logger(RETRO_LOG_WARN, "arqMSX: %s an MSX turbo R, whose ROMs aren't in the system folder (fs-a1gt_firmware.rom)\n",
-				known ? "this game is for" : "the Computer option asks for");
 		}
 	}
 	loadMusicRom();

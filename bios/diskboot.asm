@@ -329,7 +329,11 @@ bt5:	ld (hl),a
 	ld hl,(DIRBUF)
 	or a
 	call 0FFA7h		; (dskio, by its hook: programs that come back from CALL SYSTEM have theirs there)
+	if TURBO
+	jp c,fastnone
+	else
 	jp c,nodisk
+	endif
 	ld a,0FFh		; (which has no part of the directory now)
 	ld (DSDRV),a
 	ld hl,(DIRBUF)
@@ -340,9 +344,19 @@ bt5:	ld (hl),a
 	cp 0EBh
 	jr z,bt1
 	cp 0E9h
+	if TURBO
+	jr z,bt1
+	call fastcpu
+	jp nobasic
+	else
 	jp nz,nobasic
+	endif
 ; (Its FAT isn't looked at yet. A boot sector that reads others gets them as an F9h disk has them, whatever the FAT says)
-bt1:	ld hl,BOOTED
+bt1:
+	if TURBO
+	call fastdisk
+	endif
+	ld hl,BOOTED
 	ld a,(hl)
 	ld (hl),1
 	cp 4			; (CALL SYSTEM)
@@ -594,9 +608,26 @@ statement:
 	call isproc
 	jr z,callsys
 	call isproc
+	jr z,callfmt
+	if TURBO
+	call isproc
 	pop hl
+	jp z,pausest
+	push hl
+	call isproc
+	pop hl
+	jp z,playst
+	push hl
+	call isproc
+	pop hl
+	jp z,recst
+	else
+	pop hl
+	endif
 	scf
-	ret nz
+	ret
+callfmt:
+	pop hl
 	push hl
 	call format
 	pop hl
@@ -626,6 +657,30 @@ ir2:	inc de
 	or a
 	ret
 sysname: db "SYSTEM",0,"FORMAT",0
+	if TURBO
+	db "PAUSE",0,"PCMPLAY",0,"PCMREC",0
+	endif
+	if TURBO
+; The R800 with the ROMs in RAM, for BASIC without a disk and for a disk that has a volume's number. Others are older and
+; have the Z80
+fastnone:
+	call fastcpu
+	jr nodisk
+fastdisk:
+	ld hl,0C020h
+	ld de,volid
+	ld b,6
+fvol1:	ld a,(de)
+	cp (hl)
+	ret nz
+	inc de
+	inc hl
+	djnz fvol1
+fastcpu:
+	ld a,82h
+	jp 180h
+volid:	db "VOL_ID"
+	endif
 nodisk:	ld a,2			; (BASIC looks for AUTOEXEC.BAS when it's 1)
 	ld (BOOTED),a
 nobasic:

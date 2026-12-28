@@ -1160,6 +1160,14 @@ void msx2SetOpenBios(struct Msx* o, bool japanese, bool plus) {
 	turboOff(o);
 }
 
+// What a turbo R's has of its own, over an MSX2's main ROM, and its drive's ROM
+void msxOpenTurbo(uint8_t* bios, uint8_t* disk) {
+	for (size_t i = 0; i < sizeof(openTurbo) / sizeof(openTurbo[0]); i++) {
+		bios[openTurbo[i][0]] = (uint8_t) openTurbo[i][1];
+	}
+	memcpy(disk, openTurboDisk, sizeof(openTurboDisk));
+}
+
 // The open BIOS's share of an Arabic MSX, in the slot of the machine's own ROM
 bool msxSetOpenArabic(struct Msx* o) {
 	static uint8_t rom[0x8000];

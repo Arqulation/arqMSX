@@ -174,7 +174,10 @@ cold2:
 	ld a,(EXPTBL)
 	ld (MINROM),a
 	call firstslot
-c21:	ld hl,0			; the sub-ROM starts with CD
+c21:	ld a,c			; the sub-ROM starts with CD. It's not in slot 0, whose others can't take this one's place
+	and 3
+	jr z,c25
+	ld hl,0
 	push bc
 	call slotword
 	pop bc
@@ -182,7 +185,7 @@ c21:	ld hl,0			; the sub-ROM starts with CD
 	or a
 	sbc hl,de
 	jr z,c22
-	call nextslot
+c25:	call nextslot
 	jr nz,c21
 	ld c,0
 c22:	ld a,c

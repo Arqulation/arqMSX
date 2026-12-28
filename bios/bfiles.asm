@@ -695,7 +695,13 @@ op3:	push bc
 op4:	pop bc
 	push hl
 	call openf
-	call noptr
+	ld a,(ix+4)
+	or a
+	jr nz,op5
+	ld a,(ix+0)
+	dec a
+	call z,refill		; (LOC says what's been read, and that much is at once)
+op5:	call noptr
 	pop hl
 	ret
 ; A cartridge's device leaves its file there
@@ -734,7 +740,7 @@ putc:	ld c,a
 	jr c,pc3
 	cp CLPT+1
 	ld a,c
-	jp z,0A5h
+	jp z,outdlp
 	ld a,(ix+4)
 	cp CCRT
 	ld a,c
@@ -1091,9 +1097,13 @@ eoffn:	ld b,14
 	cp 1
 	jr z,eo1
 	cp 4
-	jp nz,badmode
+	jr nz,eo3
 	ld hl,0
 	jp makint
+eo3:	ld a,(ix+4)
+	or a
+	jp z,badmode
+	jp fcer
 eo1:	call getc
 	ld hl,-1
 	jr c,eo2
@@ -1132,21 +1142,4 @@ loffn:	ld b,12
 	ld b,(hl)
 	ld l,a
 	ld h,e
-	push bc
-	call fnword
-	pop bc
-	ld a,b
-	or a
-	ret z
-	push bc
-	call frcdbl
-	pop bc
-lf1:	push bc
-	call maf
-	ld hl,n65536
-	call mfm
-	call decadd
-	pop bc
-	djnz lf1
-	ret
-n65536:	db 69,65h,53h,60h,0,0,0,0
+	jp filelen

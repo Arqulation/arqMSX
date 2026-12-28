@@ -330,6 +330,14 @@ ptrnew:	call getname
 	call c,makevar
 	pop hl
 	ret
+; The same for one that has to be there
+ptrold:	call getname
+	jp c,arrayat
+	push hl
+	call findvar
+	pop hl
+	ret nc
+	jp fcer
 wholearr:
 	push hl
 	call findarray

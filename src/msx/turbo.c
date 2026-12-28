@@ -63,6 +63,8 @@ void turboMap(struct Msx* o, unsigned block) {
 		if (page < 2) {
 			from = (inDram(o) ? shadow : o->firmware + ROM_BIOS) + block * 0x2000;
 			o->bus[block] = inDram(o) ? BUS_DRAM : BUS_ROM;
+			} else if (page == 2 && o->open) {
+			from = o->firmware + ROM_BIOS + block * 0x2000;  // (the open BIOS's has a third part there)
 		}
 		break;
 	case 2:
@@ -679,6 +681,28 @@ bool msxSetTurbo(struct Msx* o, const uint8_t* firmware, size_t size) {
 	o->diskKind = MSX_DISK_TURBO;
 	turboDiskDrives(o);
 	return true;
+}
+
+// The open BIOS's: an MSX2's with what a turbo R has besides, and the drive's ROM for its controller
+bool msxSetOpenTurbo(struct Msx* o) {
+	uint8_t* const rom = malloc(0x80000);
+	if (!rom) {
+		return false;
+	}
+	memset(rom, 0xFF, 0x80000);
+	msx2SetOpenBios(o, true, true);
+	memcpy(rom + ROM_BIOS, o->bios, sizeof(o->bios));
+	memcpy(rom + ROM_SUB, o->subBios, 0x4000);
+	msxOpenTurbo(rom + ROM_BIOS, rom + ROM_DISK);
+	msxSetMusicRom(o, NULL, 0);
+	memcpy(rom + ROM_MUSIC, o->musicRom, 0x4000);
+	if (o->hasKanjiBasic) {
+		memcpy(rom + ROM_KANJI, o->kanjiBasic, sizeof(o->kanjiBasic));
+	}
+	bool const good = msxSetTurbo(o, rom, 0x80000);
+	o->open = good;
+	free(rom);
+	return good;
 }
 
 void turboReset(struct Msx* o) {

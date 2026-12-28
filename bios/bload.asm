@@ -318,7 +318,9 @@ sv1:	ld (FRFLAG),a
 	ld a,(FRFLAG)
 	or a
 	jr nz,sv3
+	push ix
 	call numbers
+	pop ix
 	ld hl,(TXTTAB)
 	dec hl
 	ld (hl),0FFh		; what it starts with
@@ -391,6 +393,8 @@ bs1:	call frmqnt
 	xor a
 bs2:	ld (FRFLAG),a
 	push hl
+	or a
+	call z,howmuch		; (no file when that's wrong)
 	ld a,0FEh
 	ld (FRHEAD),a
 	call file0
@@ -689,7 +693,14 @@ bt2:	call ctapi
 
 ; --- Records
 	chunk
+; Error 5 without a disk system
+ckdisk:	push af
+	call isdisk
+	jp nz,fcer
+	pop af
+	ret
 fieldstt:
+	call ckdisk
 	call fopen
 	cp 4
 	jp nz,badmode
@@ -799,7 +810,8 @@ gr4:	ld (ix+5),0
 rsetstt: scf
 	jr ls0
 lsetstt: or a
-ls0:	push af
+ls0:	call ckdisk
+	push af
 	call ptrnew
 	call wantstr
 	push de
@@ -860,8 +872,7 @@ lfilesstt:
 	ld a,1
 	ld (PRTFLG),a
 filesstt:
-	call isdisk
-	jp nz,fcer
+	call ckdisk
 	ld a,' '
 	ld (FILNAM),a
 	ld de,0
@@ -889,6 +900,9 @@ fl2:	call file0
 	ld c,11h
 	call fcbdo
 	jp nz,notfnd
+	ld a,(TTYPOS)		; (the screen's, for the printer too)
+	or a
+	call nz,crlf
 fl3:	call breakkey
 	ld hl,(NULBUF)
 	inc hl
@@ -919,7 +933,6 @@ fl5:	rst 18h
 fl6:	ld c,12h
 	call fcbdo
 	jr z,fl3
-	call freshline
 	call toscreen
 	pop hl
 	ret
@@ -1051,17 +1064,16 @@ cypict:	pop bc			; it's a picture: from the start again
 	endif
 cy1:	pop bc
 	push hl
-	ld de,(FRDEV)
-	push de
-	ld (FRDEV),bc
-	call swapname
+	call cystart
+cyall:	call cynext		; (? and * can be in either name: one file after another)
+	jr c,cyend
 	call file0
 	call closef
 	ld b,1
 	call openf
 	call swapname
-	pop de
-	ld (FRDEV),de
+	ld a,(CYTO)
+	ld (FRDEV),a
 	ld hl,CYFILE
 	ld de,CYKEEP
 	ld bc,9
@@ -1093,16 +1105,22 @@ cy3:	ld ix,CYFILE
 	ld de,CYFILE
 	ld bc,9
 	ldir
-	pop hl
+	jr cyall
+cyend:	pop hl
 	ret
 ; A file without a buffer, with its FCB in BUF: its 9 bytes are in KBUF, where the statement can be, and are put back
 CYFILE	equ BUF+20-265
 CYKEEP	equ BUF+80
+CYNAME	equ BUF+96		; both names as they were given, the drives, and how many files are done
+CYFROM	equ CYNAME+22
+CYTO	equ CYFROM+1
+CYDONE	equ CYTO+1
+CYFCB	equ BUF+20
+CYDMA	equ BUF+130
 
 ; DSKF(n), DSKI$(d,s) and DSKO$ d,s
 	chunk
-dskffn:	call isdisk
-	jp nz,fcer
+dskffn:	call ckdisk
 	call dacbyte
 	ld e,a
 	ld c,1Bh
@@ -1130,8 +1148,7 @@ dskostt:
 	call dsksec
 	pop hl
 	ret
-dskarg:	call isdisk
-	jp nz,fcer
+dskarg:	call ckdisk
 	call getb
 	push af
 	call chrgot

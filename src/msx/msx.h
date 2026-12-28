@@ -371,6 +371,7 @@ bool msxSetOpenArabic(struct Msx* o);  // beside either BIOS
 // BIOS at 50000, sub-ROM at 70000 and Kanji driver after it, disk system at 60000, MSX-MUSIC at 7C000 and the option
 // ROM at 48000). It brings its floppy drive and MSX-MUSIC.
 bool msxSetTurbo(struct Msx*, const uint8_t* firmware, size_t size);
+bool msxSetOpenTurbo(struct Msx*);
 // The ROM with an MSX2+'s Kanji BASIC (CALL KANJI), 32 KB; NULL takes it away. False when it isn't one
 bool msxSetKanjiBasic(struct Msx*, const uint8_t* rom, size_t size);
 // MSX-MUSIC for an MSX2, by its ROM (16 KB), or our own for NULL. music in struct Msx takes it away.

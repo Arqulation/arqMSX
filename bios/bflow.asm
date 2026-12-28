@@ -149,6 +149,7 @@ errstt:	call getb		; ERROR
 	jr z,fcer
 	jp error
 errgo:	call xout
+	call vlback
 	call HERRO
 	ld hl,(CURLIN)
 	ld (ERRLIN),hl
@@ -314,14 +315,19 @@ lg5:	push hl			; (a typed one may have spaces in it)
 	jr c,lg7
 	pop hl
 	ret
-lg7:	inc sp
-	inc sp
-	push hl
+lg7:	push hl
 	push af
 	ld hl,6552
 	rst 20h
-	jp c,synerr
-	pop af
+	pop hl
+	ld a,h
+	pop hl
+	jr nc,lg8
+	pop hl			; (what's too large ends before its last digit)
+	ret
+lg8:	inc sp
+	inc sp
+	push hl
 	ld h,d
 	ld l,e
 	add hl,hl
@@ -599,9 +605,13 @@ on6:	ld (ONELIN),de
 resumestt:
 	ld a,(ONEFLG)
 	or a
+	jr nz,rs0
+	ld h,a			; (none, and then no error's caught)
+	ld l,a
+	ld (ONELIN),hl
 	ld e,22
-	jp z,error
-	xor a
+	jp error
+rs0:	xor a
 	ld (ONEFLG),a
 	call chrgot
 	jr z,rs1
@@ -959,17 +969,6 @@ trapon:	di
 	inc (hl)
 un1:	ei
 	ret
-notraps:
-	push hl
-	ld hl,TRPTBL
-	ld b,54
-	xor a
-nt5:	ld (hl),a
-	inc hl
-	djnz nt5
-	ld (ONGSBF),a
-	pop hl
-	ret
 ; ON, OFF or STOP at HL, for the event at DE
 trapset:
 	ld a,(hl)
@@ -1080,6 +1079,9 @@ whichon:
 	rst 8
 	db TEQ
 	call frmqnt
+	ld a,d
+	or e
+	jp z,fcer
 	ld (INTVAL),de
 	ld (INTCNT),de
 	ld bc,1101h

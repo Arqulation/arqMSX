@@ -26,13 +26,13 @@ cd1:	ld a,b
 	out (SLTSEL),a
 	ld hl,0FFFFh
 	ld e,(hl)
-	ld (hl),0F0h
+	ld (hl),0C0h		; (slot 0's own can be expanded: this stays where it is)
 	ld a,(hl)
-	cp 0Fh
+	cp 3Fh
 	jr nz,cd2
-	ld (hl),0Fh
+	ld (hl),40h
 	ld a,(hl)
-	cp 0F0h
+	cp 0BFh
 	jr z,cd3
 cd2:	ld (hl),0F0h		; (a RET P that a program runs into)
 	ld d,0
@@ -132,13 +132,13 @@ cx1:	push hl
 	ld hl,0FFFFh
 	out (SLTSEL),a
 	ld b,(hl)
-	ld (hl),0F0h
+	ld (hl),0C0h
 	ld a,(hl)
-	cp 0Fh
+	cp 3Fh
 	jr nz,cx2
-	ld (hl),0Fh
+	ld (hl),40h
 	ld a,(hl)
-	cp 0F0h
+	cp 0BFh
 	jr nz,cx2
 	ld a,b
 	cpl

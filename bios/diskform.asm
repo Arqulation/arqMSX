@@ -142,6 +142,44 @@ fm9:	push de
 	inc de
 	ret
 
+	if TURBO
+; One track
+onetrk:	call gotrk
+	ret c
+	ld hl,(SECBUF)		; each sector's track, side, number and size
+	ld b,9
+	ld c,1
+ft1:	ld a,(DVTRK)
+	ld (hl),a
+	inc hl
+	ld a,(DVSIDE)
+	ld (hl),a
+	inc hl
+	ld (hl),c
+	inc hl
+	ld (hl),2
+	inc hl
+	inc c
+	djnz ft1
+	ld hl,(SECBUF)
+	ld a,i
+	push af
+	di
+	ld a,4Dh
+	call fput
+	call unit
+	ld a,2
+	call fput
+	ld a,9
+	call fput
+	ld a,50h
+	call fput
+	ld a,0E5h
+	call fput
+	ld de,FDRMSR
+	ld bc,36*256+1
+	jp atw1			; the rest is as with a sector
+	else
 ; One track. What it's made of is put down first, as how many of which byte
 onetrk:	call gotrk
 	ret c
@@ -204,6 +242,7 @@ sectr:	db 12,0,3,0F5h,1,0FEh,1,0,1,0,1,0,1,2,1,0F7h,22,4Eh
 	db 12,0,3,0F5h,1,0FBh,0,0E5h,0,0E5h,1,0F7h,80,4Eh
 last:	db 0,4Eh,0,4Eh,0,4Eh,0,4Eh	; (until the track is full)
 laste:
+	endif
 
 ; The first 256 bytes of a disk, which go to C000h
 first:	phase 0C000h

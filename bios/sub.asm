@@ -163,6 +163,11 @@ INRAM	equ 0
 	jp setscroll		; 022A
 	jp spanbig		; 022D
 	jp spanlbig		; 0230
+	ld hl,0			; 0233: itself to 8000h
+	ld de,8000h
+	ld bc,4000h
+	ldir
+	ret
 
 compare:
 	ld a,h

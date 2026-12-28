@@ -94,10 +94,8 @@ fi14:	ld a,(hl)
 	sub '0'
 	push af
 	ld a,e
-	cp 20
-	jr c,fi16
-	ld e,20			; (much too much stays so)
-fi16:	ld a,e
+	cp 12
+	jr nc,fi16		; (much too much)
 	add a,a
 	add a,a
 	add a,e
@@ -106,6 +104,10 @@ fi16:	ld a,e
 	pop af
 	add a,e
 	ld e,a
+	jr fi18
+fi16:	pop af
+	ld e,127
+fi18:
 	rst 10h
 	jr fi14
 fi15:	ld a,e
@@ -115,58 +117,14 @@ fi15:	ld a,e
 fi17:	ld e,a
 	ld a,(DECCNT)
 	add a,e
-	ld (DECCNT),a
+	jp po,fi20
+	ld a,127
+fi20:	ld (DECCNT),a
 fi12:	pop af
 	push hl
 	push de
 	push bc
-	push af
-	ld a,d
-	or a
-	jr z,fi21
-	ld a,(DECCNT)
-	add a,64
-	jr z,fi21
-	jp p,fi19
-	cp 0C0h
-	jp c,overr
-	xor a
-	jr fi21
-fi19:	ld (DAC),a
-	call decrou
-	pop af
-	push af
-	call c,negfn8
-; Its type
-	ld a,(DECCNT+1)
-	or a
-	jr nz,fi22
-	ld a,d
-	cp 7
-	ld a,8
-	jr nc,fi23
-	ld a,c
-	inc a
-	ld a,4
-	jr nz,fi23
-	call whole
-	ld a,4
-	jr c,fi23
-	jr fi24
-fi21:	ld hl,0
-fi24:	call makint
-	jr fi25
-fi22:	cp 2
-	jr z,fi26
-fi23:	push af
-	call dbltyp
-	pop af
-	cp 4
-	call z,frcsng
-	jr fi25
-fi26:	call dbltyp
-	call frcint
-fi25:	pop af
+	call fintype
 	pop bc
 	pop de
 	pop hl

@@ -3153,7 +3153,7 @@ usr1:	ld (hl),fcerr and 0FFh
 	ld hl,font
 	ld (CGPNT+1),hl
 	if MSX2
-	call cold2
+cold2c:	call cold2
 	endif
 	call initio
 	call inifnk

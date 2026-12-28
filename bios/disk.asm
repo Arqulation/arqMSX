@@ -190,6 +190,9 @@ functions:
 	include "diskboot.asm"
 	include "diskfile.asm"
 	include "diskcon.asm"
+	if TURBO
+	include "diskpcm.asm"
+	endif
 	ds 7900h-$,0FFh
 ; This is where the first one has it too: a game has half of the call to it as its own for a moment, and an interrupt then
 ; goes to 008Fh, which does no harm, for the 00h
@@ -213,5 +216,9 @@ tk2:	ld hl,MOTOR
 	call z,motoroff
 tk3:	pop af
 	jp OLDTIM
+	if TURBO
+	ds 7FF0h-$,0FFh		; (the drive's registers are behind these)
+	else
 	ds 7FF8h-$,0FFh
-	ds 8,0FFh
+	endif
+	ds 8000h-$,0FFh

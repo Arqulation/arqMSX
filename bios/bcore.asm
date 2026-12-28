@@ -496,6 +496,8 @@ isalpha:
 
 	chunk
 ; DE the number at HL, after & and its base's letter in A
+basedn:	call spaces		; (behind the &)
+	call upper
 based:	cp 'H'
 	ld b,4
 	jr z,bs1
@@ -504,8 +506,7 @@ based:	cp 'H'
 	jr z,bs1
 	ld b,3
 	cp 'O'
-	jr z,bs1
-	dec hl			; (& alone is octal)
+	jp nz,synerr
 bs1:	inc hl
 	ld de,0
 bs2:	ld a,(hl)

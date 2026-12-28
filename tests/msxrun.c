@@ -359,8 +359,8 @@ int main(int argc, char** argv) {
 	size_t subSize = 0;
 	uint8_t* const sub = getenv("SUB") ? readFile(getenv("SUB"), &subSize) : NULL;
 	if (getenv("TURBO")) {
-		// (The first argument is then its firmware)
-		if (!msxSetTurbo(&msx, bios, size)) {
+		// (The first argument is then its firmware, or - for the open one)
+		if (!(strcmp(argv[1], "-") ? msxSetTurbo(&msx, bios, size) : msxSetOpenTurbo(&msx))) {
 			fprintf(stderr, "no turbo R firmware\n");
 			return 1;
 		}

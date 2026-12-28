@@ -44,13 +44,16 @@ python3 font.py japanese > "$to/letters.asm"
 python3 ../tools/z80asm.py "$to/letters.asm" "$to/letters.bin"
 python3 ../tools/z80asm.py keysj.asm "$to/keys.bin"
 python3 ../tools/z80asm.py sub.asm "$to/open2sub.rom" MSX2=1
-python3 ../tools/z80asm.py disk.asm "$to/opendisk.rom"
+python3 ../tools/z80asm.py disk.asm "$to/opendisk.rom" TURBO=0
+python3 ../tools/z80asm.py disk.asm "$to/openturbodisk.rom" TURBO=1
+grep -v @ "$to/open2.sym" | sed -E 's/equ ([A-F])/equ 0\1/' > open2.equ
+PATCHES="$to/turbo.dat" python3 ../tools/z80asm.py turbo.asm "$to/turbo.bin"
 python3 ../tools/z80asm.py music.asm "$to/openmusic.rom"
 python3 ../tools/z80asm.py arabic.asm "$to/openarabic.rom"
 python3 - "$to" > ../src/msx/openbios.inc <<'P'
 import sys
 print("// Made by bios/build.sh")
-for name, rom, size in ("openBios", "open1", 0xC000), ("openBios2", "open2", 0xC000), ("openSub", "open2sub", 0x4000), ("openDisk", "opendisk", 0x4000), ("openMusic", "openmusic", 0x4000), ("openArabic", "openarabic", 0x4000):
+for name, rom, size in ("openBios", "open1", 0xC000), ("openBios2", "open2", 0xC000), ("openSub", "open2sub", 0x4000), ("openDisk", "opendisk", 0x4000), ("openMusic", "openmusic", 0x4000), ("openArabic", "openarabic", 0x4000), ("openTurboDisk", "openturbodisk", 0x4000):
     data = open(f"{sys.argv[1]}/{rom}.rom", "rb").read()
     assert len(data) == size
     data = data.rstrip(b"\xff")
@@ -58,6 +61,12 @@ for name, rom, size in ("openBios", "open1", 0xC000), ("openBios2", "open2", 0xC
     for i in range(0, len(data), 32):
         print("\t" + ",".join(str(b) for b in data[i:i + 32]) + ",")
     print("};")
+# What's different in a turbo R's main ROM: an address and a byte
+data = open(f"{sys.argv[1]}/turbo.dat", "rb").read()
+print(f"static const uint16_t openTurbo[][2] = {{")
+for i in range(0, len(data), 48):
+    print("\t" + ",".join("{%d,%d}" % (data[j] + 256 * data[j + 1], data[j + 2]) for j in range(i, min(i + 48, len(data)), 3)) + ",")
+print("};")
 # What a Japanese MSX's has in their place
 for name, rom, size in ("openLetters", "letters", 2048), ("openKeys", "keys", 288):
     data = open(f"{sys.argv[1]}/{rom}.bin", "rb").read()[:size]
@@ -70,5 +79,5 @@ at = [int(line.split()[2].rstrip("Hh"), 16) for n in (1, 2) for line in open(f"{
 assert len(at) == 2
 print(f"enum {{ OPEN_KEYS = {at[0]}, OPEN_KEYS2 = {at[1]} }};")
 P
-rm "$to/letters.asm" "$to/letters.bin" "$to/keys.bin" "$to/open1.sym" "$to/open2.sym"
+rm open2.equ "$to/turbo.dat" "$to/turbo.bin" "$to/letters.asm" "$to/letters.bin" "$to/keys.bin" "$to/open1.sym" "$to/open2.sym"
 [ -n "$1" ] || rm -r "$to"

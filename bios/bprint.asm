@@ -16,6 +16,8 @@ crlf:	ld a,13
 	ret
 ; A new line, unless it is one
 freshline:
+	call isflio
+	ret nz
 	call outcol
 	or a
 	ret z
@@ -56,7 +58,19 @@ ph3:	inc b
 ; A the column that what's printed is at, from 0
 outcol:	call isflio
 	jr z,oc5
-	ld a,0			; (nobody knows for a file: a comma is always 14 spaces there, and TAB all of its own)
+	push hl			; (nobody knows for a file: one on a disk is always at 95, others at 0)
+	ld hl,(PTRFIL)
+	ld a,4
+	add a,l
+	ld l,a
+	adc a,h
+	sub l
+	ld h,a
+	ld a,(hl)
+	pop hl
+	sub 1
+	sbc a,a
+	and 95
 	ret
 oc5:	ld a,(PRTFLG)
 	or a
@@ -667,9 +681,7 @@ getitem:
 	cp '&'
 	jr nz,gi3b
 	inc hl
-	ld a,(hl)
-	call upper
-	call based
+	call basedn
 	ex de,hl
 	call makint
 	ex de,hl
@@ -799,7 +811,16 @@ rd5:	inc hl
 	pop af
 	push af
 	call getitem
-	jr c,rderr
+	jr nc,rd7
+	push hl			; (what's no number is 0, and wrong after that)
+	ld hl,0
+	call makint
+	pop hl
+rd7:	pop af
+	pop de
+	push hl
+	call assign
+	pop hl
 	call spaces
 	or a
 	jr z,rd6
@@ -808,9 +829,6 @@ rd5:	inc hl
 	cp ','
 	jr nz,rderr
 rd6:	ld (DATPTR),hl
-	pop af
-	pop de
-	call assign
 	pop hl
 	call chrgot
 	ret z

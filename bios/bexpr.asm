@@ -513,9 +513,7 @@ oc2:	ld (DAC+2),de
 	ret
 opnum1:	dec hl
 opnum:	jp fin
-opbase:	ld a,(hl)
-	call upper
-	call based
+opbase:	call basedn
 	jr oc2
 ; A string in quotes stays where it is
 strlit:	ld (DSCTMP+1),hl
@@ -781,6 +779,9 @@ fz1:	inc b
 	ld b,0
 	ldir
 	jp putstr
+VLFLG	equ PARM1+99
+VLADR	equ FBUFFR+40
+VLCHR	equ FBUFFR+42
 valfn:	call frestr
 	ld a,(hl)
 	or a
@@ -793,26 +794,32 @@ valfn:	call frestr
 	ld h,(hl)
 	ld l,a
 	push hl
-	add hl,de		; a 0 behind it for a while
-	ld d,(hl)
+	add hl,de		; a 0 behind it for a while, that an error takes away too
+	ld a,(hl)
+	ld (VLCHR),a
+	ld (VLADR),hl
 	ld (hl),0
-	ex (sp),hl
-	push de
+	ld a,h
+	ld (VLFLG),a
+	pop hl
 	ld a,(hl)
 	call spaces
 	cp '&'
 	jr nz,vl1
 	inc hl
-	ld a,(hl)
-	call upper
-	call based
+	call basedn
 	ex de,hl
 	call makint
-	jr vl2
+	jr vlback
 vl1:	call fin
-vl2:	pop de
-	pop hl
-	ld (hl),d
+vlback:	ld hl,VLFLG
+	ld a,(hl)
+	or a
+	ret z
+	ld (hl),0
+	ld hl,(VLADR)
+	ld a,(VLCHR)
+	ld (hl),a
 	ret
 vl9:	ld l,a
 	ld h,a
@@ -1108,33 +1115,6 @@ strigfn:
 sg9:	ld l,a
 	ld h,a
 	jp makint
-pdlfn:	call dacbyte
-	dec a
-	cp 12
-	jp nc,fcer
-	inc a
-	call gtpdl
-	jp fnbyte
-padfn:	call dacbyte
-	cp 20
-	jp nc,fcer
-	push af
-	if MSX2
-	call gtpad2
-	else
-	call gtpad
-	endif
-	pop bc
-	ld c,a
-	ld a,b
-	and 3			; (the places are numbers, the rest is yes or no)
-	jr z,pf1
-	cp 3
-	jr z,pf1
-	ld a,c
-	jp fnbyte
-pf1:	ld a,c
-	jr sg9
 erlfn:	push hl
 	ld hl,(ERRLIN)
 	call fnword
@@ -1170,7 +1150,7 @@ varptrfn:
 	db '('
 	cp '#'
 	jr z,vp1
-	call ptrnew
+	call ptrold
 	jr vp2
 vp1:	rst 10h
 	call getb
@@ -1222,7 +1202,8 @@ mksfn:	call frcsng
 mkdfn:	call frcdbl
 	ld a,8
 mk0:	ld hl,DAC
-mk1:	push hl
+mk1:	call ckdisk
+	push hl
 	call makestr
 	pop hl
 	ld c,a
@@ -1236,7 +1217,8 @@ cvsfn:	ld a,4
 	jr cv0b
 cvdfn:	ld a,8
 cv0b:	ld de,DAC
-cv1b:	push af
+cv1b:	call ckdisk
+	push af
 	push de
 	call frestr
 	pop de

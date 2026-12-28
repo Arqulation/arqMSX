@@ -14,7 +14,20 @@ pperiod:	call xrom
 	if MSX2
 spside: call xrom
 	dw xspside
+sprcolors: call xrom
+	dw xsprcolors
+spritecolor: call xrom
+	dw xspritecolor
 	endif
+fintype: push af			; (the program's lines are read from in there too)
+	ld a,(XSLOTS)
+	or a
+	jr z,ft1
+	pop af
+	jp xfintype
+ft1:	pop af
+	call xrom
+	dw xfintype
 spplace: call xrom
 	dw xspplace
 spattern: call xrom
@@ -64,6 +77,18 @@ baseof:	call xrom
 	dw xbaseof
 turned:	call xrom
 	dw xturned
+cystart: call xrom
+	dw xcystart
+cynext:	call xrom
+	dw xcynext
+filelen: call xrom
+	dw xfilelen
+notraps: call xrom
+	dw xnotraps
+pdlfn:	call xrom
+	dw xpdlfn
+padfn:	call xrom
+	dw xpadfn
 random:	call xrom
 	dw xrandom
 pufout:	call xrom
