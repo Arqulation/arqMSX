@@ -1159,6 +1159,14 @@ void msx2SetOpenBios(struct Msx* o, bool japanese) {
 	turboOff(o);
 }
 
+// The open BIOS's share of an Arabic MSX, in the slot of the machine's own ROM
+bool msxSetOpenArabic(struct Msx* o) {
+	static uint8_t rom[0x8000];
+	setRom(rom, sizeof(rom), openArabic, sizeof(openArabic), 0xFF);
+	o->arabic = o->cart[1].type == CART_NONE && msxInsert(o, 1, rom, sizeof(rom), CART_PLAIN);
+	return o->arabic;
+}
+
 bool msxSetKanjiBasic(struct Msx* o, const uint8_t* rom, size_t size) {
 	o->hasKanjiBasic = rom && size == sizeof(o->kanjiBasic) && rom[0] == 'A' && rom[1] == 'B';
 	if (o->hasKanjiBasic) {

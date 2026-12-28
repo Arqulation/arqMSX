@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026 Magnominus
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""font.py [japanese] > font.asm: the BIOS's characters, in the order of the international MSX's or a Japanese one's. They're drawn here: eight rows each, a
+"""font.py [japanese or arabic] > font.asm: the BIOS's characters, in the order of the international MSX's or another's. They're drawn here: eight rows each, a
 digit a row, whose five bits (0 to 9, then A to V) are its points from the left. Accents, lines and blocks are put together."""
 import sys
 
@@ -82,6 +82,11 @@ if "japanese" in sys.argv:
     font += [old[c] for c in (6, 3, 5, 4, 9)] + [drawing("0EVVVE00")] + [kana[c] for c in "をぁぃぅぇぉゃゅょっ あいうえおかきくけこさしすせそ"]
     font += [kana[c] for c in " 。「」、・ヲァィゥェォャュョッーアイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワン゛゜"]
     font += [kana[c] for c in "たちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわん "] + [old[0xFF]]
+if "arabic" in sys.argv:
+    # An Arabic MSX's, from arabic.txt: a letter's shapes, which join on the seventh row, and up to 1Fh what goes under them
+    for line in open("arabic.txt"):
+        code, *rows = line.split()
+        font[int(code, 16)] = font[int(rows[1], 16)] if rows[0] == "=" else [int(r, 16) for r in rows]
 assert len(font) == 256 and all(len(g) == 8 for g in font), len(font)
 print("; Made by font.py")
 for g in font:

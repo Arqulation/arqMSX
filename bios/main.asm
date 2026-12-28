@@ -446,6 +446,9 @@ kr3:	pop de
 	endif
 	part
 keydown:
+	call HKEYC		; (which may have another key, or none, in A)
+	cp 90
+	ret nc
 	ld e,a
 	ld d,0
 	ld a,(NEWKEY+6)
@@ -959,6 +962,9 @@ rubout:
 	ld a,' '
 	jp wrtvrm
 
+; (ESC M and L put the cursor at the line's start too)
+escm:	ld a,1
+	ld (CSRX),a
 ; Line L goes, and those under it come up
 delline:
 	call lines
@@ -997,6 +1003,8 @@ blankfrom:
 	pop hl
 	ret
 	part
+escl:	ld a,1
+	ld (CSRX),a
 ; A line comes in at L, and those under it go down
 insline:
 	call lines
@@ -1139,9 +1147,9 @@ escapes:
 	db "l"
 	dw blank
 	db "L"
-	dw insline
+	dw escl
 	db "M"
-	dw delline
+	dw escm
 	db "Y"
 	dw esbigy
 	db "A"

@@ -7,6 +7,7 @@ set -e
 cd "$(dirname "$0")"
 to=${1:-$(mktemp -d)}
 python3 font.py > font.asm
+python3 font.py arabic > fonta.asm
 python3 bcoef.py > bcoef.asm
 python3 musictab.py > musictab.asm
 python3 ../tools/z80asm.py dosslots.asm "$to/dos1.bin" RES=0x4000 >&2
@@ -45,10 +46,11 @@ python3 ../tools/z80asm.py keysj.asm "$to/keys.bin"
 python3 ../tools/z80asm.py sub.asm "$to/open2sub.rom" MSX2=1
 python3 ../tools/z80asm.py disk.asm "$to/opendisk.rom"
 python3 ../tools/z80asm.py music.asm "$to/openmusic.rom"
+python3 ../tools/z80asm.py arabic.asm "$to/openarabic.rom"
 python3 - "$to" > ../src/msx/openbios.inc <<'P'
 import sys
 print("// Made by bios/build.sh")
-for name, rom, size in ("openBios", "open1", 0xC000), ("openBios2", "open2", 0xC000), ("openSub", "open2sub", 0x4000), ("openDisk", "opendisk", 0x4000), ("openMusic", "openmusic", 0x4000):
+for name, rom, size in ("openBios", "open1", 0xC000), ("openBios2", "open2", 0xC000), ("openSub", "open2sub", 0x4000), ("openDisk", "opendisk", 0x4000), ("openMusic", "openmusic", 0x4000), ("openArabic", "openarabic", 0x4000):
     data = open(f"{sys.argv[1]}/{rom}.rom", "rb").read()
     assert len(data) == size
     data = data.rstrip(b"\xff")

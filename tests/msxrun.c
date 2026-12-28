@@ -14,7 +14,7 @@
 //   MSX2=1          an MSX2 with the BIOS built in
 //   RAMPART=n       the part of slot 3 that MSX2's RAM is in: 0, 2 or 3
 //   CART2=file      a cartridge in slot 2
-//   ARABIC=file     an Arabic MSX's second ROM, in slot 1, with the game in slot 2
+//   ARABIC=file     an Arabic MSX's second ROM (-: the open one), in slot 1, with the game in slot 2
 //   DISKROM=file    a floppy drive, by its interface's ROM
 //   DISK=file       the disk in it
 //   TAPE=file       a cassette, started at BASIC's prompt; REALTAPE=1 plays it as long as it is
@@ -367,7 +367,9 @@ int main(int argc, char** argv) {
 			free(rom);
 		}
 	}
-	if (getenv("ARABIC")) {
+	if (getenv("ARABIC") && !strcmp(getenv("ARABIC"), "-")) {
+		msxSetOpenArabic(&msx);
+	} else if (getenv("ARABIC")) {
 		uint8_t* const rom = readFile(getenv("ARABIC"), &size);
 		msx.arabic = rom && msxInsert(&msx, 1, rom, size, CART_PLAIN);
 		free(rom);

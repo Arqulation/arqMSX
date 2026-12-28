@@ -366,6 +366,7 @@ void msxSetOpenBios(struct Msx* o, bool japanese);
 // makes the machine that kind.
 bool msx2SetBios(struct Msx*, const uint8_t* bios, size_t size, const uint8_t* sub, size_t subSize);
 void msx2SetOpenBios(struct Msx* o, bool japanese);
+bool msxSetOpenArabic(struct Msx* o);  // beside either BIOS
 // The MSX turbo R, by its firmware: all 4 MB, or 512 KB with only the machine's own ROMs where that has them (its
 // BIOS at 50000, sub-ROM at 70000 and Kanji driver after it, disk system at 60000, MSX-MUSIC at 7C000 and the option
 // ROM at 48000). It brings its floppy drive and MSX-MUSIC.

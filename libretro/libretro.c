@@ -1506,15 +1506,9 @@ static void setBiosFor(const char* path) {
 	loadMusicRom();
 	msx.music = !optionIs(environ_cb, "arq_msx_music", "disabled");
 	const char* const bios = optionValue(environ_cb, "arq_msx_bios");
-	bool const arabic = bios && !strcmp(bios, "arabic");
-	if (!msx2 && !gameOnDisk && (arabic || ((!bios || !strcmp(bios, "auto")) && !gameOnTape && msxWantsArabic(msx.cart[0].crc)))) {
-		if (loadArabic(false)) {
-			return;
-		}
-		if (logger) {
-			logger(RETRO_LOG_WARN, "arqMSX: %s an Arabic MSX, whose ROMs aren't in the system folder (MSXAR.ROM and ARAB1.ROM)\n",
-				arabic ? "the BIOS option asks for" : "this game is for");
-		}
+	bool const arabic = bios && !strcmp(bios, "arabic"), wanted = !gameOnDisk && !gameOnTape && msxWantsArabic(msx.cart[0].crc);
+	if (!msx2 && !gameOnDisk && (arabic || ((!bios || !strcmp(bios, "auto")) && wanted)) && loadArabic(false)) {
+		return;
 	}
 	bool const fromJapan = bios && !strcmp(bios, "japanese") ? true : bios && !strcmp(bios, "international") ? false :
 		(japanese(path) && !(gameOnDisk && msxWantsInternational(firstDisk))) || (!gameOnDisk && !gameOnTape && msxWantsJapanese(msx.cart[0].crc));
@@ -1523,9 +1517,9 @@ static void setBiosFor(const char* path) {
 	if (msx2) {
 		loadKanji();
 	}
-	// An Arabic MSX2 has the same ROM beside an MSX2's
-	if (msx2 && !gameOnDisk && !gameOnTape && msxWantsArabic(msx.cart[0].crc) && !loadArabic(true) && logger) {
-		logger(RETRO_LOG_WARN, "arqMSX: this game is for an Arabic MSX2, whose ROM isn't in the system folder (ARAB1.ROM or ARABIC.rom)\n");
+	// An Arabic MSX2 has the same ROM beside an MSX2's. Without one, there's the open one
+	if ((wanted || (arabic && !gameOnDisk)) && (open || !msx2 || !loadArabic(true)) && msxSetOpenArabic(&msx) && !open && logger) {
+		logger(RETRO_LOG_INFO, "arqMSX: an Arabic MSX's ROMs aren't in the system folder (MSXAR.ROM and ARAB1.ROM): arqMSX's own instead\n");
 	}
 	if (plus && !open && loadBios2(BIOS_PLUS)) {
 		msx.plus = true;
