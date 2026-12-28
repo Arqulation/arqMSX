@@ -69,8 +69,15 @@ rdsub:
 	if INRAM-1
 	include "slotwr.asm"
 	include "callf.asm"
+	if INSUB=0
+	if MSX2
+; BASIC's PAINT for the sub-ROM's 266Eh
+calpaint: ld ix,59E3h
+	endif
+	endif
 	endif
 
+calbas:	ld iy,(EXPTBL-1)
 calslt:
 	di
 	exx
@@ -245,10 +252,6 @@ newreg:
 	and d
 	or e
 	ret
-
-calbas:
-	ld iy,(EXPTBL-1)
-	jp calslt
 
 rslreg:
 	in a,(SLTSEL)

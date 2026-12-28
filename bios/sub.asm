@@ -1164,5 +1164,9 @@ clkat:
 	and 0Fh
 	out (CLKADR),a
 	ret
+	ds 266Eh-$,0FFh
+; PAINT from BC and DE, in ATRBYT's color and up to BDRATR's. It isn't in the handbook, but BASIC's compiler calls it
+	ld ix,CALPAINT
+	jp inmain
 	ds 3FFFh-$,0FFh
 	db 0FFh

@@ -48,8 +48,9 @@ python3 ../tools/third.py "$to/open2.rom" "$to/open2.sym" dvloop
 python3 font.py japanese > "$to/letters.asm"
 python3 ../tools/z80asm.py "$to/letters.asm" "$to/letters.bin"
 python3 ../tools/z80asm.py keysj.asm "$to/keys.bin"
-python3 ../tools/z80asm.py sub.asm "$to/open2sub.rom" MSX2=1 TURBO=0
-python3 ../tools/z80asm.py sub.asm "$to/openturbosub.rom" MSX2=1 TURBO=1
+paint=0x$(sed -n "s/^calpaint equ \([0-9A-Fa-f]*\)h.*/\1/p" "$to/open2.sym")
+python3 ../tools/z80asm.py sub.asm "$to/open2sub.rom" MSX2=1 TURBO=0 CALPAINT=$paint
+python3 ../tools/z80asm.py sub.asm "$to/openturbosub.rom" MSX2=1 TURBO=1 CALPAINT=$paint
 python3 ../tools/z80asm.py disk.asm "$to/opendisk.rom" TURBO=0 KERNEL2=0
 python3 ../tools/z80asm.py disk.asm "$to/openturbodisk.rom" TURBO=1 KERNEL2=0
 python3 ../tools/z80asm.py disk2.asm "$to/opendos2.rom" TURBO=1 KERNEL2=1

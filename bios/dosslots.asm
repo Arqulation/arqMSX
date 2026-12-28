@@ -4,6 +4,7 @@
 	include "work.asm"
 INRAM	equ 1
 INSUB	equ 0
+MSX2	equ 0
 	include "diskwork.asm"
 lowrd	equ 3Bh			; (dosub in diskboot.asm)
 lowwr	equ 48h

@@ -477,7 +477,6 @@ paintstt:
 	ld a,(FORCLR)
 	call colorarg1
 	ld a,(ATRBYT)
-	ld (PCOL),a
 	ld e,a
 	call chrgot
 	jr z,pa1
@@ -489,12 +488,19 @@ pa1:	ld a,e
 	pop de
 	pop bc
 	push hl
-paint1:	ld hl,(STREND)
+paint1:	ld a,(ATRBYT)
+	ld (PCOL),a
+	ld hl,(STREND)
 	ld (PTOP),hl
 	call JSCALXY
 	jp nc,fcer
 	call pnew
 	jp panext
+paintat:
+	ld a,(0FCB2h)
+	ld (PBORD),a
+	push hl
+	jr paint1
 	chunk
 circleat:
 	ld bc,(0FCB3h)
@@ -502,14 +508,6 @@ circleat:
 	ld bc,(0FCB5h)
 	ld (CY),bc
 	jp circle1
-	chunk
-paintat:
-	ld a,(ATRBYT)
-	ld (PCOL),a
-	ld a,(0FCB2h)
-	ld (PBORD),a
-	push hl
-	jp paint1
 	chunk
 panext:	ld hl,(PTOP)
 	ld de,(STREND)
