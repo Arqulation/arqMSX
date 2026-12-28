@@ -788,15 +788,15 @@ ishere:	push de
 	rst 20h
 	pop de
 	ret
-; A line from the middle to this point
+; A line from this point to the middle
 spoke:
 	if MSX2
 	call lgback		; (it's a line like LINE's, with the operation that was last given)
 	endif
-	call setxy2
+	call setxy1
 	ld bc,(CX)
 	ld de,(CY)
-	call setxy1
+	call setxy2
 	if MSX2
 	call xaline
 	xor a
