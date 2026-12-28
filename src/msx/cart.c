@@ -188,6 +188,18 @@ static bool sizeFits(enum CartType type, uint32_t size) {
 	}
 }
 
+// What a ROM built with MSXgl says it is, when its author has it say so: eight letters after the header
+static enum CartType tagged(const uint8_t* tag) {
+	static const char* const names[] = { "ROM_ASC8", "ROM_AS16", "ROM_KON4", "ROM_KON5", "ASCII16X" };
+	static const uint8_t types[] = { CART_ASCII8, CART_ASCII16, CART_KONAMI, CART_KONAMI_SCC, CART_ASCII16X };
+	for (size_t i = 0; i < sizeof(types); i++) {
+		if (!memcmp(tag, names[i], 8)) {
+			return (enum CartType) types[i];
+		}
+	}
+	return CART_NONE;
+}
+
 bool cartLoad(struct Cart* c, const uint8_t* rom, size_t size, enum CartType type) {
 	cartUnload(c);
 	if (!size || size > CART_ROM_MAX || type == CART_SOUND || type >= CART_TYPES) {
@@ -264,8 +276,8 @@ bool cartLoad(struct Cart* c, const uint8_t* rom, size_t size, enum CartType typ
 		c->type = CART_FMPAC;  // (what programs look for too)
 	} else if (c->type == CART_NONE && (size == 0x4000 || size == 0x8000) && !memcmp(rom + 0x80, "MCHFM0", 6)) {
 		c->type = CART_UNIT;  // (the same)
-	} else if (c->type == CART_NONE && size > 0x18 && !memcmp(rom + 0x10, "ASCII16X", 8)) {
-		c->type = CART_ASCII16X;  // (the board's makers ask for it there)
+	} else if (c->type == CART_NONE && size > 0x18 && tagged(rom + 0x10) != CART_NONE) {
+		c->type = tagged(rom + 0x10);  // (ASCII16-X's makers ask for theirs there)
 	} else if (c->type == CART_NONE) {
 		c->type = cartGuess(c->rom, c->fileSize, &c->start);
 		// One page that starts below its header's 4000 is there in both, its A14 not looked at
