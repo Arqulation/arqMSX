@@ -2,7 +2,7 @@
 # Copyright (c) 2026 Magnominus
 # SPDX-License-Identifier: GPL-2.0-or-later
 """page1.py ROM SYMBOLS [NAME...]: fails when something that the main ROM's entries call is in 4000h-7FFFh, where a cartridge can
-have its own ROM, but for the NAMEs, which only BASIC gets to. It doesn't see what's called by an address in a register."""
+have its own ROM, but for the NAMEs, which only BASIC gets to, and what they call. It doesn't see what's called by an address in a register."""
 import sys,re,os,bisect
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from z80dis import dis
@@ -33,6 +33,7 @@ while todo:
         if r: go=int(r[1],16)
         if go is not None:
             if 0x4000<=go<0x8000: bad.setdefault(go,p)
+            elif S.get(go) in sys.argv[3:]: pass
             elif go<0x4000 and go not in seen: seen[go]=p; todo.append((go,p))
         if t.startswith('ret') and t=='ret' or t in('reti','retn') or t.startswith('jp (') or (g and g[1] in('jp','jr') and not g[2]) : break
         if n>0x3FFF: break

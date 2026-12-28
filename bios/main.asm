@@ -3181,6 +3181,15 @@ cold2c:	call cold2
 	ei
 	halt			; a whole frame without the sprites from before: cartridges look at the video chip's status
 	halt			; to tell an MSX2
+	if MSX2			; and they start as far into one as on a real MSX: some only work when their first interrupt
+	ld bc,1735		; doesn't come right before another
+	else
+	ld bc,168
+	endif
+lateas:	dec bc
+	ld a,b
+	or c
+	jr nz,lateas
 ; Every cartridge's own start
 	call firstslot
 sl1:	ld h,40h
