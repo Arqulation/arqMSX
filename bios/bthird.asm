@@ -28,6 +28,8 @@ fintype: push af			; (the program's lines are read from in there too)
 ft1:	pop af
 	call xrom
 	dw xfintype
+spat:	call xrom
+	dw xspat
 spplace: call xrom
 	dw xspplace
 spattern: call xrom

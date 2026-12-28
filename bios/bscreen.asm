@@ -1211,6 +1211,7 @@ spritestt:
 	jr z,sr1
 	cp TSTOP
 	jr z,sr1
+	call sprscr
 	call spritenum
 	push de
 	rst 8
@@ -1256,6 +1257,10 @@ spritenum:
 	push af
 	rst 8
 	db ')'
+	if MSX2
+	pop af			; (from 64 they're behind the table when they're big)
+	push hl
+	else
 	call 8Ah
 	cp 32
 	pop bc
@@ -1265,7 +1270,15 @@ spritenum:
 	jp nc,fcer
 sn1:	push hl
 	ld a,b
+	endif
 	call 84h
+	if MSX2
+	ld a,(SCRMOD)		; (up to screen 3 there are 16 KB, over and over)
+	cp 4
+	jr nc,sn2
+	res 6,h
+sn2:
+	endif
 	ex de,hl
 	pop hl
 	jp chrgot
@@ -1292,7 +1305,12 @@ sf1:	push bc
 SPN	equ PARM1+58
 SPC	equ PARM1+59
 SPP	equ PARM1+60
+sprscr:	ld a,(SCRMOD)
+	or a
+	jp z,fcer
+	jp chrgot
 putsprite:
+	call sprscr
 	rst 10h
 	call getb
 	cp 32
@@ -1319,23 +1337,7 @@ ps1:	push bc
 	jr z,ps4
 	call coordat
 	push hl
-	ld h,b
-	ld l,c
-	ld a,(PARM1+65)
-	and 7Fh
-	bit 7,h
-	jr z,ps5
-	push de
-	ld de,32
-	add hl,de
-	pop de
-	or 80h
-ps5:	ld (PARM1+65),a
-	ld a,l
-	ld (PARM1+63),a
-	ld a,e
-	ld (PARM1+62),a
-	call spplace
+	call spat
 	pop hl
 ps4:	call argnext
 	jr z,ps8
@@ -1410,6 +1412,11 @@ vaddr:	call frmevl
 	endif
 vpeekfn:
 	call frcadr
+	if MSX2=0
+	ld a,h
+	cp 40h
+	jp nc,fcer
+	endif
 	call RVRAM
 	jp fnbyte
 pokestt:

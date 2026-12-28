@@ -96,14 +96,6 @@ chg3:	pop af
 	pop hl
 	ei
 	ret
-; A drive with a directory (see disk2wrk.asm) is one that programs don't have in their FCBs
-turdrv:	cp 25
-	jp nc,baddrv
-	cp 9
-	jr c,td1
-	add a,40h
-td1:	ld l,a
-	ret
 	ds 777h-$		; (that's all there is)
 
 	org stmotr
@@ -338,6 +330,14 @@ flhd2:	ld a,(TTYPOS)
 	or a
 	call nz,0FE7Bh		; H.FILE: whose files they are
 	xor a
+	ret
+; A drive with a directory (see disk2wrk.asm) is one that programs don't have in their FCBs
+turdrv:	cp 25
+	jp nc,baddrv
+	cp 9
+	jr c,td1
+	add a,40h
+td1:	ld l,a
 	ret
 	ds bsnote-$
 	org devices+1		; it doesn't know CAS:, nor these

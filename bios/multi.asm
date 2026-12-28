@@ -36,3 +36,18 @@ im3:	out (VDPDAT),a
 	call setmlt
 	jp shown
 	endif
+	if MSX2
+	part
+setmlt:
+	ld de,0008h
+	call setmode
+	ld hl,MLTNAM
+	ld de,tabshift
+	ld c,2
+	call onetab
+	inc hl			; (the colours' stays)
+	inc hl
+	inc c
+	inc de
+	jp st1
+	endif

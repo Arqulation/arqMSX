@@ -1160,6 +1160,11 @@ swapstt:
 	db ','
 	call getname		; (it has to be there)
 	jr c,sw2
+	ex (sp),hl		; (what type it is counts first)
+	ld a,(VALTYP)
+	cp h
+	ex (sp),hl
+	jp nz,tmerr
 	push hl
 	call findvar
 	jp c,fcer

@@ -488,6 +488,23 @@ co3:	ccf
 	pop bc
 	ret
 ; A part of a sprite just read: the one-color modes have it at once, whatever is wrong with the rest
+; (Before that: where it is, X in BC and Y in E)
+xspat:	ld h,b
+	ld l,c
+	ld a,(PARM1+65)
+	and 7Fh
+	bit 7,h
+	jr z,ps5
+	push de
+	ld de,32
+	add hl,de
+	pop de
+	or 80h
+ps5:	ld (PARM1+65),a
+	ld a,l
+	ld (PARM1+63),a
+	ld a,e
+	ld (PARM1+62),a
 xspplace:
 	if MSX2
 	ld a,(SCRMOD)

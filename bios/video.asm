@@ -163,7 +163,12 @@ sm9:	or d
 settabs:
 	ld de,tabshift
 	ld c,2
-st1:	ld a,(hl)
+st1:	call onetab
+	ld a,c
+	cp 7
+	jr nz,st1
+	ret
+onetab:	ld a,(hl)
 	inc hl
 	push hl
 	ld h,(hl)
@@ -180,9 +185,6 @@ st2:	add hl,hl
 	inc hl
 	call wrtvdp
 	inc c
-	ld a,c
-	cp 7
-	jr nz,st1
 	ret
 	part
 tabshift: db 6,10,5,9,5
@@ -196,7 +198,17 @@ settxt:
 	ld de,0010h
 	call setmode
 	ld hl,TXTNAM
+	if MSX2
+	ld de,tabshift		; (the others stay what they were, as on every MSX2)
+	ld c,2
+	call onetab
+	ld hl,TXTNAM+4
+	inc c
+	inc de
+	jr onetab
+	else
 	jr settabs
+	endif
 sett32:
 	ld de,0
 	call setmode
@@ -218,11 +230,13 @@ setgrp:
 	ld c,4
 	jp wrtvdp
 	part
+	if MSX2=0
 setmlt:
 	ld de,0008h
 	call setmode
 	ld hl,MLTNAM
 	jp settabs
+	endif
 
 ; The tables in use, from those at HL
 usetabs:

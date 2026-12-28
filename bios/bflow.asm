@@ -613,6 +613,7 @@ resumestt:
 	jp error
 rs0:	xor a
 	ld (ONEFLG),a
+	ld (ERRFLG),a		; (ERR is 0 after it)
 	call chrgot
 	jr z,rs1
 	cp 83h			; NEXT

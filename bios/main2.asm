@@ -224,5 +224,5 @@ c24:
 	ld (SCRMOD),a
 	jp iniplt
 ; Registers 8 to 23
-vdpstart: db 8,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+vdpstart: db 8,0,0,0,0,0,0,0,15,0,0,0,0,3Bh,5,0
 	endchunk

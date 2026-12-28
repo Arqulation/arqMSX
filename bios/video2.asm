@@ -291,12 +291,21 @@ plain:
 	xor a
 	ld (DPPAGE),a
 	ld (ACPAGE),a
-	ld b,a
-	ld c,10
+	ld (RG8SAV+15),a
+	ld a,(SCRMOD)
+	or a
+	jr z,pn2
+	xor a
+	ld (RG8SAV+3),a
+pn2:	ld hl,RG8SAV		; what programs changed there gets to the chip
+	ld c,8
+pn3:	ld b,(hl)
+	inc hl
 	call wrtvdp
-	ld b,0
-	ld c,11
-	call wrtvdp
+	inc c
+	ld a,c
+	cp 24
+	jr c,pn3
 	call noscroll
 	ld a,(SCRMOD)		; (a circle's shape: screens 6 and 7 have points of half the width)
 	sub 6
@@ -529,7 +538,14 @@ nm1:	push bc
 	ld c,a
 	push de
 	push hl
-	call wrtvdp
+	cp 3			; (3 and 4 stay in screens 5 to 8)
+	jr z,nm2
+	cp 4
+	scf
+	jr nz,nm3
+nm2:	ld a,(SCRMOD)
+	cp 5
+nm3:	call c,wrtvdp
 	pop hl
 	pop de
 	pop bc
@@ -832,6 +848,8 @@ ip2:	ld a,(hl)
 	push hl
 	pop hl
 	djnz ip2
+	ld a,15			; (the last one)
+	ld (RG8SAV+8),a
 	pop hl
 	ret
 	chunk 0
