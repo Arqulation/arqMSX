@@ -210,10 +210,17 @@ ld3:	call file0
 	pop hl
 	ld bc,7
 	add hl,bc
-	ld a,(hl)
-	or a
-	call m,HBINL
-	call getc
+	bit 7,(hl)
+	jr z,ld9
+	ld a,(FRFLAG)		; which takes what's on the stack: Z for MERGE, and carry when it's to run
+	xor 3
+	rrca
+	push af
+	sbc a,a
+	ld (RUNFLG),a		; (the name's been used)
+	call HBINL
+	pop af
+ld9:	call getc
 	jp c,ld8
 	inc a
 	jr nz,ldtext
