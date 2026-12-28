@@ -770,6 +770,10 @@ putc:	ld c,a
 	cp CCRT
 	ld a,c
 	jp z,0A2h
+	ld a,(SCRMOD)		; (a picture to print in)
+	cp 2
+	jp c,fcer
+	ld a,c
 	jp 8Dh
 pc3:	call bufat
 	ld (hl),c
@@ -937,7 +941,7 @@ memdo:	push hl
 	endif
 ; --- What PRINT, INPUT and the functions do with one
 	chunk
-prfile:	call fopen
+prfile:	call fopens
 	dec a
 	jp z,badnum
 	ld (PTRFIL),ix
@@ -946,7 +950,12 @@ prfile:	call fopen
 	rst 8
 	db ','
 	ret
-rdfile:	call fopen
+; One that's read or written in a row
+fopens:	call fopen
+	cp 4
+	jp z,badmode
+	ret
+rdfile:	call fopens
 	cp 2
 	jp z,badnum
 	ret
@@ -1095,7 +1104,7 @@ rl9:	ld (hl),0
 infilefn:
 	push af
 	rst 10h
-	call fopen
+	call fopens
 	cp 2
 	jp z,pastend
 	call chrgot
