@@ -75,7 +75,8 @@ grpjmp:	jp grpprt		; (what's at 008Fh is this address's upper half, and one disk
 	hole 83Bh
 	jp 0D2h
 	hole 848h
-	jp 0C3h
+	ret nz
+	jp clsany		; (0849h: programs call it to clear the screen whatever the flags are)
 	hole 84Fh
 	jp 5Fh
 	hole 85Dh
