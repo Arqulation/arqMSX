@@ -49,6 +49,7 @@ def lines(ways):  # what of up, down, left and right goes from the middle
 
 
 font = [drawing(s) for s in symbols]
+font[1:3] = [0x7C, 0x82, 0xAA, 0x82, 0xAA, 0x92, 0x7C, 0], [0x7C, 0xFE, 0xD6, 0xFE, 0xD6, 0xEE, 0x7C, 0]  # (five points are too few for a face)
 font += [points(lambda x, y: x in (3, 4) or y == 3)] + [lines(w) for w in "ulr dlr udl udr udlr ud lr rd ld ur ul".split()]
 font += [points(lambda x, y: x in (y, 7 - y)), points(lambda x, y: x == 7 - y), points(lambda x, y: x == y)]
 font += [points(lambda x, y: x == 3 or y in (3, 4))]

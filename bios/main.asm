@@ -2360,13 +2360,6 @@ ti6:	rr l
 	ld a,l
 	or a
 	ret
-tapiof:
-	push af
-	ld a,9
-	out (PPICTL),a
-	pop af
-	ei
-	ret
 	part
 
 tapoon:
@@ -3038,6 +3031,32 @@ stkehook:
 	ld bc,-2E0h
 	add hl,bc
 	jp HSTKE
+	if MSX2
+	chunk 4000h
+	else
+	part
+	endif
+; It comes back just after a frame's end: a loader may need all of the next to put its own interrupts in order, and a
+; tape's end is at the same moment of a frame each time where nothing about it is mechanical
+tapiof:
+	push af
+	push bc
+	push hl
+	ld a,9
+	out (PPICTL),a
+	ei
+	ld hl,JIFFY
+	ld bc,2000		; (a bit more than a frame, for when no interrupts come)
+	ld a,(hl)
+tof1:	cp (hl)
+	jr nz,tof2
+	dec bc
+	inc b
+	djnz tof1
+tof2:	pop hl
+	pop bc
+	pop af
+	ret
 ; Programs call the BIOS a byte or two beside an entry, and so run the end of the one before's address as code; on a real
 ; MSX that's harmless. These are at addresses where it is so here too
 	if MSX2

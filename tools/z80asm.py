@@ -4,7 +4,7 @@
 """z80asm.py IN.asm OUT [NAME=VALUE...]: a small Z80 assembler, which bios/build.sh uses. It knows equ, org, db, dw, ds, if, else,
 endif, include, rept, and phase and dephase for what's copied elsewhere before it runs, and capitals don't matter in names.
 hole N leaves everything up to address N free, and each chunk (up to the next one or endchunk) goes where there's room in the
-holes; part is a chunk below 2680h where PARTS isn't 0, and jumps between parts can be as far as they like; chunk 0 only below 4000h, chunk N only below N, and none from 8000h on; quiet N is a chunk N
+holes; part is a chunk below 2680h where PARTS isn't 0, and jumps between parts can be as far as they like; chunk 0 only below 4000h, chunk N only below N, and none from 8000h on (what stays free is filled with ret's); quiet N is a chunk N
 at an address whose two bytes are instructions that change no more than A and the flags. Without a hole in the source they stay in order."""
 import sys,re,os
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
@@ -231,6 +231,6 @@ if __name__=='__main__':
     if far: raise SystemExit('\n'.join(far))
     lo,hi=min(out),max([*out]+[h[1]-1 for h in holes])
     if packing: print('free: '+' '.join('%04x+%d'%(a,b-a) for a,b in free if b>a)+', %d in all'%sum(b-a for a,b in free))
-    open(sys.argv[2],'wb').write(bytes(out.get(a,255 if packing else 0) for a in range(lo,hi+1)))
+    open(sys.argv[2],'wb').write(bytes(out.get(a,0xC9 if packing else 0) for a in range(lo,hi+1)))
     print(os.path.basename(sys.argv[1]),'%04x-%04x'%(lo,hi))
     if os.environ.get('SYMBOLS'): open(os.environ['SYMBOLS'],'w').write(''.join('%s equ %04Xh\n'%(k,v&0xffff) for k,v in sorted(sym.items(),key=lambda t:t[1])))
