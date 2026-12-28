@@ -868,6 +868,7 @@ lliststt:
 	ld a,1
 	ld (PRTFLG),a
 liststt:
+	call 0FF89h		; (H.LIST)
 	call chrgot
 	call lines2
 	pop de			; (it doesn't go on after it)

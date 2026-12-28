@@ -4,9 +4,13 @@
 	if MSX2
 RVRAM	equ 174h
 WVRAM	equ 177h
+RVADDR	equ 16Eh
+WVADDR	equ 171h
 	else
 RVRAM	equ 4Ah
 WVRAM	equ 4Dh
+RVADDR	equ 50h
+WVADDR	equ 53h
 	endif
 JREADC	equ 11Dh
 JSETATR	equ 11Ah

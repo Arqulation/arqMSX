@@ -42,7 +42,8 @@ pk2:	pop bc
 	ret nc
 	jp fcer
 	endif
-attrfn:
+attrfn:	call 0FE1Ch		; (H.ATTR)
+
 	if MSX2=0
 setstt:
 	endif

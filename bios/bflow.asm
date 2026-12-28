@@ -240,6 +240,7 @@ endprog:
 	and l
 	inc a
 	jp z,ready		; (what was typed leaves files open)
+	call 0FEF8h		; (H.PRGE)
 	ld hl,(SAVTXT)
 	jr en1
 endstt:	ret nz

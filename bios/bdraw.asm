@@ -91,6 +91,34 @@ bigbases:
 	scf
 	ret
 	endif
+; Where a piece of a file from or for the video memory can be: DE, and HL how long. It's all that's free, or a channel's 256
+; bytes, and ends where 16 KB do
+xvbuf:	ld de,(STREND)
+	ld hl,(XSP)		; (the stack's elsewhere here)
+	ld bc,-300h
+	add hl,bc
+	or a
+	sbc hl,de
+	jr c,vb1
+	ld l,0
+	ld a,h
+	cp 2
+	jr nc,vb2
+vb1:	call bufst
+	ex de,hl
+	ld hl,256
+vb2:	push de
+	push hl
+	ld de,(FRBEG)
+	ld a,d
+	and 3Fh
+	ld d,a
+	ld hl,4000h
+	or a
+	sbc hl,de
+	pop bc
+	pop de
+	jp lesser
 ; DRAW's way BC and DE, times the scale and turned: where it ends
 xturned:	ld h,d
 	ld l,e

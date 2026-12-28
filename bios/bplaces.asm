@@ -128,7 +128,8 @@ fcerr:	jp fcer
 	jp readstt
 	endif
 	hole 4C64h
-frmevl:	jp frmev0
+	jp kfrmevl
+frmevl	equ frmev0
 	hole 4D86h		; compilers' programs call what's in page 0 by way of this
 	jp (hl)
 	hole 4EF8h
@@ -144,7 +145,7 @@ frmevl:	jp frmev0
 	jp widthstt
 	endif
 	hole 521Ch
-getbyt:	jp getb
+getbyt:	jp kgetbyt
 	if MSX2=0
 	hole 5229h
 	jp lliststt
@@ -162,7 +163,8 @@ getbyt:	jp getb
 	jp pokestt
 	endif
 	hole 542Fh
-frmqnt:	jp frmqn0
+	jp kfrmqnt
+frmqnt	equ frmqn0
 	if MSX2=0
 	hole 5468h
 	jp renumstt
@@ -211,11 +213,9 @@ frmqnt:	jp frmqn0
 	endif
 ; HL at its name: DE where what it holds is, and VALTYP. HL behind it. It's made when it isn't there
 	hole 5EA4h
-ptrget:	xor a
-	ld (DIMFLG),a
-	jp ptrnew
+	jp kptrget
 	hole 5F5Dh
-	jp ptrget
+	jp kptrget
 	if MSX2=0
 	hole 6286h
 	jp new
@@ -419,3 +419,31 @@ playplace:		; (the table's too: compilers' programs go where it says, and with t
 	hole 7FD9h
 	ret
 	endif
+; Programs in machine code that call these have something in IX, and count on it afterwards
+	chunk
+kptrget:
+	push ix
+	push iy
+	call ptrget
+	jr kback
+kfrmevl:
+	push ix
+	push iy
+	call frmevl
+	jr kback
+kfrmqnt:
+	push ix
+	push iy
+	call frmqnt
+	jr kback
+kgetbyt:
+	push ix
+	push iy
+	call getb
+kback:	pop iy
+	pop ix
+	ret
+	chunk
+ptrget:	xor a
+	ld (DIMFLG),a
+	jp ptrnew

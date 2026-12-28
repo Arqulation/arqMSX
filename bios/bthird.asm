@@ -42,6 +42,8 @@ notelen: call xrom
 	dw xnotelen
 packet:	call xrom
 	dw xpacket
+vbuf:	call xrom
+	dw xvbuf
 vdpof:	call xrom
 	dw xvdpof
 baseof:	call xrom

@@ -413,38 +413,34 @@ bs2:	ld (FRFLAG),a
 	jp savedone
 bsfull:	jp diskfull
 bs3:	ld hl,(FRBEG)
-bs4:	call bufst		; from the video memory, 256 at a time
-	ex de,hl
+bs4:	ld hl,(FREND)		; from the video memory
 	ld bc,(FRBEG)
-	ld hl,(FREND)
 	or a
 	sbc hl,bc
 	jp c,savedone
-	ld a,h
-	or a
-	ld hl,256
-	jr nz,bs5
-	ld a,(FREND)
-	sub c
-	ld l,a
-	ld h,0
 	inc hl
-bs5:	push hl
-	push de
-	ld a,l			; (0 for 256)
-	ld h,b
-	ld l,c
-	ld b,a
-bs6:	push bc
-	call RVRAM
-	pop bc
-	ld (de),a
-	inc de
-	inc hl
-	djnz bs6
-	ld (FRBEG),hl
 	ld a,h
 	or l
+	jr nz,bs5
+	dec hl			; (all 64 KB: the last byte's on its own)
+bs5:	push hl
+	call vbuf
+	pop bc
+	call lesser
+	push hl
+	push de
+	ld hl,(FRBEG)
+	call RVADDR
+	pop hl
+	pop de
+	push de
+	push hl
+	call vcount
+bs6:	ini
+	jp nz,bs6
+	dec a
+	jr nz,bs6
+	call vnext
 	pop de
 	pop hl
 	push af
@@ -588,9 +584,7 @@ bo1:	push bc
 	ret
 bl4:	call howmuch2		; to the video memory: HL is how much is left
 bl5:	push hl
-	call bufst
-	ex de,hl
-	ld hl,256
+	call vbuf
 	push de
 	call dread
 	pop de
@@ -599,26 +593,13 @@ bl5:	push hl
 	pop bc
 	jp z,blend
 	ld a,b			; (not more than there is)
-	or a
-	jr nz,bl6
 	or c
 	jp z,blend
-	ld a,h
-	or a
-	jr nz,bl7
-	ld a,c
-	cp l
-	jr nc,bl6
-bl7:	ld h,0
-	ld l,c
-bl6:	push bc
-	push hl
-	ld a,l
-	ld hl,(FRBEG)
-	ex de,hl
-	ld b,a
-bl8:	ex de,hl
 	push bc
+	call lesser
+	push hl
+	push de
+	ld hl,(FRBEG)
 	if MSX2
 	ld a,(SCRMOD)		; 16 KB that go round, or all of it
 	cp 4
@@ -628,31 +609,54 @@ bl8:	ex de,hl
 	jr nz,bl9
 	res 7,h
 	res 6,h
+bl9:
 	endif
-bl9:	ld a,(de)
-	call WVRAM
-	pop bc
-	inc de
-	inc hl
-	ex de,hl
-	if MSX2
-	ld a,d
-	or e
-	jr z,blwrap
-	endif
-	djnz bl8
-	ld (FRBEG),de
-	pop de
+	call WVADDR
 	pop hl
+	pop de
+	push de
+	call vcount
+bl8:	outi
+	jp nz,bl8
+	dec a
+	jr nz,bl8
+	pop de
+	call vnext
+	pop hl
+	if MSX2
+	jp z,blend		; (it went round)
+	endif
 	or a
 	sbc hl,de
 	jp z,blend
 	jr bl5
-	if MSX2
-blwrap:	pop de
+	chunk
+; The lesser of HL and BC in HL
+lesser:	or a
+	push hl
+	sbc hl,bc
 	pop hl
-	jp blend
-	endif
+	ret c
+	ld h,b
+	ld l,c
+	ret
+	chunk
+; DE bytes for INI and OUTI: B and A
+vcount:	ld a,d
+	ld b,e
+	ld c,VDPDAT
+	inc b
+	dec b
+	ret z
+	inc a
+	ret
+; DE further on in the video memory, Z when that's round
+vnext:	ld hl,(FRBEG)
+	add hl,de
+	ld (FRBEG),hl
+	ld a,h
+	or l
+	ret
 bltape:	inc a
 	jp nz,badmode
 	ld a,(FRFLAG)
