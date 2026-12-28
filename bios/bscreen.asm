@@ -798,7 +798,7 @@ sc00:	call isplus
 	ld ix,0227h
 	call nc,extrom
 	jp c,fcer
-sc01:
+sc01:	call iniplt		; the standard colours, too
 	else
 	call 5Fh
 	endif
@@ -1001,6 +1001,7 @@ wd2:	push hl
 	ld a,0
 	jr z,wd3
 	call 5Fh
+	call iniplt
 	jr wd4
 	endif
 wd3:	ld a,12			; the text goes, the characters' shapes and colours stay (and a cursor shows again)

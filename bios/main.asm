@@ -1291,7 +1291,12 @@ totext:
 	cp 2
 	ret c
 	ld a,(OLDSCR)
+	if MSX2
+	call chgmod
+	jp iniplt		; (with the standard colours)
+	else
 	jp chgmod
+	endif
 
 ; --- The function keys
 

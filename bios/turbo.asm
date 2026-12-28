@@ -96,6 +96,15 @@ chg3:	pop af
 	pop hl
 	ei
 	ret
+; A drive with a directory (see disk2wrk.asm) is one that programs don't have in their FCBs
+turdrv:	cp 25
+	jp nc,baddrv
+	cp 9
+	jr c,td1
+	add a,40h
+td1:	ld l,a
+	ret
+	ds 777h-$		; (that's all there is)
 
 	org stmotr
 getcpu:	ld a,6
@@ -300,23 +309,10 @@ fondk2:	ld a,0FDh
 nmsec2:	ld a,0FCh
 	ld (FRDEV),a
 	jp fnamed
-flhd2:	ld a,(TTYPOS)
-	or a
-	call nz,crlf
-	ld a,(0F313h)
-	or a
-	call nz,0FE7Bh		; H.FILE: whose files they are
-	xor a
-	ret
+	ds scalxy-$		; (and here)
+; There's no tape: BLOAD and BSAVE stop with an error before what these have the place of
+	org blnotr
 ; The disk's ROM for BASIC's third part: with the RAM back in page 2, for MSX-DOS 2 has its own there. HL is lost then
-; A drive with a directory (see disk2wrk.asm) is one that programs don't have in their FCBs
-turdrv:	cp 25
-	jp nc,baddrv
-	cp 9
-	jr c,td1
-	add a,40h
-td1:	ld l,a
-	ret
 bdost:	ld a,(XSLOTS)
 	or a
 	jp z,BDOSF
@@ -333,6 +329,25 @@ bdost:	ld a,(XSLOTS)
 	ei
 	pop af
 	ret
+	ds blnote-$
+	org bsnotr
+flhd2:	ld a,(TTYPOS)
+	or a
+	call nz,crlf
+	ld a,(0F313h)
+	or a
+	call nz,0FE7Bh		; H.FILE: whose files they are
+	xor a
+	ret
+	ds bsnote-$
+	org devices+1		; it doesn't know CAS:, nor these
+	db 1
+	org csavestt
+	jp synerr
+	org cloadstt
+	jp synerr
+	org motorstt
+	jp synerr
 	org bdos1
 	call bdost
 	org drvmax
@@ -346,6 +361,5 @@ bdost:	ld a,(XSLOTS)
 	call nmsec2
 	org flhead
 	call flhd2
-	org scalxy		; (behind it when it's too long)
 	org cold2c
 	call tcold

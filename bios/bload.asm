@@ -480,6 +480,7 @@ bstape:	inc a
 	call tapname
 	xor a
 	call ctapon
+bsnotr:
 	ld hl,FRHEAD+1
 	ld b,6
 bs7:	ld a,(hl)
@@ -499,6 +500,7 @@ bs8:	ld a,(hl)
 	jr nz,bs8
 	pop hl
 	jp XTAPOOF
+bsnote:
 ; DE where it starts and HL how much it is
 howmuch:
 	ld de,(FRBEG)
@@ -687,6 +689,7 @@ bltape:	inc a
 	ld a,0D0h
 	call tapfind
 	call ctapin
+blnotr:				; (a turbo R doesn't come here, nor at bsnotr: turbo.asm has something there)
 	ld hl,FRHEAD+1
 	ld b,6
 bt1:	call ctapi
@@ -708,6 +711,7 @@ bt2:	call ctapi
 	jr nz,bt2
 	call XTAPIOF
 	jp blend
+blnote:
 
 ; --- Records
 	chunk

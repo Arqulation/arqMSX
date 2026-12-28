@@ -2,3 +2,5 @@
 c 3600
 expect [D000] == 19
 expect [D001] == 1
+-- Changing the screen puts the standard colours back, on an MSX2
+expect [D002] == 4D
