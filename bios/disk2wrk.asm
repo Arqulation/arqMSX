@@ -4,10 +4,11 @@ D2SIZE	equ 4D3h
 D2A0	equ 0EB97h-D2SIZE
 MAPVAR	equ D2A0		; the mapper's: its slot, how many segments, free ones, the system's and the programs'
 MAPJMP	equ D2A0+16		; ALL_SEG and so on
-MAPCOD	equ D2A0+64
-SEGTAB	equ D2A0+1D0h		; whose each segment is: 0 nobody's, FFh the system's, else a process's and 1
+MAPCOD	equ HREC+288
+SEGTAB	equ MAPCOD+190h		; whose each segment is: 0 nobody's, FFh the system's, else a process's and 1
 SEGMAX	equ 64
-D2V	equ SEGTAB+SEGMAX
+D2V	equ D2A0+64
+D2W	equ D2V+104
 P0SEG	equ D2V			; what's in each page, as the mapper's routines were told
 P1SEG	equ D2V+1
 P2SEG	equ D2V+2
@@ -53,7 +54,8 @@ HZERO	equ D2V+96
 HFIL2	equ D2V+100		; 64 less the file that may be open, else 0
 NEWNUM	equ D2V+101		; where a file went that was moved
 NEWDIR	equ D2V+102
-HREC	equ D2V+104		; an open file
+; E780h: a function's own, that nobody needs after it. There's a game that has 256 bytes there, with its music from an interrupt
+HREC	equ D2A0+0BCh		; an open file
 HREF	equ HREC		; how many handles
 HMODE	equ HREC+1		; bit 0 not to write, 1 not to read, 2 a child has it too
 HDEV	equ HREC+2		; 0, or 80h and, less 1, a device
@@ -64,21 +66,21 @@ HATTR	equ HREC+45
 FIBB	equ HREC+64		; a file's block, as it's made or was given
 PBUF	equ FIBB+64		; a path
 WPATH	equ PBUF+80		; the whole path of what was found
-REDCH	equ WPATH+80		; a letter from or to a file, and the column that such are in
-REDCOL	equ WPATH+81
-REDRES	equ WPATH+82		; not 0: HL is made from A and B
-SEGSAV	equ WPATH+83
+REDCH	equ D2W+0		; a letter from or to a file, and the column that such are in
+REDCOL	equ D2W+1
+REDRES	equ D2W+2		; not 0: HL is made from A and B
+SEGSAV	equ D2W+3
 ; Directories that BASIC's names say. A drive in an FCB is one of these with 48h or 50h added
-FSLOT	equ WPATH+84		; which one: 0 none
-FNSLOT	equ WPATH+85		; the search's
-DIRO	equ WPATH+86		; their first clusters
-DIRNEW	equ WPATH+90		; the one that was used last, 0 or 1
-NMAT	equ WPATH+91		; the name as BASIC has it, how long it is, what it's for, and its last item
-NMLEN	equ WPATH+93
-NMFOR	equ WPATH+94
-NMITEM	equ WPATH+95
-NMLAST	equ WPATH+97		; and the drive of the last one with a directory
-D2VEND	equ WPATH+98
+FSLOT	equ D2W+4		; which one: 0 none
+FNSLOT	equ D2W+5		; the search's
+DIRO	equ D2W+6		; their first clusters
+DIRNEW	equ D2W+10		; the one that was used last, 0 or 1
+NMAT	equ D2W+11		; the name as BASIC has it, how long it is, what it's for, and its last item
+NMLEN	equ D2W+13
+NMFOR	equ D2W+14
+NMITEM	equ D2W+15
+NMLAST	equ D2W+17		; and the drive of the last one with a directory
+D2VEND	equ SEGTAB+SEGMAX
 STACK2	equ 0EB97h		; (down to D2VEND)
 ; In the segment
 SFATA	equ 8000h

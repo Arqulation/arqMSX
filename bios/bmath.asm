@@ -933,24 +933,6 @@ fcomp:	ld (ARG),bc
 
 ; --- Without what's behind the point
 	chunk
-fixer:	call getypr
-	ret m
-	jp z,tmerr
-	call frcdbl
-	jp cutoff
-intfn:	call getypr
-	ret m
-	jp z,tmerr
-	call frcdbl
-	ld a,(DAC)
-	push af
-	call cutoff
-	pop bc
-	ret z
-	bit 7,b
-	ret z
-	call one2arg
-	jp decsub
 one2arg:
 	ld hl,done
 	jp mam

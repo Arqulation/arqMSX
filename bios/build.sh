@@ -27,12 +27,12 @@ while i < size:
 		at = i
 		i += 1
 	i += 1
-jumps, i = [], size + 4
+jumps, i = [], size + 8
 while a[i]:
 	v = word(a, i + 1) - 0x4000
 	jumps += [a[i], v & 255, v >> 8]
 	i += 3
-print(f"DOSRLN	equ {size}\nDOSRSL	equ {last}\ndosrm:")
+print(f"DOSRLN	equ {size}\nDOSRSL	equ {last}\nDOSST1	equ {word(a, size + 4)}\nDOSST2	equ {word(a, size + 6)}\ndosrm:")
 for d in out, fix + [0], jumps + [0]:
 	for i in range(0, len(d), 24):
 		print("	db " + ",".join(map(str, d[i:i + 24])))
@@ -43,6 +43,8 @@ SYMBOLS="$to/open2.sym" python3 ../tools/z80asm.py main.asm "$to/open2.rom" MSX2
 # (A cartridge's own ROM can be where BASIC is when it calls the BIOS)
 python3 ../tools/page1.py "$to/open1.rom" "$to/open1.sym" fileout basic
 python3 ../tools/page1.py "$to/open2.rom" "$to/open2.sym" fileout basic
+python3 ../tools/third.py "$to/open1.rom" "$to/open1.sym" dvloop
+python3 ../tools/third.py "$to/open2.rom" "$to/open2.sym" dvloop
 python3 font.py japanese > "$to/letters.asm"
 python3 ../tools/z80asm.py "$to/letters.asm" "$to/letters.bin"
 python3 ../tools/z80asm.py keysj.asm "$to/keys.bin"

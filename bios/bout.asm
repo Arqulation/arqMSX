@@ -904,6 +904,24 @@ xcy6:	ld a,(CYANY)
 	jp z,notfnd
 	scf
 	ret
+xfixer:	call getypr
+	ret m
+	jp z,tmerr
+	call frcdbl
+	jp xcutoff
+xintfn:	call getypr
+	ret m
+	jp z,tmerr
+	call frcdbl
+	ld a,(DAC)
+	push af
+	call xcutoff
+	pop bc
+	ret z
+	bit 7,b
+	ret z
+	call one2arg
+	jp decsub
 ; NZ when there was something, of a double DAC
 xcutoff:	ld a,(DAC)
 	or a

@@ -113,6 +113,7 @@ EXTBIO	equ 0FFCAh
 ; The buffers, from the top down
 SECBU	equ 0EF97h
 DATBU	equ 0ED97h
+INTSTK	equ 0EB97h-120
 DIRBU	equ 0EB97h
 FATA	equ 0E597h		; (with a byte before each that says it's to be written)
 FATB	equ 0DF96h

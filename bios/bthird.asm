@@ -85,8 +85,10 @@ fcbname: call xrom
 	dw xfcbname
 swapname: call xrom
 	dw xswapname
-cutoff:	call xrom
-	dw xcutoff
+fixer:	call xrom
+	dw xfixer
+intfn:	call xrom
+	dw xintfn
 cystart: call xrom
 	dw xcystart
 cynext:	call xrom

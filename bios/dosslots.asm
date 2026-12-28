@@ -24,14 +24,14 @@ dosint:	di			; (some programs come here by themselves, with interrupts on)
 	push af
 	ld hl,0
 	add hl,sp
-	ld de,RES
+dst1:	ld de,RES
 	or a
 	sbc hl,de
 	ld a,h
 	add hl,de
 	inc a			; it's in here already: another one came while a hook had them on
 	jr z,di1
-	ld sp,RES
+dst2:	ld sp,RES
 di1:	push hl
 	in a,(SLTSEL)
 	push af
@@ -78,8 +78,8 @@ subwr:	ld a,h
 rslt:
 	include "diskslot.asm"
 rend:
-; Where page 0 jumps to, after how long it is, and where the last part is
-	dw rend-RES,rslt-RES
+; Where page 0 jumps to, after how long it is, and where the last part and the interrupt's stack are
+	dw rend-RES,rslt-RES,dst1+1-RES,dst2+1-RES
 	db 0Ch
 	dw rdslt
 	db 14h

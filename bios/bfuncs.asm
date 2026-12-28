@@ -100,7 +100,7 @@ si2:	ld hl,sincoef
 	jp polyodd
 dblint:	ld a,8
 	ld (VALTYP),a
-	jp intfn
+	jp xintfn
 xarctan:	ld a,(DAC)
 	or a
 	ret z

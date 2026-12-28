@@ -428,6 +428,22 @@ bt3:	ld a,(hl)		; the words in it that are addresses, by how far one is from the
 	jr bt3
 btb:	pop de
 	push hl			; (what page 0 has is next)
+	if TURBO
+	ld a,(DOS2)
+	or a
+	jr z,bt5b
+	ld hl,DOSST1		; what's below them is the directory's buffer: the interrupt's stack is the kernel's, behind what that
+	add hl,de		; has on it when it calls a program
+	ld (hl),INTSTK and 255
+	inc hl
+	ld (hl),INTSTK>>8
+	ld hl,DOSST2
+	add hl,de
+	ld (hl),INTSTK and 255
+	inc hl
+	ld (hl),INTSTK>>8
+bt5b:
+	endif
 	push de
 	ld hl,DOSRSL		; the disks' own is there too, so that the hooks are free
 	add hl,de

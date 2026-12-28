@@ -348,6 +348,45 @@ static void tellAnswers(void) {
 	printf("\n");
 }
 
+// DISKOUT=FILE: the disk's sectors as they are at the end, 80 tracks of two sides and nine
+static void sectorsOut(struct ArqDisk* disk, const char* name) {
+	static uint8_t out[80][2][9][512];
+	for (unsigned c = 0; c < 80; ++c) {
+		for (unsigned h = 0; h < 2; ++h) {
+			const struct ArqDiskTrack* t = arqDiskTrack(disk, c, h);
+			uint32_t last = 0;
+			unsigned marks = 0, bits = 0, at = 0, sector = 0;
+			for (uint32_t i = 0; i < t->count * 2; ++i) {
+				uint32_t n = i % t->count;
+				last = last << 1 | (t->cells[n >> 3] >> (7 - (n & 7)) & 1);
+				if ((last & 0xFFFF) == 0x4489) {
+					marks = 1;
+					bits = at = 0;
+				} else if (marks && ++bits == 16) {
+					unsigned byte = 0;
+					for (unsigned b = 0; b < 8; ++b) {
+						byte |= (last >> (b * 2) & 1) << b;
+					}
+					bits = 0;
+					if (!at) {
+						marks = byte;
+					} else if (marks == 0xFE && at == 3) {
+						sector = byte;
+					} else if (marks == 0xFB && at <= 512 && sector >= 1 && sector <= 9) {
+						out[c][h][sector - 1][at - 1] = byte;
+					}
+					++at;
+				}
+			}
+		}
+	}
+	FILE* f = fopen(name, "wb");
+	if (f) {
+		fwrite(out, 1, sizeof(out), f);
+		fclose(f);
+	}
+}
+
 int main(int argc, char** argv) {
 	if (argc < 4) {
 		fprintf(stderr, "msxrun <bios.rom> <game.rom or -> <frames> [picture.ppm] [sound.raw]\n");
@@ -750,6 +789,9 @@ int main(int argc, char** argv) {
 	}
 	if (disk) {
 		printf("  disk: head at %d, %s\n", msx.d.fdc.cylinder[0], arqDiskChanged(disk) ? "written to" : "not written to");
+		if (getenv("DISKOUT")) {
+			sectorsOut(disk, getenv("DISKOUT"));
+		}
 		arqDiskClose(disk);
 	}
 	free(changes);

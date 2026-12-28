@@ -373,6 +373,20 @@ dwrite:	ld b,26h
 comadr:	rst 8
 	db ','
 	jp frmqnt
+; A disk's file has something from 8000h on, but for the video memory, and never less than a byte
+bsgood:	ld a,(FRDEV+1)
+	or a
+	ret nz
+	ld hl,(FREND)
+	ld de,(FRBEG)
+	rst 20h
+	jp c,fcerr
+	ld a,(FRFLAG)
+	or a
+	ret nz
+	or d
+	ret m
+	jp fcerr
 bsavestt:
 	call fnamed0
 	call comadr
@@ -398,6 +412,7 @@ bs2:	ld (FRFLAG),a
 	push hl
 	or a
 	call z,howmuch		; (no file when that's wrong)
+	call bsgood
 	ld a,0FEh
 	ld (FRHEAD),a
 	call file0
@@ -1106,15 +1121,15 @@ cy3:	ld ix,CYFILE
 cyend:	pop hl
 	ret
 ; A file without a buffer, with its FCB in BUF: its 9 bytes are in KBUF, where the statement can be, and are put back
-CYFILE	equ BUF+20-265
-CYKEEP	equ BUF+80
-CYNAME	equ BUF+96		; both names as they were given, the drives, and how many files are done
+CYFILE	equ BUF-265
+CYKEEP	equ BUF+37
+CYNAME	equ BUF+46		; both names as they were given, the drives, and how many files are done
 CYFROM	equ CYNAME+22
 CYTO	equ CYFROM+1
 CYDONE	equ CYTO+1
-CYFCB	equ BUF+20
-CYDMA	equ BUF+130
-CYANY	equ CYDMA+40		; not 0 once there was one
+CYFCB	equ BUF		; (all of these at its start: the third part has its stack at the end, and others' interrupts are on it)
+CYDMA	equ BUF+72
+CYANY	equ CYDONE+1		; not 0 once there was one
 
 ; DSKF(n), DSKI$(d,s) and DSKO$ d,s
 	chunk
