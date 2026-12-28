@@ -309,6 +309,14 @@ flhd2:	ld a,(TTYPOS)
 	xor a
 	ret
 ; The disk's ROM for BASIC's third part: with the RAM back in page 2, for MSX-DOS 2 has its own there. HL is lost then
+; A drive with a directory (see disk2wrk.asm) is one that programs don't have in their FCBs
+turdrv:	cp 25
+	jp nc,baddrv
+	cp 9
+	jr c,td1
+	add a,40h
+td1:	ld l,a
+	ret
 bdost:	ld a,(XSLOTS)
 	or a
 	jp z,BDOSF
@@ -327,8 +335,9 @@ bdost:	ld a,(XSLOTS)
 	ret
 	org bdos1
 	call bdost
-	org drvmax+1
-	db 25
+	org drvmax
+	call turdrv
+	ds 3,0
 	org flname
 	call nz,flnm2
 	org fondisk

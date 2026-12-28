@@ -339,7 +339,7 @@ pw1:	ld hl,HOLD
 	call pushto
 	ld hl,ARG
 	call mfm
-	call cutoff
+	call xcutoff
 	jr nz,pw5
 	call whole
 	jr c,pw5

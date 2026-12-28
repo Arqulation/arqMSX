@@ -2113,7 +2113,9 @@ psgtab:	db 'Q'
 	db 'R'
 	dw trest
 	db 0
-drumtab: db 'B'
+drumtab: db 'Y'
+	dw treg
+	db 'B'
 	dw tdrums
 	db 'S'
 	dw tdrums
@@ -2149,7 +2151,7 @@ tq:	call within
 	ld (iy+SQ),a
 	ret
 tlen:	call within
-	db 1,64,4
+	db 1,96,4
 	ld (iy+SLEN),a
 	ret
 toct:	call within
@@ -2248,8 +2250,8 @@ sa5:	call take
 	ld e,a
 	jp vol
 sa6:	call take		; the note goes on
-	call number
-	jp c,efc
+	call waitlen
+	ret z
 	call notelen
 sa7:	ld a,(iy+SNOTE)
 	inc a
@@ -2269,8 +2271,13 @@ pat:	call peek
 	cp 'W'
 	jr nz,pa1
 	call take
-	call trest
-	ret
+	call waitlen
+	ret z
+	push de
+	call flush
+	pop de
+	or a
+	jp trest1
 pa1:	cp 'V'
 	jr nz,pa2
 	call take
@@ -2294,9 +2301,22 @@ treg:	call within
 	call put
 	ei
 	ret
-preg:	call number
+preg:	call within
+	db 0,63,0FFh
 	call comma
-	jp number
+	call within
+	db 0,255,0FFh
+	ret
+; @W's length has to be there, but nothing at all behind it is no wait: Z
+waitlen: call peek
+	or a
+	ret z
+	call number
+	jp c,efc
+	ld a,d
+	or e
+	jp z,efc		; (NC and NZ from here on)
+	ret
 comma:	call getc
 	cp ','
 	ret z
@@ -2351,7 +2371,7 @@ sx:	ld a,(iy+SDEEP)
 	jp text
 trest:	call flush
 	call number
-	call notelen
+trest1:	call notelen
 	ld a,RESTEV
 	jp puthl
 tnum:	call within
@@ -2508,7 +2528,7 @@ notelen: jr c,nl1
 	ld a,e
 	or a
 	jr z,nl1
-	cp 65
+	cp 97
 	jp nc,efc
 	jr nl2
 nl1:	ld l,(iy+STUP)
@@ -2639,6 +2659,11 @@ tclose:	ld a,(iy+STUP)
 	ld (iy+STUP),0
 	ld (iy+STUP+1),0
 	call number
+	jp c,notelen
+	ld a,e			; (no more than 64 here)
+	cp 65
+	jp nc,efc
+	or a
 	jp notelen
 ; The rhythm's: which together, those with ! louder, and then their length
 tdrums:	ld bc,0

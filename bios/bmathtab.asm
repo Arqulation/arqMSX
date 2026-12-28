@@ -151,9 +151,11 @@ icomp:	jp icmp
 	hole 30BEh
 	call inpage1
 	dw fixer
+; (turbo R programs put a faster way to multiply over 314Ah to 3165h and 31A0h to 31B2h, in the RAM the ROM's been copied to)
 	hole 314Ah
 	call inpage1
 	dw umult
+	ds 3166h-$,0C9h
 	hole 3167h
 	call inpage1
 	dw isub
@@ -165,17 +167,11 @@ icomp:	jp icmp
 	push bc
 	ld b,h
 	ld c,l
-	ld hl,0
-	ld a,16
-ml1:	add hl,hl
-	sla c
-	rl b
-	jr nc,ml2
-	add hl,de
-ml2:	dec a
-	jr nz,ml1
+	call mul16
 	pop bc
 	ret
+	hole 31A0h
+	ds 31B3h-$,0C9h
 	hole 31E6h
 	call inpage1
 	dw idiv

@@ -30,6 +30,44 @@ fndfrom:
 	ccf
 	ret nc
 	jr fndfrom
+; CHRGTR as programs call it: a number in the text is one thing, and the next call goes on behind it (CONTXT says where).
+; HL stays at the number, for who works it out instead
+	chunk
+kchrgtr:
+	push de
+	call isnum
+	jr nc,kc1
+	push hl
+	ld hl,(CONTXT)
+	rst 20h
+	pop hl
+	jr nz,kc1		; (it's a byte of something else)
+	ld h,d
+	ld l,e
+	dec hl
+kc1:	rst 10h
+	push af
+	call isnum
+	jr nc,kc2
+	ld (CONTXT),de
+kc2:	pop af
+	pop de
+	ret
+; Carry when there's a number at HL, and what's behind it in DE
+isnum:	ld a,(hl)
+	cp 0Bh
+	ccf
+	ret nc
+	cp 20h
+	ret nc
+	push hl
+	push bc
+	call skiptok
+	pop bc
+	ex de,hl
+	pop hl
+	scf
+	ret
 ; Over one thing in a program, whatever its bytes: Z and nothing done at the line's end
 	chunk
 skiptok:

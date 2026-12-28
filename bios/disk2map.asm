@@ -304,6 +304,7 @@ in4:	ld (hl),a
 	ld (bi2slt),a
 	ld hl,D2A0
 	ld (DSKLOW),hl
+	ld (HIMEM),hl		; (MSXDOS2.SYS goes right below)
 	ld a,0F7h
 	ld (EXTBIO),a
 	ld a,(ROMSLT)

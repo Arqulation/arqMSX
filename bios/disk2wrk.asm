@@ -68,7 +68,7 @@ REDCH	equ WPATH+80		; a letter from or to a file, and the column that such are i
 REDCOL	equ WPATH+81
 REDRES	equ WPATH+82		; not 0: HL is made from A and B
 SEGSAV	equ WPATH+83
-; Directories that BASIC's names say. A drive in an FCB is one of these with 8 or 16 added
+; Directories that BASIC's names say. A drive in an FCB is one of these with 48h or 50h added
 FSLOT	equ WPATH+84		; which one: 0 none
 FNSLOT	equ WPATH+85		; the search's
 DIRO	equ WPATH+86		; their first clusters
@@ -89,7 +89,8 @@ SMAP	equ 9400h		; each process's 64 handles
 SFIL	equ 9600h		; the files that are open, 64 each
 SRAMD	equ 0A600h		; the RAM disk's segments
 SENV	equ 0A640h		; names and values
-SENVE	equ 0BE00h
+SENVE	equ 0BC00h
+SDATA	equ 0BC00h		; the data's sector: it's in SECBUF while something's done with it
 SLINE	equ 0BE00h		; a line that was typed for CON
 PROCS	equ 8
 DOS2	equ 0F313h		; 23h with MSX-DOS 2's kernel

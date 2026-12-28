@@ -7,8 +7,9 @@
 	chunk
 ; C letters at HL are a device's name: A which, or carry
 devfind:
-	ld a,c
-	cp 16
+	ld a,c			; (none before the : isn't one either)
+	dec a
+	cp 15
 	ccf
 	ret c
 	ld b,c

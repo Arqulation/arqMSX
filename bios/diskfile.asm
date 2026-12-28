@@ -78,10 +78,15 @@ sl2:	pop hl			; the RAM disk
 	ret
 	endif
 ; The drive of the FCB, with its disk's FAT in memory
-; The same for an FCB's: with 8 or 16 more, it's in a directory that BASIC's name had
+; The same for an FCB's: with 48h or 50h more, it's in a directory that BASIC's name had
 	if KERNEL2
 selfcb:	push af
-	and 7Fh
+	and 60h
+	cp 40h
+	jr nz,slf1
+	pop af
+	push af
+	and 1Fh
 	jr z,slf1
 	dec a
 	cp 24
@@ -106,6 +111,7 @@ selfcb:	push af
 	ld a,(iy+0)
 	ret
 slf1:	pop af
+	and 0Fh			; (no more counts: there are programs that say it with a letter)
 	jp select
 	else
 selfcb	equ select
@@ -464,8 +470,11 @@ flushb:	ld a,(BSDIRT)
 	ld a,(BSDRV)
 	call selnum
 	ret c
+	if KERNEL2
+	call dload
+	endif
 	ld de,(BSECT)
-	ld hl,(DATBUF)
+	call datat
 fl2:	ld b,1
 	ld a,1
 	jp sectors
@@ -490,16 +499,40 @@ gs1:	push de
 	pop af
 	or a
 	jr nz,gs2
-	ld hl,(DATBUF)
+	call datat
 	ld b,1
 	xor a
 	call sectors
+	if KERNEL2
+	call nc,dsave
+	endif
 gs2:	ld (BSECT),de
 	ld a,(iy+0)
 	ld (BSDRV),a
 	ret
 gs3:	pop af
+	if KERNEL2
+; The data's sector, to SECBUF and back
+dload:	push de
+	push bc
+	ld de,(SECBUF)
+	ld hl,SDATA
+	jr dsv1
+dsave:	push de
+	push bc
+	ld hl,(SECBUF)
+	ld de,SDATA
+dsv1:	ld bc,512
+	call segcpy
+	pop bc
+	pop de
+datat:	ld hl,(SECBUF)
 	ret
+	else
+	ret
+datat:	ld hl,(DATBUF)
+	ret
+	endif
 
 ; --- The directory
 
@@ -1143,6 +1176,7 @@ fn1:	ld hl,SEARCH
 	ld a,c
 	and 7
 	or b
+	or 40h
 	inc a
 	call selfcb
 	else
@@ -1868,7 +1902,8 @@ pt1:	push bc			; and how many
 	call getsect
 	pop bc
 	pop hl
-	ld de,(DATBUF)
+	ex de,hl
+	call datat
 	add hl,de
 	ld de,(PTR)
 	ld a,(WRITE)
@@ -1885,9 +1920,12 @@ pt2:	dec a
 	jr nz,pt3
 	ex de,hl
 	call copy
-	pop bc
-	jr moved
+	jr pt4
 pt3:	call clear2
+pt4:
+	if KERNEL2
+	call dsave
+	endif
 	pop bc
 moved:	ld hl,(PTR)
 	add hl,bc

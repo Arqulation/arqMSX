@@ -37,7 +37,7 @@ ready:	jp ready1
 	hole 4601h
 newstt:	jp newst0
 	hole 4666h
-	jp chrgtr
+	jp kchrgtr
 	if MSX2=0
 	hole 4718h
 	jp defstr

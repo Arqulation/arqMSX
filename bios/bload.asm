@@ -169,9 +169,11 @@ loaded:	ld a,(FRFLAG)
 loadrc:	call runc
 				; (the screen stays as it is, and so do the keys that wait: a program may have typed them)
 	jp okmain
-runit:	xor a
+runit:	ld a,80h		; (the files that were to be closed are)
 	ld (NLONLY),a
 	call runc
+	xor a
+	ld (NLONLY),a
 	jp newstt
 
 ; --- LOAD, MERGE, RUN and SAVE
@@ -279,6 +281,8 @@ ld6:	call crunch
 	call storeline
 	jr ld5
 ld7:	call unload
+	ld hl,0FFFFh		; (it's not in a line)
+	ld (CURLIN),hl
 	jp dirinf
 ld8:	call unload
 	ld a,(FRFLAG)
@@ -1019,6 +1023,7 @@ cy0:
 	ld (FRDEV),a
 	jr z,cy1
 	if MSX2
+	ld a,(hl)
 	cp ','
 	jp z,cypict
 	endif

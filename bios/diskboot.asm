@@ -389,6 +389,13 @@ bt4:	ld a,(hl)
 	ld hl,(DSKLOW)		; where they go: programs that stay in memory have what's above
 	ld de,-DOSRLN-DOSGAP
 	add hl,de
+	if TURBO
+	ld a,(DOS2)
+	or a
+	jr z,bt5a
+	ld hl,(DATBUF)		; (MSX-DOS 2 has its data in its segment, and there's room)
+bt5a:
+	endif
 	push hl
 	ex de,hl
 	ld hl,dosrm
@@ -470,8 +477,6 @@ vt2:	ld hl,dosub
 	or a
 	jr z,vt3
 	ld hl,(DSKLOW)
-	ld de,-DOSRLN-DOSGAP
-	add hl,de
 	ld (DOSTOP),hl
 	ld c,0FFh
 	call gate		; MSXDOS2.SYS isn't on it: it can still have a program of its own
@@ -750,6 +755,11 @@ nb6:	ld a,(hl)
 	jr nb8
 nb7:	pop hl
 	push hl
+	if TURBO
+	ld a,(DOS2)
+	or a
+	jr nz,nb8		; (it isn't there)
+	endif
 	ld de,DOSRSL-DOSRLN-DOSGAP	; (if not it stays right below)
 	add hl,de
 nb8:	call fcbroom

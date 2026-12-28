@@ -1516,7 +1516,8 @@ vdpstt:	call vdpnum
 	dec c			; VDP(9) on are registers 8 on
 	cp 25
 	jr c,vs1
-	cp 28
+	jr z,vs2		; (there's no 24)
+	cp 29
 	jr nc,vs3
 	push bc
 	call isplus
@@ -1524,7 +1525,7 @@ vdpstt:	call vdpnum
 	jr nc,vs1
 	jp fcer
 vs3:	sub 33
-	cp 14
+	cp 15
 	jr c,vs1
 vs2:	jp fcer
 	else

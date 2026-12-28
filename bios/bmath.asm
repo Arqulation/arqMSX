@@ -449,7 +449,7 @@ dvover:	cp 0C0h
 	jp c,overr
 	jp zerdac2
 ; --- Whole numbers
-	chunk
+	chunk 0
 umult:	push hl
 	call mul16
 	ex de,hl
@@ -937,7 +937,7 @@ fixer:	call getypr
 	ret m
 	jp z,tmerr
 	call frcdbl
-	jr cutoff
+	jp cutoff
 intfn:	call getypr
 	ret m
 	jp z,tmerr
@@ -954,51 +954,4 @@ intfn:	call getypr
 one2arg:
 	ld hl,done
 	jp mam
-; NZ when there was something, of a double DAC
-cutoff:	ld a,(DAC)
-	or a
-	ret z
-	and 7Fh
-	sub 64
-	jr c,ct2
-	jr z,ct2
-	cp 14
-	jr nc,ct3
-	ld c,a
-	ld b,0			; whether there's any
-ct1:	ld a,c
-	call digit
-	sub '0'
-	or b
-	ld b,a
-	ld a,c
-	call nodigit
-	inc c
-	ld a,c
-	cp 14
-	jr nz,ct1
-	ld a,b
-	or a
-	ret
-ct2:	xor a			; all of it is
-	ld (DAC),a
-	inc a
-	ret
-ct3:	xor a
-	ret
-nodigit:
-	push hl
-	srl a
-	push af
-	add a,(DAC+1) and 0FFh
-	ld l,a
-	ld h,DAC/256
-	pop af
-	ld a,0Fh
-	jr nc,nd5
-	ld a,0F0h
-nd5:	and (hl)
-	ld (hl),a
-	pop hl
-	ret
 done:	db 65,10h,0,0,0,0,0,0
