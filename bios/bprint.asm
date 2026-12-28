@@ -1164,7 +1164,10 @@ deletestt:
 	push bc
 	ld de,(TEMP3)
 	call fndlin
-	jr c,de2		; (HL is the one after it)
+	jr c,de2		; (the last one has to be there, when there's one said. HL is the one after it)
+	ld a,d
+	inc a
+	jp nz,fcer
 	ld h,b
 	ld l,c
 de2:	pop bc

@@ -1160,10 +1160,13 @@ void msx2SetOpenBios(struct Msx* o, bool japanese, bool plus) {
 	turboOff(o);
 }
 
-// What a turbo R's has of its own, over an MSX2's main ROM, and its drive's ROM
-void msxOpenTurbo(uint8_t* bios, uint8_t* disk) {
+// What a turbo R's has of its own, over an MSX2's main ROM and sub-ROM, and its drive's ROM
+void msxOpenTurbo(uint8_t* bios, uint8_t* disk, uint8_t* sub) {
 	for (size_t i = 0; i < sizeof(openTurbo) / sizeof(openTurbo[0]); i++) {
 		bios[openTurbo[i][0]] = (uint8_t) openTurbo[i][1];
+	}
+	for (size_t i = 0; i < sizeof(openTurboSub) / sizeof(openTurboSub[0]); i++) {
+		sub[openTurboSub[i][0]] = (uint8_t) openTurboSub[i][1];
 	}
 	memcpy(disk, openTurboDisk, sizeof(openTurboDisk));
 	memcpy(disk + 0x4000, openDos2, sizeof(openDos2));  // (its second bank is MSX-DOS 2's kernel)

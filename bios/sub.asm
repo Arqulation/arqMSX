@@ -382,10 +382,19 @@ vmover:	sbc hl,de
 vmbad:	pop hl
 	scf
 	ret
-; The first point's color, before the byte at HL is unpacked: on screen 6 it has the third's
+; The first point's color, before the byte at HL is unpacked: on screen 6 it has the third's, but on a turbo R
 vthird:	ld a,(hl)
 	bit 1,c
+	if TURBO
+	jr z,vt3
+	rlca
+	rlca
+	jr vt1
+vt3:
+	else
 	jr nz,vt2
+	ds 4,0
+	endif
 	bit 2,c
 	jr z,vt1
 	rrca

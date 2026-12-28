@@ -87,7 +87,7 @@ bool turboWrite(struct Msx*, uint16_t address, uint8_t v);
 bool turboIn(struct Msx*, uint8_t port, uint8_t* v);
 bool turboOut(struct Msx*, uint8_t port, uint8_t v);
 void turboDiskDrives(struct Msx*);
-void msxOpenTurbo(uint8_t* bios, uint8_t* disk);
+void msxOpenTurbo(uint8_t* bios, uint8_t* disk, uint8_t* sub);
 void turboDiskRun(struct Msx*, uint32_t time);
 // The same controller at Panasonic's registers (turbo.c), 0 to 3 from 7FF8
 uint8_t panasonicDiskRead(struct Msx*, int n);

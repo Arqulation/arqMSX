@@ -12,7 +12,7 @@ ns9:	djnz ns9
 	ld a,(ONGSBF)
 	or a
 	call nz,trapped
-	ld a,(INTFLG)
+ns5:	ld a,(INTFLG)
 	or a
 	call nz,stopped
 	call HNEWS
@@ -654,15 +654,16 @@ forstt:	ld a,64h
 	ld a,(VALTYP)
 	ld (FORTYP),a
 	push hl
-	ld de,(TEMP)
-	ld hl,4			; the same variable's goes, and all in it
+	call datastt3
+	ex de,hl
+	ld hl,4			; this very one goes, and all in it: another with the variable stays
 	add hl,sp
 fr1:	ld a,(hl)
 	cp 82h
 	jr nz,fr3
 	push hl
-	inc hl
-	inc hl
+	ld bc,4			; (what's behind it)
+	add hl,bc
 	ld a,(hl)
 	inc hl
 	ld h,(hl)
@@ -990,8 +991,11 @@ tr1:	ld a,(hl)
 	or 1
 	call trapon
 tr3:	pop hl
+	pop de			; (what waited for it comes a statement later)
 	rst 10h
-	ret
+	ld (SAVTXT),hl
+	ld (SAVSTK),sp
+	jp ns5
 stoptrap:
 	ld de,TRSTOP
 	jr trapset

@@ -3377,6 +3377,11 @@ slotword:
 	pop bc
 	ret
 
+	if MSX2
+	chunk 0
+turbroom: ds 113			; (a turbo R has some of its own here too)
+turbrend:
+	endif
 ; What F380 starts as
 	if MSX2=0
 	chunk 0

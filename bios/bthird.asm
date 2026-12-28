@@ -12,6 +12,10 @@ WORDB	equ PARM1+16
 pperiod:	call xrom
 	dw xpperiod
 	if MSX2
+pbytes: call xrom
+	dw xpbytes
+plines: call xrom
+	dw xplines
 setpage: call xrom
 	dw xsetpage
 spside: call xrom

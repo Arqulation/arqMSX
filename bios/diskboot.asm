@@ -655,6 +655,7 @@ statement:
 	call isproc
 	pop hl
 	jp z,pausest
+	call pcmname
 	push hl
 	call isproc
 	pop hl
@@ -689,6 +690,39 @@ stats:	dw chdrv,chdirs,mkdirs,rmdirs,ramst
 	endif
 	scf
 	ret
+	if TURBO
+; PCM PLAY and PCM REC are the names too
+pcmname: push hl
+	push de
+	ld de,PROCNM
+	ld hl,PROCNM+3
+	ld bc,pcmst
+pn1:	ld a,(bc)
+	inc bc
+	or a
+	jr z,pn2
+	ex de,hl
+	cp (hl)
+	inc hl
+	ex de,hl
+	jr z,pn1
+	jr pn4
+pn2:	ld a,(hl)
+	cp ' '
+	inc hl
+	jr z,pn2
+	dec hl
+pn3:	ld a,(hl)
+	ld (de),a
+	inc hl
+	inc de
+	or a
+	jr nz,pn3
+pn4:	pop de
+	pop hl
+	ret
+pcmst:	db "PCM",0
+	endif
 callfmt:
 	pop hl
 	push hl

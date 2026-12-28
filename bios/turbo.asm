@@ -96,6 +96,11 @@ chg3:	pop af
 	pop hl
 	ei
 	ret
+pcput:	inc ixh			; (the sign's)
+	dec ixh
+	jp m,pcp3
+	ld (hl),a
+	ret
 	ds 777h-$		; (that's all there is)
 
 	org stmotr
@@ -145,7 +150,7 @@ copy16:	out (0FEh),a
 
 ; Samples from the level a sound has (A4h) or to it, a rate's worth of the counter there after each other. A: bits 0 and 1 the
 ; rate, bit 7 the video memory; EHL or HL where, DBC or BC how many. Carry with 1 for a rate it can't do, or with 2 when STOP is
-; pressed, and then EHL is how far it came
+; pressed, and then EHL is how far it came. A 0 and a count are as many 80h (0: 256), as recording has silence with bit 2 set
 pcmply:	ld ixl,0
 	jr pc1
 pcmrec:	ld ixl,1
@@ -178,33 +183,41 @@ pc4:	ld a,ixl
 	jr z,pc5
 	ld a,0Ch
 pc5:	out (0A5h),a
-	in a,(0A4h)
-	ld iyh,a
+	xor a
+	out (0A4h),a		; (the counter's from the last level written)
+	ld iyh,a		; no resting level yet
 pcloop:	ld a,b
 	or c
 	or d
 	jr z,pcend
 	ld a,ixl
 	or a
-	jr nz,pcr
+	jp nz,pcr
 	call pcget
-	push af
-	call pctick
-	pop af
+	or a
+	ld iyh,1
+	jr nz,pcp1
+	call pcstep
+	ld a,1			; (the last one alone is one)
+	call nz,pcget
+	ld iyh,a
+	ld a,80h
+pcp1:	call pctick
 	out (0A4h),a
-pcnext:	inc hl
-	ld a,h
-	or l
-	jr nz,pc6
-	inc e
-pc6:	ld a,b
+	dec iyh
+	jr z,pcp2
+	call breakx
+	ld a,80h
+	jr nc,pcp1
+	jr pcbrk
+pcp2:	ld a,b
 	or c
-	jr nz,pc7
-	dec d
-pc7:	dec bc
+	or d
+	jr z,pcend
+pcnext:	call pcstep
 	call breakx
 	jr nc,pcloop
-	ld a,2
+pcbrk:	ld a,2
 	scf
 	jr pcstop
 pcend:	xor a
@@ -214,20 +227,22 @@ pcstop:	push af
 	pop af
 	ei
 	ret
-pctick:	ld a,iyh		; until the counter's gone on by the rate
-	add a,iyl
-	ld iyh,a
-	ld a,iyl
-	cp 4			; (4 of it are where it was)
-	jr nz,ptk2
-ptk1:	in a,(0A4h)
-	xor iyh
-	and 3
-	jr z,ptk1
-ptk2:	in a,(0A4h)
-	xor iyh
-	and 3
-	jr nz,ptk2
+; On to the next one: Z when there's none
+pcstep:	inc hl
+	ld a,h
+	or l
+	jr nz,pc6
+	inc e
+pc6:	ld a,b
+	or c
+	jr nz,pc7
+	dec d
+pc7:	dec bc
+	ld a,b
+	or c
+	or d
+	ret
+pcp3:	out (VDPDAT),a
 	ret
 pcget:	ld a,ixh
 	or a
@@ -235,34 +250,23 @@ pcget:	ld a,ixh
 	ret p
 	in a,(VDPDAT)
 	ret
-; A level is found a bit at a time, from the highest
-pcr:	call pctick
-	ld a,1Dh
-	out (0A5h),a
+; Until the counter's got to the rate: 4 of it are where it was
+pctick:	push af
+ptk1:	in a,(0A4h)
+	and 3
+	inc a
+	cp iyl
+	jr c,ptk1
+	dec a
 	push bc
-	ld bc,8000h
-pcr1:	ld a,c
-	or b
-	out (0A4h),a
-	in a,(0A5h)
-	rlca
-	jr nc,pcr2
-	ld a,c
-	or b
-	ld c,a
-pcr2:	srl b
-	jr nz,pcr1
-	ld a,0Ch
-	out (0A5h),a
-	ld a,ixh
-	or a
-	ld a,c
+	ld b,a
+ptk2:	in a,(0A4h)
+	and 3
+	cp b
+	jr z,ptk2
 	pop bc
-	jp m,pcr3
-	ld (hl),a
-	jr pcnext
-pcr3:	out (VDPDAT),a
-	jr pcnext
+	pop af
+	ret
 ; The video memory's address EHL, to read from or with 40h in A to write to
 pcadr:	push bc
 	ld c,a
@@ -302,6 +306,85 @@ nmsec2:	ld a,0FCh
 	ld (FRDEV),a
 	jp fnamed
 	ds scalxy-$		; (and here)
+	org turbroom
+; Silence is 80h, or a 0 and how long it is
+pcr:	call pcconv
+pcr1:	cp 80h
+	jr nz,pcr2
+	ld a,ixh
+	and 4
+	ld a,80h
+	jr nz,pcr3
+pcr2:	call pcput
+	jp pcnext
+pcr3:	xor a
+	call pcput
+	call pcstep
+	jp z,pcend
+	xor a
+pcr4:	inc a
+	jr z,pcr2
+	ex af,af'
+	call breakx
+	jp c,pcbrk
+	call pcconv
+	cp 80h
+	jr nz,pcr5
+	ex af,af'
+	jr pcr4
+pcr5:	ex af,af'
+	call pcput
+	call pcstep
+	jp z,pcend
+	ex af,af'
+	jr pcr1
+; A level, from the resting one, which is the first. It's found a bit at a time, from the highest
+pcconv:	push bc
+pcc1:	in a,(0A4h)		; (finding it takes about one of the counter)
+	and 3
+	inc a
+	cp iyl
+	jr c,pcc1
+	ld a,1Dh
+	out (0A5h),a
+	ld bc,8000h
+pcc2:	ld a,c
+	or b
+	out (0A4h),a
+	in a,(0A5h)
+	rlca
+	jr nc,pcc3
+	ld a,c
+	or b
+	ld c,a
+pcc3:	srl b
+	jr nz,pcc2
+	ld a,0Ch
+	out (0A5h),a
+	ld a,iyh
+	or a
+	ld a,c
+	jr nz,pcc4
+	ld iyh,a
+pcc4:	jp pcc5
+	ds turbrend-$
+	org tapiof
+pcc5:	pop bc
+	sub iyh
+	jr c,pcc6
+	add a,80h
+	ret nc
+	ld a,0FFh
+	ret
+pcc6:	add a,80h
+	jr c,pcc7
+	ld a,1
+	ret
+pcc7:	or a
+	ret nz
+	inc a
+	ret
+	ds fil14-$
 ; There's no tape: BLOAD and BSAVE stop with an error before what these have the place of
 	org blnotr
 ; The disk's ROM for BASIC's third part: with the RAM back in page 2, for MSX-DOS 2 has its own there. HL is lost then

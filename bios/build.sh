@@ -48,7 +48,8 @@ python3 ../tools/third.py "$to/open2.rom" "$to/open2.sym" dvloop
 python3 font.py japanese > "$to/letters.asm"
 python3 ../tools/z80asm.py "$to/letters.asm" "$to/letters.bin"
 python3 ../tools/z80asm.py keysj.asm "$to/keys.bin"
-python3 ../tools/z80asm.py sub.asm "$to/open2sub.rom" MSX2=1
+python3 ../tools/z80asm.py sub.asm "$to/open2sub.rom" MSX2=1 TURBO=0
+python3 ../tools/z80asm.py sub.asm "$to/openturbosub.rom" MSX2=1 TURBO=1
 python3 ../tools/z80asm.py disk.asm "$to/opendisk.rom" TURBO=0 KERNEL2=0
 python3 ../tools/z80asm.py disk.asm "$to/openturbodisk.rom" TURBO=1 KERNEL2=0
 python3 ../tools/z80asm.py disk2.asm "$to/opendos2.rom" TURBO=1 KERNEL2=1
@@ -67,12 +68,18 @@ for name, rom, size in ("openBios", "open1", 0xC000), ("openBios2", "open2", 0xC
     for i in range(0, len(data), 32):
         print("\t" + ",".join(str(b) for b in data[i:i + 32]) + ",")
     print("};")
-# What's different in a turbo R's main ROM: an address and a byte
+# What's different in a turbo R's main ROM and its sub-ROM: an address and a byte
+def changes(name, pairs):
+    print(f"static const uint16_t {name}[][2] = {{")
+    for i in range(0, len(pairs), 16):
+        print("\t" + ",".join("{%d,%d}" % p for p in pairs[i:i + 16]) + ",")
+    print("};")
 data = open(f"{sys.argv[1]}/turbo.dat", "rb").read()
-print(f"static const uint16_t openTurbo[][2] = {{")
-for i in range(0, len(data), 48):
-    print("\t" + ",".join("{%d,%d}" % (data[j] + 256 * data[j + 1], data[j + 2]) for j in range(i, min(i + 48, len(data)), 3)) + ",")
-print("};")
+changes("openTurbo", [(data[j] + 256 * data[j + 1], data[j + 2]) for j in range(0, len(data), 3)])
+a, b = (open(f"{sys.argv[1]}/{n}.rom", "rb").read() for n in ("open2sub", "openturbosub"))
+pairs = [(i, b[i]) for i in range(len(a)) if a[i] != b[i]]
+assert 0 < len(pairs) < 200
+changes("openTurboSub", pairs)
 # What a Japanese MSX's has in their place
 for name, rom, size in ("openLetters", "letters", 2048), ("openKeys", "keys", 288):
     data = open(f"{sys.argv[1]}/{rom}.bin", "rb").read()[:size]

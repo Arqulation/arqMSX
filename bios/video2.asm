@@ -145,7 +145,7 @@ sw2:	call pagebits
 	rlca
 	rlca
 	and 3
-	add a,c
+	xor c			; (what's behind a page's end is the other one of its pair)
 sw3:	di
 	out (VDPREG),a
 	ld (RG8SAV+6),a

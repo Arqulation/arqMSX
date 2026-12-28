@@ -693,7 +693,7 @@ bool msxSetOpenTurbo(struct Msx* o) {
 	msx2SetOpenBios(o, true, true);
 	memcpy(rom + ROM_BIOS, o->bios, sizeof(o->bios));
 	memcpy(rom + ROM_SUB, o->subBios, 0x4000);
-	msxOpenTurbo(rom + ROM_BIOS, rom + ROM_DISK);
+	msxOpenTurbo(rom + ROM_BIOS, rom + ROM_DISK, rom + ROM_SUB);
 	msxSetMusicRom(o, NULL, 0);
 	memcpy(rom + ROM_MUSIC, o->musicRom, 0x4000);
 	if (o->hasKanjiBasic) {

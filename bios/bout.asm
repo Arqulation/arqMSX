@@ -665,6 +665,110 @@ xi25:	pop af
 	ret
 	if MSX2
 ; Sprite SPN's 16 lines in color A
+; HL = the bytes of HL lines of the picture
+xpbytes:	ld a,h
+	or a
+	jp nz,fcer
+	ld b,l
+	ld hl,0
+	ld a,b
+	or a
+	ret z
+	ld de,(CPB+8)
+	xor a
+by1:	add hl,de
+	adc a,0
+	djnz by1
+	ld c,a
+	ld a,(SCRMOD)
+	cp 8
+	ld a,c
+	ret z			; (too many for 8 can't be)
+	ld de,1			; 2 points in a byte
+	ld b,1
+	ld a,(SCRMOD)
+	cp 6
+	jr nz,by2
+	ld e,3			; 4
+	inc b
+by2:	ld a,c
+	add hl,de
+	adc a,0
+by3:	rra
+	rr h
+	rr l
+	or a
+	djnz by3
+	ret
+
+; CPBUF and CPROWS
+xplines:	ld hl,(STREND)
+	ld (CPBUF),hl
+	ex de,hl
+	ld hl,(XSP)
+	ld bc,-600
+	add hl,bc
+	or a
+	sbc hl,de
+	jr c,ln3
+	push hl
+	ld hl,4			; four lines are always whole bytes
+	call xpbytes
+	ld a,h
+	or l
+	jp z,fcer
+	ex de,hl
+	pop hl
+	ld b,0
+ln1:	or a
+	sbc hl,de
+	jr c,ln2
+	inc b
+	ld a,b
+	cp 60
+	jr c,ln1
+ln2:	ld a,b
+	or a
+	jr z,ln3
+	add a,a
+	add a,a
+	ld (CPROWS),a
+	ret
+; There's next to no memory: BUF does, with its size in front of it (KBUF's end, and the comma behind that)
+ln3:	ld hl,BUF-4
+	ld (CPBUF),hl
+	ld c,4
+ln4:	ld b,0			; as many lines as are whole bytes: 4 always are
+	ld h,b
+	ld l,c
+	push bc
+	call xpbytes
+	pop bc
+	or a
+	jr nz,ln5
+	dec hl
+	or h
+	jr nz,ln5
+	ld a,c
+	ld (CPROWS),a
+	ret
+ln5:	srl c
+	jp z,omerr
+	ld a,(SCRMOD)
+	cp 8
+	jr nc,ln4
+	sub 6
+	ld b,1
+	jr nz,ln6
+	ld b,3
+ln6:	ld a,(CPB+8)
+	dec c
+	jr z,ln7
+	add a,a
+ln7:	inc c
+	and b
+	jr z,ln4
+	jp omerr
 ; SET PAGE, with what it's to be in CPB
 xsetpage:	ld a,(SCRMOD)
 	ld c,4

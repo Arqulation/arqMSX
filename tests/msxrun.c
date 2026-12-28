@@ -44,6 +44,7 @@
 //   PRINTED=file    keeps what goes to the printer
 //   TEXT=1          the screen's letters at the end, on screens 0 and 1
 //   LATE=n          holds the processor for n clocks of the crystal after frame 10: another moment for all that depends on one
+//   ERRS=1          BASIC's errors as they come: the frame, the number and the line
 //   STATES=1        saves and loads a state every 60 frames, through a machine filled with other bytes
 #include "msx/msx.h"
 
@@ -591,6 +592,15 @@ int main(int argc, char** argv) {
 			msx.m.clock += atoi(getenv("LATE"));
 		}
 		msxRunFrame(&msx);
+		if (getenv("ERRS")) {
+			static int before;
+			int const now = msxPeek(&msx, 0xF414) << 16 | msxPeek(&msx, 0xF6B4) << 8 | msxPeek(&msx, 0xF6B3);
+			if (now != before) {
+				printf("error %d in %d at frame %d, %d bytes free\n", now >> 16, now & 0xFFFF, frame,
+					(msxPeek(&msx, 0xF674) | msxPeek(&msx, 0xF675) << 8) - (msxPeek(&msx, 0xF6C6) | msxPeek(&msx, 0xF6C7) << 8));
+				before = now;
+			}
+		}
 		if (printed) {
 			fwrite(msx.paper, 1, (size_t) msx.paperCount, printed);
 		}

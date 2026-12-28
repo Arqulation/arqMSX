@@ -131,7 +131,12 @@ pcopt:	call pcspace
 	cp ','
 	jr nz,pcdone
 	inc hl
-	call pcspace
+	ld a,(PCMR)
+	or a
+	jr z,pcopt1
+	inc a
+	ld (PCMR),a		; (2 for the level, 3 for the pauses)
+pcopt1:	call pcspace
 	cp ','
 	jr z,pcopt
 	and 0DFh
@@ -147,12 +152,21 @@ pcopt2:	ld a,(PCMR)
 	jp z,pcsyn
 	ld ix,BBYTE
 	call 159h
+	ld a,(PCMR)
+	cp 3
 	ld a,e
-	and 15
+	jr c,pcopt3
+	jr nz,pcsynb
+	or a
+	jr z,pcopt4
+	ld a,4
+	jr pcopt4
+pcsynb:	jp pcsyn
+pcopt3:	and 15
 	add a,a
 	add a,a
 	add a,a
-	ld e,a
+pcopt4:	ld e,a
 	ld a,(PCMA)
 	or e
 	ld (PCMA),a

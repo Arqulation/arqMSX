@@ -535,7 +535,9 @@ cbaf:	ld b,2
 	ld hl,(CPLEN)
 	call dwrite
 	jp nz,diskfull
-cbdone:	call file0
+cbdone:	ld a,','
+	ld (BUFMIN),a
+	call file0
 	jp savedone
 ; The screen to the screen
 cbvv:	ld ix,191h
@@ -665,42 +667,6 @@ cbopen:	push bc
 	pop bc
 	jp openf
 
-; HL = the bytes of HL lines of the picture
-pbytes:	ld a,h
-	or a
-	jp nz,fcer
-	ld b,l
-	ld hl,0
-	ld a,b
-	or a
-	ret z
-	ld de,(CPB+8)
-	xor a
-by1:	add hl,de
-	adc a,0
-	djnz by1
-	ld c,a
-	ld a,(SCRMOD)
-	cp 8
-	ld a,c
-	ret z			; (too many for 8 can't be)
-	ld de,1			; 2 points in a byte
-	ld b,1
-	ld a,(SCRMOD)
-	cp 6
-	jr nz,by2
-	ld e,3			; 4
-	inc b
-by2:	ld a,c
-	add hl,de
-	adc a,0
-by3:	rra
-	rr h
-	rr l
-	or a
-	djnz by3
-	ret
-
 ; Between the screen and a file, a part at a time: as many lines as there's memory for, but always whole bytes
 cbfv:	ld b,1
 	call cbopen
@@ -759,6 +725,8 @@ cf2:	call cpart
 	ld (CPB+10),hl
 	push de
 	push hl
+	call pbytes		; (now: the third part's stack is where the small buffer is)
+	push hl
 	push ix
 	ld hl,(CPDY)
 	ld (CPB+2),hl
@@ -767,8 +735,7 @@ cf2:	call cpart
 	ld ix,199h
 	call cbgo
 	pop ix
-	ld hl,(CPB+10)
-	call pbytes
+	pop hl
 	ld de,(CPBUF)
 	inc de
 	inc de
@@ -810,36 +777,4 @@ cpart:	ld hl,(CPB+10)
 pt1:	ld (CPB+10),hl
 	ex de,hl
 	or 1
-	ret
-; CPBUF and CPROWS
-plines:	ld hl,(STREND)
-	ld (CPBUF),hl
-	ex de,hl
-	ld hl,-600
-	add hl,sp
-	or a
-	sbc hl,de
-	jp c,omerr
-	push hl
-	ld hl,4			; four lines are always whole bytes
-	call pbytes
-	ld a,h
-	or l
-	jp z,fcer
-	ex de,hl
-	pop hl
-	ld b,0
-ln1:	or a
-	sbc hl,de
-	jr c,ln2
-	inc b
-	ld a,b
-	cp 60
-	jr c,ln1
-ln2:	ld a,b
-	or a
-	jp z,omerr
-	add a,a
-	add a,a
-	ld (CPROWS),a
 	ret
