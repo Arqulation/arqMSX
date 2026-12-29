@@ -147,6 +147,19 @@ key 5 4
 c 12
 expect [D100] == 5
 e FDCC c9
+-- INIGRP leaves where the text is
+e C000 f3 cd 6c 00
+e C004 cd 72 00 18 fe
+set iff 0
+set sp EF00
+set pc C000
+c 60
+expect {F922} == 0
+e C004 cd 6c 00 18 fe
+set iff 0
+set sp EF00
+set pc C000
+c 60
 -- H.KYEA can put another key's number in A, or drop its return address so that the key does nothing
 e FDD1 3e 3f c9
 e FBF0 0 0

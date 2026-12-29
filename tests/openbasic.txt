@@ -13,6 +13,16 @@ key w 4
 c 12
 key return 4
 c 30
+-- H.GONE can put another statement's token in A, with the zero flag set: X clears the screen
+e 9100 fe 58 c0 3e 9f c9
+e F414 0
+e FF43 c3 00 91
+key x 4
+c 20
+key return 4
+c 60
+expect [F414] == 0
+e FF43 c9
 e 9000 e5 21 10 d0 34 e1 c9
 e D010 0
 e FDA4 c3 00 90

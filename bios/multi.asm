@@ -13,8 +13,13 @@ inimlt:
 	if MSX2
 	call setmlt
 	endif
+	if MSX2
 	ld hl,MLTNAM
 	call usetabs
+	else
+	ld hl,MLTNAM+6
+	call usespr
+	endif
 	ld hl,(MLTNAM)
 	call setwrt
 	ld de,0600h		; six times four rows of the same 32 names

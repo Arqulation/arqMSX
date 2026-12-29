@@ -329,7 +329,7 @@ usetabs:
 	ld d,(hl)
 	inc hl
 	ld (CGPBAS),de
-	ld e,(hl)
+usespr:	ld e,(hl)
 	inc hl
 	ld d,(hl)
 	inc hl
@@ -368,8 +368,13 @@ inigrp:
 	if MSX2
 	call setgrp
 	endif
+	if MSX2
 	ld hl,GRPNAM
 	call usetabs
+	else
+	ld hl,GRPNAM+6		; (where the text is stays: a line can be asked for, unseen)
+	call usespr
+	endif
 	if INSUB
 	call allnames
 	else

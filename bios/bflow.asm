@@ -35,11 +35,11 @@ ns5:	ld a,(INTFLG)
 	or a
 	call nz,trace
 gone:	rst 10h
-gone2:	call HGONE
 	ld de,newstt
 	push de
 	ret z
-gone3:	cp '_'
+gone2:	call HGONE		; (which can put another statement's token in A)
+	cp '_'
 	jp z,callstt
 	sub 81h
 	jp c,letstt
@@ -532,7 +532,7 @@ if2:	rst 10h			; behind THEN, GOTO or ELSE
 	ret z
 	call isline
 	jp z,gotostt
-	jp gone3
+	jp gone2
 if4:	ld b,1			; its ELSE: one for each IF on the way
 if5:	call skiptok
 	ret z
