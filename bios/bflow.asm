@@ -150,6 +150,14 @@ errstt:	call getb		; ERROR
 	jp error
 errgo:	call xout
 	call vlback
+	if MSX2
+	xor a			; (what the video chip's still drawing ends there)
+	di
+	out (VDPREG),a
+	ld a,80h+46
+	ei
+	out (VDPREG),a
+	endif
 	call HERRO
 	ld hl,(CURLIN)
 	ld (ERRLIN),hl

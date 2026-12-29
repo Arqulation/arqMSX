@@ -18,6 +18,8 @@ pbytes: call xrom
 	dw xpbytes
 plines: call xrom
 	dw xplines
+cspan:	call xrom
+	dw xcspan
 setpage: call xrom
 	dw xsetpage
 spside: call xrom

@@ -818,6 +818,45 @@ ln7:	inc c
 	and b
 	jr z,ln4
 	jp omerr
+; Bit A of the direction, and how far from HL's word to BC, in the word 8 on. HL is the next word
+xcspan:	push af
+	ld e,(hl)
+	inc hl
+	ld d,(hl)
+	inc hl
+	push hl
+	ld h,b
+	ld l,c
+	or a
+	sbc hl,de
+	jr nc,cspan1
+	ex de,hl
+	ld hl,0
+	or a
+	sbc hl,de
+	pop de
+	pop af
+	push de
+	ld de,PARM1+29
+	ex de,hl
+	or (hl)
+	ld (hl),a
+	ex de,hl
+	jr cspan2
+cspan1:	pop de
+	pop af
+	push de
+cspan2:	ex de,hl
+	inc de
+	pop hl
+	push hl
+	ld bc,6
+	add hl,bc
+	ld (hl),e
+	inc hl
+	ld (hl),d
+	pop hl
+	ret
 ; SET PAGE, with what it's to be in CPB
 xsetpage:	ld a,(SCRMOD)
 	ld c,4
