@@ -295,8 +295,10 @@ pnumber:
 	cp 97
 	jp nc,pfc2
 	ld hl,0
+	ld c,a			; (0 is as short as can be, whatever L says)
 	or a
-	call nz,pperiod
+	jp z,psound
+	call pperiod
 	jr pnlen
 prest:	call pnum
 	ld c,4
