@@ -172,7 +172,11 @@ crunch:
 	ld sp,(XSP)
 	ei
 	ret
+	if PARTS
+	low
+	else
 	chunk 2680h
+	endif
 ; An interrupt while BASIC's third part is there: a program's own routine can be in the RAM that it's instead of
 kin:	push bc
 	in a,(SLTSEL)

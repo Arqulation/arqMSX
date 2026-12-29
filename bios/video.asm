@@ -23,7 +23,7 @@ wrtvdp:
 	pop hl
 	ret
 	endif
-	part
+	low
 rdvdp:
 	in a,(VDPREG)
 	ret
@@ -70,7 +70,7 @@ wrtvrm:
 	pop af
 	out (VDPDAT),a
 	ret
-	part
+	low
 filvrm:
 	push af
 	call setwrt
@@ -92,7 +92,7 @@ fv2:	out (VDPDAT),a
 	dec c
 	jr nz,fv2
 	ret
-	part
+	low
 ldirmv:
 	call setrd
 	ex (sp),hl
@@ -116,7 +116,7 @@ lv1:	ld a,(de)
 	or c
 	jr nz,lv1
 	ret
-	part
+	low
 
 disscr:
 	ld a,(RG1SAV)
@@ -166,7 +166,7 @@ sm9:	or d
 	ld b,a
 	ld c,1
 	jp wrtvdp
-	part
+	low
 
 ; The five tables at HL (names, colours, patterns, sprites' attributes and patterns) to registers 2 to 6
 settabs:
@@ -195,7 +195,7 @@ st2:	add hl,hl
 	call wrtvdp
 	inc c
 	ret
-	part
+	low
 tabshift: db 6,10,5,9,5
 
 settxt:
@@ -238,7 +238,7 @@ setgrp:
 	ld b,a
 	ld c,4
 	jp wrtvdp
-	part
+	low
 	if MSX2=0
 setmlt:
 	ld de,0008h
@@ -276,7 +276,7 @@ usetabs:
 	if PARTS=0
 clsgap:	ds 777h-$		; (a turbo R has some of its own here: turbo.asm)
 	jp clsany		; three disks call this address, in the middle of the first BIOS, to clear the screen
-	part
+	low
 grpjmp:	jp grpprt		; (what's at 008Fh is this address's upper half, and one disk runs into it: 07h does nothing)
 	endif
 	endif
@@ -307,7 +307,7 @@ initxt:
 	call settxt
 	endif
 	jp shown
-	part
+	low
 init32:
 	call disscr
 	ld a,1
@@ -368,8 +368,8 @@ ig1:	out (VDPDAT),a
 	jr nz,ig1
 	djnz ig1
 	ret
-	part
 	endif
+	low
 putfont:
 	ld hl,(CGPNT+1)
 	ld de,(CGPBAS)
@@ -454,7 +454,7 @@ cl1:	ld a,(BDRCLR)
 	and 0Fh
 	endif
 	jr cl2
-	part
+	low
 cl0:	call twocolors
 cl2:	ld b,a
 	ld c,7
@@ -473,7 +473,7 @@ twocolors:
 	endif
 	or b
 	ret
-	part
+	low
 
 cls:
 	ret nz			; (as BASIC's CLS is called: Z for the end of its statement)
@@ -503,7 +503,7 @@ clsmlt:
 	ld hl,(MLTCGP)
 	ld bc,1536
 	jp filvrm
-	part
+	low
 clsgrp:
 	ld hl,(GRPCGP)
 	ld bc,6144
@@ -537,7 +537,7 @@ ct2:	ld (hl),b
 	ld hl,0101h
 	ld (CSRY),hl
 	jp fnksb
-	part
+	low
 
 clrspr:
 	if MSX2
@@ -574,7 +574,7 @@ cp2:	out (VDPDAT),a
 	out (VDPDAT),a
 	djnz cp1
 	ret
-	part
+	low
 
 calpat:
 	ld l,a
@@ -590,7 +590,7 @@ calpat:
 ca1:	ld de,(PATBAS)
 	add hl,de
 	ret
-	part
+	low
 calatr:
 	ld l,a
 	ld h,0

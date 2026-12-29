@@ -4,7 +4,7 @@
 """z80asm.py IN.asm OUT [NAME=VALUE...]: a small Z80 assembler, which bios/build.sh uses. It knows equ, org, db, dw, ds, if, else,
 endif, include, rept, and phase and dephase for what's copied elsewhere before it runs, and capitals don't matter in names.
 hole N leaves everything up to address N free, and each chunk (up to the next one or endchunk) goes where there's room in the
-holes; part is a chunk below 2680h where PARTS isn't 0, and jumps between parts can be as far as they like; chunk 0 only below 4000h, chunk N only below N, and none from 8000h on (what stays free is filled with ret's); quiet N is a chunk N
+holes; part is a chunk below 2680h where PARTS isn't 0, and low one below 1780h (see lowcheck.py), and jumps between parts can be as far as they like; chunk 0 only below 4000h, chunk N only below N, and none from 8000h on (what stays free is filled with ret's); quiet N is a chunk N
 at an address whose two bytes are instructions that change no more than A and the flags. Without a hole in the source they stay in order."""
 import sys,re,os
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
@@ -138,9 +138,9 @@ if __name__=='__main__':
                 to=ev(arg,pc,last)
                 if last and to<pc: raise SystemExit('%s: %04x is %d too far for %s'%(f,pc,pc-to,l))
                 holes.append((pc,to)); pc=to; return
-            if op=='part':
+            if op in('part','low'):
                 if not sym.get('parts'): return
-                op,arg='chunk','2680h'
+                op,arg='chunk','2680h' if op=='part' else '1780h'
             if op in('chunk','quiet','endchunk'):
                 if not packing: return
                 if main is None: main=pc

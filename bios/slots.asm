@@ -47,8 +47,8 @@ rdmain:	push ix
 rdmain1:
 	pop ix
 	ret
-	part
 	endif
+	low
 rdlow:
 	call RDPRIM
 	ld a,e
@@ -64,10 +64,11 @@ rdsub:
 	pop hl
 	ld a,b
 	ret
-	part
+	low
 
 	if INRAM-1
 	include "slotwr.asm"
+	low
 	include "callf.asm"
 	if INSUB=0
 	if MSX2
@@ -76,6 +77,7 @@ calpaint: ld ix,59E3h
 	endif
 	endif
 	endif
+	low
 
 calbas:	ld iy,(EXPTBL-1)
 calslt:
@@ -152,7 +154,7 @@ enapri:
 	jr c,enalow
 	out (SLTSEL),a
 	ret
-	part
+	low
 enalow:
 	ex af,af'
 	ld a,b
@@ -184,7 +186,7 @@ slbits:
 	ld e,a
 	pop hl
 	ret
-	part
+	low
 masks:	db 3,0Ch,30h,0C0h
 fours:	db 0,55h,0AAh,0FFh
 
@@ -207,7 +209,7 @@ subput:
 	pop hl
 	pop de
 	ret
-	part
+	low
 
 ; The secondary slot of B, for the part C of the register. HL is what subput takes to put it back
 subset:
@@ -242,7 +244,7 @@ subset:
 	call subput
 	ld l,b
 	ret
-	part
+	low
 ; D the slot register, A as it is with E's slot in the part C
 newreg:
 	in a,(SLTSEL)

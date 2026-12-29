@@ -142,6 +142,10 @@ icomp:	jp icmp
 	hole 2F8Ah
 	call inpage1
 	dw frcint
+; HL as a whole number: programs' own routines end with it, for what USR gives
+	hole 2F99h
+	call inpage1
+	dw makint
 	hole 2FB2h
 	call inpage1
 	dw frcsng

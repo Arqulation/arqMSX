@@ -52,6 +52,8 @@ What the books leave open was settled by looking at a real one from the outside:
 same registers and memory, and what came back compared. Some cartridges rely on more than the entries, and what they do
 showed what has to be where. An MSX2's 297 were played the same way, and its sub-ROM's entries called:
 
+- on an MSX, what the BIOS's entries need is below 1780h (`tools/lowcheck.py` checks it), since programs copy the BIOS to RAM and write over
+  the rest of it
 - the stack starts below F0A0h, since cartridges keep their data from there to F380h
 - an interrupt ends at 0D02h, with IX on top of the stack
 - the characters are at 1BBFh

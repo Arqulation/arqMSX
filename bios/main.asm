@@ -237,9 +237,9 @@ INRAM	equ 0
 	if PARTS
 	include "inner.asm"
 	endif
-	part
+	low
 	include "slots.asm"
-	part
+	low
 	include "slotsub.asm"
 
 ; --- What BASIC has the restarts for
@@ -270,7 +270,7 @@ chrgtr:
 	inc a
 	dec a
 	ret
-	part
+	low
 getypr:
 	ld a,(0F663h)
 	cp 8
@@ -291,7 +291,7 @@ outdo:
 nmi:
 	call HNMI
 	retn
-	part
+	low
 
 keyint:	push af
 	in a,(SLTSEL)
@@ -342,7 +342,7 @@ ki6:	djnz ki6
 ki5:
 	call keyscan
 	jp kiend
-	part
+	low
 
 ; --- The keyboard
 
@@ -441,7 +441,7 @@ ks8:	inc hl
 is50:	ld a,(ROMID)
 	rlca
 	ret
-	part
+	low
 keydown:
 	call HKEYC		; (which may have another key, or none, in A)
 	cp 90
@@ -456,7 +456,11 @@ keydown:
 	cp 48
 	jr nc,kdspec
 	jp kd1
+	if PARTS
+	low
+	else
 	chunk 0
+	endif
 kd1:	ld a,i
 	push af
 	in a,(0A8h)
@@ -466,7 +470,7 @@ kd1:	ld a,i
 	out (0A8h),a
 	jp xkey
 	endchunk
-	part
+	low
 xkeyed:	ld a,b
 	out (0A8h),a
 	pop bc			; (they're on again if they were, and the carry stays)
@@ -498,7 +502,7 @@ keyput:
 	pop de
 	pop hl
 	ret
-	part
+	low
 kpfull:	pop hl
 	pop de
 	pop hl
@@ -515,7 +519,7 @@ bufempty:
 	ld hl,PUTPNT
 	cp (hl)
 	ret
-	part
+	low
 click:
 	ld a,(CLIKSW)
 	or a
@@ -544,7 +548,7 @@ kdspec:
 	jr nz,kd4
 	ld a,12			; Shift with Home clears the screen
 	jr keyput
-	part
+	low
 kd4:	ld hl,keyspecial-58
 	add hl,de
 	ld a,(hl)
@@ -569,7 +573,7 @@ kd5:	ld (INTFLG),a
 	ld hl,TRSTOP
 	jp z,happened
 	ret
-	part
+	low
 kdfunc:
 	sub 53
 	bit 0,c
@@ -593,7 +597,7 @@ kd7:	ld a,(hl)
 	inc hl
 	djnz kd7
 	ret
-	part
+	low
 
 keyspecial:
 	db 27,9,0,8,18h,13
@@ -608,7 +612,7 @@ chgcap:
 	inc a
 cc1:	out (PPICTL),a
 	ret
-	part
+	low
 chgsnd:
 	or a
 	ld a,0Eh
@@ -629,7 +633,7 @@ snsmat:
 	pop bc
 	ei
 	ret
-	part
+	low
 
 ; Stop first and then Ctrl: a program may look at A, which has Stop's bit when nothing's down
 breakx:
@@ -649,7 +653,7 @@ breakx:
 	ret nz
 	scf
 	ret
-	part
+	low
 iscntc:
 	push af
 	ld a,(INTFLG)
@@ -677,7 +681,7 @@ ce1:	dec l
 	ret z
 	dec a
 	ret
-	part
+	low
 
 chget:
 	push hl
@@ -706,6 +710,7 @@ cg2:	ld hl,(GETPNT)
 	pop hl
 	ret
 
+	low
 	include "video.asm"
 
 ; --- Text on the screen
@@ -734,7 +739,7 @@ cu1:	pop af			; (17h behind the hook's return: a cartridge that prints by itself
 	pop de
 	pop hl
 	ret
-	part
+	low
 putcsr:	call putch
 	call notecol
 	ld a,(CSRSW)
@@ -769,7 +774,7 @@ glyph:
 	inc h
 	ld (CSRY),hl
 	ret
-	part
+	low
 gl1:	xor a			; the line goes on in the next
 	call setlink
 	ld h,1
@@ -820,7 +825,7 @@ ta2:	pop de
 	pop bc
 	pop de
 	ret
-	part
+	low
 
 ; A to line L's place in LINTTB: 0 when it goes on in the next
 setlink:
@@ -844,7 +849,7 @@ getlink:
 	pop de
 	pop hl
 	ret
-	part
+	low
 
 ; The lines there are, less the function keys'
 lines:
@@ -905,7 +910,7 @@ controls:
 	dw godown
 
 posit:	jp setcur
-	part
+	low
 gohome:
 	ld hl,0101h
 setpos:	ld (CSRY),hl
@@ -923,7 +928,7 @@ godown:
 	ret c
 	inc l
 	jr setpos
-	part
+	low
 goright:
 	ld a,(LINLEN)
 	cp h
@@ -944,7 +949,7 @@ goleft:
 	ld a,(LINLEN)
 	ld h,a
 	jr setpos
-	part
+	low
 dotab:
 	ld a,' '
 	call glyph
@@ -961,7 +966,7 @@ linefeed:
 	jr c,lf1
 	inc l
 	jr setpos
-	part
+	low
 lf1:	ld l,1
 	jr delline
 rubout:
@@ -1039,7 +1044,7 @@ il1:	push bc
 	djnz il1
 	pop hl
 	jr blank
-	part
+	low
 ; Line L's characters go to line E too, 40 at a time: LINWRK has no room for more, BOTTOM comes behind it
 copyline:
 	push hl
@@ -1077,7 +1082,7 @@ co2:	ld c,a
 	jr nz,co1
 co3:	pop hl
 	ret
-	part
+	low
 
 doescape:
 	ld a,0FFh
@@ -1105,7 +1110,7 @@ escape:
 	ld hl,(CSRY)
 	push de
 	ret
-	part
+	low
 esx:	ld hl,CSTYLE		; x4: a full cursor, x5: none
 	ld c,0
 	jr es2
@@ -1121,7 +1126,7 @@ es2:	xor a
 	ld hl,CSRSW
 es3:	ld (hl),c
 	ret
-	part
+	low
 esline:	ld a,4
 	ld (ESCCNT),a
 	call lines
@@ -1184,7 +1189,7 @@ esright:
 esleft:	dec h
 	ret z
 	jp setpos
-	part
+	low
 toend:
 	call blankfrom
 te1:	call lines
@@ -1238,7 +1243,7 @@ dc1:	ld a,(hl)
 	pop hl
 	ld a,255
 	jp wrtvrm
-	part
+	low
 eracsr:
 	call HERAC
 	ld a,(SCRMOD)
@@ -1255,7 +1260,7 @@ cnvchr:
 	jr c,cv0
 	cp a
 	ret
-	part
+	low
 cv0:	cp a
 	scf
 	ret
@@ -1333,7 +1338,7 @@ kiend:
 	sub l
 	ret
 	endif
-	part
+	low
 
 
 inifnk:
@@ -1351,7 +1356,7 @@ inifnk:
 	ret po
 	ei
 	ret
-	part
+	low
 
 fnksb:
 	ld a,(CNSDFG)
@@ -1430,7 +1435,7 @@ df8:	pop hl			; (where on the screen)
 	ld d,a
 	djnz df5
 	ret
-	part
+	low
 erafnk:
 	call HERAF
 	xor a
@@ -1654,7 +1659,7 @@ cz1:	inc hl
 	djnz cz1
 cz2:	ld a,' '
 	jp wrtvrm
-	part
+	low
 
 ; --- The sound chip
 
@@ -1721,7 +1726,7 @@ gi3:	xor a
 	ei
 	endif
 	ret
-	part
+	low
 wrtpsg:
 	di
 	out (PSGADR),a
@@ -1735,7 +1740,7 @@ rdpsg:
 	out (PSGADR),a
 	in a,(PSGRD)
 	ret
-	part
+	low
 ; What a voice starts with, as VCBA has it: octave 4, notes of a quarter, 120 of those a minute, volume 8
 voice0:	db 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,4,120,88h,255
 	ds 17,0
@@ -1757,7 +1762,7 @@ strtms:
 	ld a,7
 	ld (MUSICF),a
 	ret
-	part
+	low
 
 ; Once a frame: the voices of PLAY that play. Their queues hold, for each note, two bytes with
 ; how long it lasts, high one first, and in the top three bits how many bytes follow. Of those one with its top bit set is the
@@ -1787,7 +1792,7 @@ mu2:	rra
 	org 10B9h
 	ret
 	endif
-	part
+	low
 
 muvoice:
 	ld l,(ix+0)
@@ -1856,7 +1861,7 @@ mv7:	dec b
 mv3:	ld a,c
 	add a,8
 	jp wrtpsg
-	part
+	low
 mv2:	ld hl,1
 mv1:	ld (ix+0),l
 	ld (ix+1),h
@@ -1873,7 +1878,7 @@ mu3:	rlca
 	ld (hl),a
 	ret nz
 	jp strtms
-	part
+	low
 
 ; The next byte of queue C: Z when there's none
 takeq:
@@ -1941,7 +1946,7 @@ be1:	dec bc
 	pop de
 	pop hl
 	ret
-	part
+	low
 
 ; Queue A's six bytes: where the last one went, and where the last was taken from, one put back, the size less one, and where it is
 queue:
@@ -1974,7 +1979,7 @@ lftq:
 	pop bc
 	pop de
 	ret
-	part
+	low
 ; E to queue A: Z when it's full
 putq:
 	push bc
@@ -2007,7 +2012,7 @@ putq:
 	or 1
 pq1:	pop bc
 	ret
-	part
+	low
 getvcp:
 	ld l,2
 	jr gv1
@@ -2025,7 +2030,7 @@ gv2:	add hl,de
 	jr nz,gv2
 gv3:	pop de
 	ret
-	part
+	low
 
 ; --- Joysticks, and what else goes in their ports
 
@@ -2047,7 +2052,7 @@ joylines:
 	ei
 	pop bc
 	ret
-	part
+	low
 gtstck:
 	dec a
 	jp m,keystick
@@ -2061,7 +2066,7 @@ gs2:	and 0Fh
 	add hl,de
 	ld a,(hl)
 	ret
-	part
+	low
 keystick:
 	ld a,8
 	call snsmat
@@ -2095,7 +2100,7 @@ gt2:	and e
 gt3:	sub 1
 	sbc a,a
 	ret
-	part
+	low
 keytrig:
 	ld a,8
 	call snsmat
@@ -2143,7 +2148,9 @@ gp4:	dec c
 	ei
 	ld a,c
 	ret
-	part
+	if PARTS
+	chunk 4000h
+	endif
 ; --- The printer
 
 lptstt:
@@ -2201,7 +2208,7 @@ cn1:	cp 32
 	inc (hl)
 cn2:	pop hl
 	jp lptout
-	part
+	low
 isflio:
 	call HISFL
 	push hl
@@ -2432,7 +2439,7 @@ wv2:	dec a
 	org 1477h
 	jp gv1
 	endif
-	part
+	low
 
 scalxy:
 	push hl
@@ -2454,7 +2461,7 @@ sx1:	ld a,d
 	jr nc,sx3
 	ld de,0
 	jr sx3
-	part
+	low
 sx2:	ld a,e
 	cp 192
 	jr c,sx3
@@ -2470,7 +2477,7 @@ sx3:	ld a,(SCRMOD)
 sx4:	rr l
 	pop hl
 	ret
-	part
+	low
 mapxyc:
 	push de
 	push bc
@@ -2510,7 +2517,7 @@ mapxyc:
 	org 1504h
 	jp queue
 	endif
-	part
+	low
 
 mapmlt:
 	ld a,c
@@ -2540,7 +2547,7 @@ mm1:	ld (CMASK),a
 	pop bc
 	pop de
 	ret
-	part
+	low
 bits:	db 80h,40h,20h,10h,8,4,2,1
 fetchc:
 	ld a,(CMASK)
@@ -2556,7 +2563,7 @@ setatr:
 	ret c
 	ld (ATRBYT),a
 	ret
-	part
+	low
 ; HL where the colours for what's at HL are, on screen 2
 coloradr:
 	push de
@@ -2594,7 +2601,7 @@ rc1:	and 0Fh
 	pop hl
 	pop bc
 	ret
-	part
+	low
 rc2:	bit 7,b
 	jr nz,rc0
 	jr rc1
@@ -2639,7 +2646,7 @@ setc:
 	or d
 	call wrtvrm
 	jr sc4
-	part
+	low
 sc3:	pop af			; all the others are set, so it's the other colour that nothing has
 	and 0F0h
 	or e
@@ -2656,7 +2663,7 @@ sc5:	ld a,b
 sc6:	pop hl
 	call wrtvrm
 	jr sc7
-	part
+	low
 setmlc:
 	call rdvrm
 	ld c,a
@@ -2752,7 +2759,7 @@ nx8:	ld a,80h
 	call columns8
 	call storec
 	jr nx3
-	part
+	low
 rightc:
 	push hl
 	call fetchc
@@ -2776,7 +2783,7 @@ columns8:
 	ret nz
 	ld a,0F0h
 	ret
-	part
+	low
 ; On screen 3 a point is half a byte: from F0 turned once, 78, it's 0F
 mltmask:
 	push bc
@@ -2802,7 +2809,7 @@ leftc:
 	jr nz,lc2
 	ld a,0F0h
 	jr lc2
-	part
+	low
 lc1:	push de
 	ld de,-8
 	add hl,de
@@ -2815,7 +2822,7 @@ lc1:	push de
 lc2:	call storec
 	pop hl
 	ret
-	part
+	low
 tdownc:
 	push hl
 	push de
@@ -2843,7 +2850,7 @@ dn1:	ld (CLOC),hl
 	pop hl
 	or a
 	ret
-	part
+	low
 ; What's to add for a carry when HL is on the last row
 mostrows:
 	ld a,(SCRMOD)
@@ -2913,7 +2920,11 @@ scanl:
 	ret
 
 ; A character at GRPACX and GRPACY, on a graphic screen
+	if PARTS
+	chunk 4000h
+	endif
 	include "multi.asm"
+	part
 
 grpprt:
 	push hl
@@ -2999,7 +3010,9 @@ gx9:	pop af
 	pop de
 	pop hl
 	ret
-	part
+	if PARTS
+	chunk 4000h
+	endif
 
 ; DE how wide and high a letter is, on the screen's 256 by 192
 letter:
@@ -3076,7 +3089,7 @@ qenascr: jp enascr
 	if MSX2
 	endchunk
 	else
-	part
+	low
 	endif
 initio:
 	ld a,0Eh
@@ -3531,7 +3544,11 @@ gfoutb: call inpage1
 gfouto: call inpage1
 	dw fouto
 	include "bmathtab.asm"
+	if PARTS
+	low
+	else
 	chunk 2680h
+	endif
 ; What's in the RST 18h
 outd0:	push af
 	call HOUTD
@@ -3577,7 +3594,11 @@ outd2:	pop af
 	include "bfiles.asm"
 	include "bdevice.asm"
 	include "bload.asm"
-	chunk 2680h		; (there are programs that copy the BIOS to RAM, up to here)
+	if PARTS		; (there are programs that copy the BIOS to RAM, up to here)
+	low
+	else
+	chunk 2680h
+	endif
 ; The keys whose bits are in A, of the row that B counts down to
 ksrow:
 	push de
@@ -3608,9 +3629,10 @@ kr3:	pop de
 	part
 
 	if MSX2=0
+	low
 	include "pads.asm"
 	endif
-	part
+	low
 
 ; The five triggers to TRGFLG, a bit each and 0 for pressed: space, then port 1's two in bits 4 and 5, and port 2's in 6 and
 ; 7. The three between are 0. Some programs look there. (With no EI, as the interrupt's in it)

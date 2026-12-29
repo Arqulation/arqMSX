@@ -745,7 +745,11 @@ clamp:	ld c,a
 	ret c
 	ld a,c
 	ret
+	if PARTS
+	low
+	else
 	chunk 0
+	endif
 ; The cursor to column H, line L, as text does it: not beyond the edges, and a cursor that shows goes along
 setcur:	ld a,1Bh
 	call chput
