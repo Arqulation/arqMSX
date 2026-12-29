@@ -1294,7 +1294,7 @@ cv2:	or 1			; not Z
 	pop bc
 	scf
 	ret
-	part
+	low
 
 totext:
 	call HTOTE
@@ -2108,46 +2108,13 @@ keytrig:
 	jr gt3
 ; Paddle A: 1, 3 to 11 are the lines of port 1, and 2 to 12 port 2's. A pulse at the port's pin 8 starts one of the
 ; paddle's, as long as it's turned
-gtpdl:
-	dec a
-	ld e,a
-	srl a
-	ld b,a			; the line, from 0
-	inc b
-	ld a,80h
-gp1:	rlca
-	djnz gp1
-	ld b,a
-	ld hl,1F0Fh		; what's written for port 1: the pulse, and without it
-	bit 0,e
-	jr z,gp2
-	ld hl,6F4Fh
-gp2:	di
-	ld a,15
-	out (PSGADR),a
-	in a,(PSGRD)
-	and 80h			; (Kana's lamp)
-	ld d,a
-	or l
-	out (PSGWR),a
-	ld a,d
-	or h
-	out (PSGWR),a
-	ld a,d
-	or l
-	out (PSGWR),a
-	ld a,14
-	out (PSGADR),a
-	ld c,0
-gp3:	inc c			; (as fast as a real one counts)
-	jr z,gp4
-	in a,(PSGRD)
-	and b
-	jr nz,gp3
-gp4:	dec c
-	ei
-	ld a,c
-	ret
+	if MSX2
+gtpdl:	push ix
+	ld ix,1B1h
+	jp subrom
+	endif
+	low
+	include "pace.asm"
 	if PARTS
 	chunk 4000h
 	endif
@@ -3041,23 +3008,23 @@ stkehook:
 ; It comes back just after a frame's end: a loader may need all of the next to put its own interrupts in order, and a
 ; tape's end is at the same moment of a frame each time where nothing about it is mechanical
 tapiof:
-	di			; (the wait is over before an interrupt can come: some loaders have no stack to spare)
 	push af
-	push bc
 	ld a,9
 	out (PPICTL),a
-	in a,(99h)
-	ld bc,1700		; (a bit more than a frame, for when another status register is chosen)
-tof1:	in a,(99h)
-	rlca
-	jr c,tof2
-	dec bc
-	inc b
-	djnz tof1
-tof2:	pop bc
 	pop af
-	ei
+	ei			; an interrupt that waits comes now, as loaders expect
 	ret
+; A program's in from the tape: the variables begin a byte further on than after one from a disk
+cloaded: ld a,(FRFLAG)
+	or a
+	jp z,ready
+	push af
+	call links
+	inc hl
+	jp endat
+	if MSX2
+	ds tapiof+25-$		; (the turbo R has other things here)
+	endif
 tapioe:
 ; Programs call the BIOS a byte or two beside an entry, and so run the end of the one before's address as code; on a real
 ; MSX that's harmless. These are at addresses where it is so here too
@@ -3186,7 +3153,8 @@ cold2c:	call cold2
 	call initio
 	call inifnk
 	in a,(VDPREG)
-	call init32		; cartridges are started on screen 1, and some use what's left of it
+	call init32a
+	call shown1		; cartridges are started on screen 1, and some use what's left of it
 	call basmem
 	ld sp,0F098h
 	ei

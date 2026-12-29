@@ -101,6 +101,15 @@ pcput:	inc ixh			; (the sign's)
 	jp m,pcp3
 	ld (hl),a
 	ret
+; The MIDI's timer has a hook of its own, before the one for every interrupt. What's there answers it
+tkeyi:	in a,(0E9h)
+	and 80h
+	call nz,HMDTM
+	call HKEYI
+	jp keyhkd
+fondk2:	ld a,0FDh
+	ld (FRDEV),a
+	jp fnamed
 	ds 777h-$		; (that's all there is)
 
 	org stmotr
@@ -299,15 +308,6 @@ flnm2:	push af
 	ld (FRDEV),a
 	pop af
 	jp fspec
-fondk2:	ld a,0FDh
-	ld (FRDEV),a
-	jp fnamed
-; The MIDI's timer has a hook of its own, before the one for every interrupt. What's there answers it
-tkeyi:	in a,(0E9h)
-	and 80h
-	call nz,HMDTM
-	call HKEYI
-	jp keyhkd
 	ds scalxy-$		; (and here)
 	org turbroom
 ; Silence is 80h, or a 0 and how long it is

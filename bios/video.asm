@@ -122,8 +122,12 @@ disscr:
 	ld a,(RG1SAV)
 	and 0BFh
 	jr en1
-; A new screen is done: it's shown, and an MSX2 has its interrupts on whatever they were
+; A new screen is done: it's shown, and an MSX2 has its interrupts on whatever they were. (Real ones take their time with it, and
+; programs count on that: their interrupts come when they're ready for them)
 shown:
+	ld a,(SCRMOD)
+	call pace
+shown1:
 	if MSX2
 	ld a,(RG1SAV)
 	and 7Fh
@@ -247,31 +251,6 @@ setmlt:
 	jp settabs
 	endif
 
-; The tables in use, from those at HL
-usetabs:
-	ld e,(hl)
-	inc hl
-	ld d,(hl)
-	inc hl
-	ld (NAMBAS),de
-	inc hl
-	inc hl
-	ld e,(hl)
-	inc hl
-	ld d,(hl)
-	inc hl
-	ld (CGPBAS),de
-	ld e,(hl)
-	inc hl
-	ld d,(hl)
-	inc hl
-	ld (ATRBAS),de
-	ld e,(hl)
-	inc hl
-	ld d,(hl)
-	ld (PATBAS),de
-	ret
-
 	if INSUB=0
 	if PARTS=0
 clsgap:	ds 777h-$		; (a turbo R has some of its own here: turbo.asm)
@@ -309,6 +288,9 @@ initxt:
 	jp shown
 	low
 init32:
+	call init32a
+	jp shown
+init32a:
 	call disscr
 	ld a,1
 	ld (SCRMOD),a
@@ -324,8 +306,7 @@ init32:
 	call hidespr		; (their patterns stay)
 	call putfont
 	call clstext
-	call sett32
-	jp shown
+	jp sett32
 	part
 inigrp:
 	call disscr
@@ -413,25 +394,11 @@ chgmod:
 	jp z,init32
 	cp 3
 	jp c,inigrp
-	jp z,inimlt
 	if MSX2
+	jp z,inimlt
 	jp chgmod2
 	else
-	ret
-	endif
-
-	if MSX2
-; Screens 0 to 7 have 16 colors
-fourbits:
-	push af
-	ld a,(FORCLR)
-	and 0Fh
-	ld (FORCLR),a
-	ld a,(BAKCLR)
-	and 0Fh
-	ld (BAKCLR),a
-	pop af
-	ret
+	jp inimlt		; (3, and all that an MSX doesn't have)
 	endif
 
 chgclr:
@@ -545,6 +512,8 @@ clrspr:
 	cp 4
 	jp nc,clrspr2
 	endif
+	ld a,9
+	call pace
 	ld hl,(PATBAS)
 	ld bc,2048
 	xor a

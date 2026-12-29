@@ -775,6 +775,8 @@ wh1:	add hl,hl
 ; The sprites of screens 4 to 8 have a colour for each line, 512 bytes before their attributes
 	if INSUB
 clrspr2:
+	ld a,10
+	call pace
 	ld hl,(PATBAS)
 	ld bc,2048
 	xor a

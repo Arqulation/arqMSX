@@ -133,6 +133,7 @@ INRAM	equ 0
 	db 0
 	jp gtpad		; 01AD
 	db 0
+	jp gtpdl		; 01B1: ours
 	ds 1B5h-$,0C9h
 	jp chgmdp
 	db 0
@@ -181,6 +182,7 @@ compare:
 	include "slots.asm"
 	include "slotsub.asm"
 	include "video.asm"
+	include "pace.asm"
 	include "multi.asm"
 	include "video2.asm"
 	include "points2.asm"

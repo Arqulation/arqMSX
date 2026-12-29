@@ -98,7 +98,7 @@ calslt:
 	ld a,e
 	exx
 	jp CLPRIM
-	part
+	low
 calsub:
 	call subset
 	push hl

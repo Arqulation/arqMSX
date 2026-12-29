@@ -143,7 +143,7 @@ cd4:	inc hl
 	dec c
 	jr nz,cd3
 	call XTAPIOF
-	jp loaded
+	jp cloaded
 cd6:	ld a,b
 	cp (hl)
 	jr z,cd4
@@ -161,7 +161,7 @@ loaded:	ld a,(FRFLAG)
 	jp z,ready
 	push af
 	call links
-	inc hl
+endat:	inc hl
 	ld (VARTAB),hl
 	pop af
 	cp 2

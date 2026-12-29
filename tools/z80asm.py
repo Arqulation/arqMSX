@@ -173,7 +173,7 @@ if __name__=='__main__':
                 return
             if op in('ds','defs'):
                 a=split(arg); v=ev(a[1],pc,last) if len(a)>1 else 0; c=ev(a[0],pc,last)
-                if last and c<0: raise SystemExit('too long: '+l)
+                if last and c<0: raise SystemExit('%s: too long by %d: %s'%(f,-c,l))
                 emit([v]*max(c,0)); return
             if op in('end','output'): return
             q=[]; t=''
