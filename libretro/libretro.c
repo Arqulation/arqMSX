@@ -1185,6 +1185,8 @@ static void loadKanjiBasic(void) {
 }
 
 
+static bool ownDrive;  // the drive has our own ROM
+
 // The floppy drive, by its interface's ROM under its usual names
 static bool loadDiskRom(void) {
 	static const char* const names[] = { "PHILIPSDISK.ROM", "PHILIPSDISK.rom", "philipsdisk.rom", "DISK.ROM", "DISK.rom", "disk.rom",
@@ -1198,10 +1200,12 @@ static bool loadDiskRom(void) {
 		bool const good = rom && msxSetDiskRom(&msx, rom, size);
 		free(rom);
 		if (good) {
+			ownDrive = false;
 			return true;
 		}
 	}
-	return msxSetOpenDiskRom(&msx);  // (what BASIC wants from it isn't there)
+	ownDrive = true;
+	return msxSetOpenDiskRom(&msx);
 }
 
 // MSX-MUSIC, by a machine's ROM for it, or our own
@@ -1461,7 +1465,7 @@ static bool wantsUnit(void) {
 		msxWantsUnit(gameOnDisk ? firstDisk : gameOnTape ? 0 : msx.cart[0].crc);
 }
 
-static void setBiosFor(const char* path) {
+static void setBiosFor(const char* path, bool own) {
 	if (msx.arabic) {
 		cartUnload(&msx.cart[1]);
 		msx.arabic = false;
@@ -1475,7 +1479,7 @@ static void setBiosFor(const char* path) {
 	const char* const dot = path ? strrchr(path, '.') : NULL;
 	bool const automatic = !model || !strcmp(model, "auto");
 	bool const plus = model && !strcmp(model, "msx2plus") ? true : automatic && !gameOnTape && (folderIsPlus(path) || (gameOnDisk && msxWantsPlus(firstDisk)));
-	bool const open = optionIs(environ_cb, "arq_msx_bios", "open");
+	bool const open = own || optionIs(environ_cb, "arq_msx_bios", "open");
 	bool const known = automatic && !gameOnTape && (folderIsTurbo(path) || (gameOnDisk && msxWantsTurbo(firstDisk)));
 	bool const msx2 = plus || (model && (!strcmp(model, "msx2") || !strcmp(model, "turbor"))) ? true : model && !strcmp(model, "msx") ? false :
 		(gameOnDisk && !msxDiskWantsMsx(firstDisk)) || (gameOnTape && msxTapeWantsMsx2(tapesCrc())) || cartForMsx2(path) || (!gameOnDisk && !gameOnTape && msxCartSetWantsMsx2(msx.cart[0].crc)) || msxWantsAudio(msx.cart[0].crc) ||
@@ -1549,12 +1553,17 @@ static void setBiosFor(const char* path) {
 
 static void setMachine(const char* path) {
 	bool const drive = msx.disk && !msx.turbo;
-	setBiosFor(path);
+	setBiosFor(path, false);
 	if (!drive && !msx.disk && disksCount()) {
 		loadDiskRom();  // (the turbo R's own went with it)
 	}
 	if (msx.disk && msx.open) {
 		msxSetOpenDiskRom(&msx);  // (the others go on in a real BIOS's BASIC)
+	} else if (msx.disk && ownDrive && !msx.turbo) {
+		if (logger) {
+			logger(RETRO_LOG_INFO, "arqMSX: a floppy drive's ROM isn't in the system folder (PHILIPSDISK.ROM or DISK.ROM): arqMSX's own, and its own BIOS with it\n");
+		}
+		setBiosFor(path, true);  // (ours goes on in our own BIOS's BASIC)
 	}
 	if (!gameOnDisk && msx.disk && !msx.msx2 && msx.cart[1].type != CART_NONE && msx.cart[1].type != CART_SOUND) {
 		// An MSX has two slots: the drive's interface would be in the second cartridge's

@@ -23,7 +23,7 @@ tapes, and System > BIOS can choose it over a real one. A real one is used in it
 | `KANJI.ROM` or `fs-a1gt_kanjifont.rom` | The Kanji characters of a Japanese MSX2, MSX2+ or turbo R |
 | `MSX2PMUS.ROM` | MSX-MUSIC's, in place of our own |
 | `FMPAC.ROM` | The FM-PAC's, for the MSX-MUSIC option's FM-PAC |
-| `PHILIPSDISK.ROM` or `DISK.ROM` | A floppy drive's, for games on disk (with an MSX2's two). `NATIONALDISK.ROM`, `MICROSOLDISK.ROM` and `PANASONICDISK.ROM` are used without either, and the last for the two disks known to need it |
+| `PHILIPSDISK.ROM` or `DISK.ROM` | A floppy drive's, for games on disk (with an MSX2's two). `NATIONALDISK.ROM`, `MICROSOLDISK.ROM` and `PANASONICDISK.ROM` are used without either, and the last for the two disks known to need it. Without any of them, what uses the drive runs on our own BIOS |
 | `MOONSOUND.rom` | The Moonsound cartridge's instruments (Yamaha's YRW801), 2 MB. It's in for the games known to use it, or by its option |
 | `SFG05.ROM` or `SFG01.ROM` | Yamaha's FM unit's. Also `sfg05a.rom`, the best of them here, and MAME's `msx_cart_sfg05.zip` and `msx_cart_sfg01.zip` as they are |
 | `SUNRISEIDE.ROM` | Sunrise's ATA-IDE cartridge's, for hard disks |
