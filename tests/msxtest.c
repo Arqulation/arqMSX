@@ -273,6 +273,19 @@ static void msx2(void) {
 		CHECK(o.m2.vdp.line == 0 && o.m2.vdp.clock < 150);  // (an instruction past it at most)
 	}
 	CHECK(frames < 400);
+	// A state loaded and saved again is the same, also after a program changes to 50 Hz
+	o.m2.vdp.reg[9] |= 2;
+	msxRunFrame(&o);
+	uint8_t* const before = malloc(msxStateSize(&o));
+	uint8_t* const after = malloc(msxStateSize(&o));
+	size_t const size = msxStateSize(&o);
+	msxSaveState(&o, before);
+	CHECK(msxLoadState(&o, before, size));
+	msxSaveState(&o, after);
+	CHECK(!memcmp(before, after, size));
+	free(before), free(after);
+	o.m2.vdp.reg[9] &= (uint8_t) ~2;
+	msxRunFrame(&o);
 	msxPortWrite(&o, 0xA8, 0xFF);
 	msxBusWrite(&o, 0xFFFF, 0);
 	CHECK(msxBusRead(&o, 0xFFFF) == 0xFF);
