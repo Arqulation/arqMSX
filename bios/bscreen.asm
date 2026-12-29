@@ -919,7 +919,16 @@ cs0:	call chrgot
 	jr z,cs2
 	rst 8
 	db ','
+	if MSX2
 	jp z,moerr
+	else
+	jr nz,cs3		; (an MSX1 doesn't mind when only the first one's there)
+	ld a,b
+	cp 2
+	jr z,cs2
+	jp moerr
+cs3:
+	endif
 	cp ','
 	jr z,cs2
 cs1:	push bc
@@ -1387,7 +1396,11 @@ vpokestt:
 	ret
 vaddr:	call frmevl
 	push hl
+	if MSX2
 	call frcadr
+	else
+	call frcint
+	endif
 	ex de,hl
 	pop hl
 	if MSX2
@@ -1399,8 +1412,10 @@ vaddr:	call frmevl
 	jp fcer
 	endif
 vpeekfn:
+	if MSX2
 	call frcadr
-	if MSX2=0
+	else
+	call frcint
 	ld a,h
 	cp 40h
 	jp nc,fcer
@@ -1544,7 +1559,7 @@ basestt:
 	push de
 	rst 8
 	db TEQ
-	call frmqnt
+	call getint
 	pop bc
 	push hl
 	ld a,c
