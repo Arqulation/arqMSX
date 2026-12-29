@@ -2,7 +2,9 @@
 	local
 ; What BASIC is, and how much memory's free. These are only found here: they're printed with the RAM back, as what a program
 ; has in the hooks for printing may be in it
-hello:	db "arqMSX BASIC",13,10,0
+; (As many lines as on a real MSX: a program that types with SCREEN 2 on has the picture at the cursor's row read as a line)
+hello:	db "arqMSX BASIC",13,10,"Copyright 2026 by Magnominus",13,10,0
+diskmsg: db "Disk BASIC",13,10,0
 bytesfree: db " Bytes free",13,10,0
 extramsg: db "?Extra ignored",13,10,0
 redomsg: db "?Redo from start",13,10,0

@@ -1192,6 +1192,8 @@ dsksec:	push de
 	chunk
 diskgo:	call isdisk
 	ret nz
+	ld hl,diskmsg
+	call prt3
 	ld hl,diskerr
 	ld (0F327h),hl
 	ld hl,0FD09h
