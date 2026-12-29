@@ -462,7 +462,7 @@ settxt80: push ix
 	jp subrom
 	else
 wide:
-	ld hl,0
+	ld hl,(TXTNAM)
 	ld (NAMBAS),hl
 	ld hl,1000h
 	ld (CGPBAS),hl

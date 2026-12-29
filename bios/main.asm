@@ -3435,7 +3435,7 @@ wi1:	ld a,d
 	dw fcerr,fcerr,fcerr,fcerr,fcerr,fcerr,fcerr,fcerr,fcerr,fcerr
 	db 37,29,37,24,14	; (an international MSX has 37 columns, for televisions)
 	if MSX2
-	dw 0,0800h,0800h,0,0
+	dw 0,0,0800h,0,0
 	else
 	dw 0,0,0800h,0,0
 	endif

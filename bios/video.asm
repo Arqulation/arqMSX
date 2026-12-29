@@ -280,6 +280,8 @@ initxt:
 	ld a,(LINL40)
 	ld (LINLEN),a
 	if MSX2
+	ld a,8
+	ld (TXTNAM+3),a
 	call settxt		; (first: screens 7 and 8 have the video memory in another order)
 	ld a,(LINLEN)
 	cp 41
@@ -292,7 +294,9 @@ initxt:
 	call chgclr
 	call putfont
 	call clstext
+	if MSX2=0
 	call settxt
+	endif
 	jp shown
 	part
 init32:

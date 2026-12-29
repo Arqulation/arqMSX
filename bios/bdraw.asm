@@ -45,7 +45,18 @@ vf2:	ld a,(STATFL)
 vfbad:	scf
 	ret
 ; BASE(E) in HL, or carry when there's none
-xbaseof: ld a,e
+xbaseof:
+	if MSX2
+	ld a,(LINL40)		; 80 columns have their letters at 1000h, whatever's in TXTCGP
+	cp 41
+	jr c,bf7
+	ld a,e
+	cp 2
+	ld hl,1000h
+	ret z
+bf7:
+	endif
+	ld a,e
 	cp 20
 	jr nc,bf1
 	ld c,e
