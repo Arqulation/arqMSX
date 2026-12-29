@@ -3179,10 +3179,15 @@ cold2c:	call cold2
 	ei
 	halt			; a whole frame without the sprites from before: cartridges look at the video chip's status
 	halt			; to tell an MSX2
-	if MSX2			; and they start as far into one as on a real MSX: some only work when their first interrupt
-	ld bc,1735		; doesn't come right before another
+	call is50		; and they start as far into one as on most real MSXs of the kind: some only work when their first
+	if MSX2			; interrupt doesn't come right before another, or at a bad moment
+	ld bc,2008
+	jr c,lateas
+	ld bc,1620
 	else
-	ld bc,168
+	ld bc,1429
+	jr c,lateas
+	ld bc,842
 	endif
 lateas:	dec bc
 	ld a,b
@@ -3364,6 +3369,7 @@ cart3:	ld a,c
 	ld b,c
 	push bc
 	pop iy
+	in a,(VDPREG)		; (no interrupt is left waiting: some turn them on with nothing there to take one)
 	if MSX2=0
 	ex de,hl		; (as a real one has them: there are cartridges that run into their own data at first)
 	ld a,d

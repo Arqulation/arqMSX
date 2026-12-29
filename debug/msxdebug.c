@@ -782,6 +782,7 @@ static void showVdp(void) {
 		printf(" %u%u%u", v->palette[i] >> 4 & 7, v->palette[i] >> 8 & 7, v->palette[i] & 7);
 	}
 	printf("\nline %u; the address is %05X\n", v->line, (unsigned) (v->reg[14] & 7) << 14 | v->pointer);
+	printf("%s\n", o->m.irq ? "an interrupt is waiting" : "no interrupt");
 }
 
 static void showSlots(void) {
