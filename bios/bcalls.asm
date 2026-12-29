@@ -90,3 +90,5 @@ statements:
 	dw copystt     ; D6h COPY
 	dw cmdstt      ; D7h CMD
 	dw locatestt   ; D8h LOCATE
+	hole 3A86h		; a jump to where HL points: a cartridge comes back to itself from here
+	jp (hl)
