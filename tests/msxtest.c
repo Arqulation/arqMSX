@@ -220,6 +220,14 @@ static void mappers(void) {
 		fresh();
 		CHECK(msxInsert(&o, 0, rom, 0x20000, CART_NONE) && o.cart[0].type == named[i].type);
 	}
+	// The name says nothing of RAM to save in, but a program that puts the first bank past its ROM at 8000 has it
+	static const uint8_t saves[] = { 0x3E, 1, 0x32, 0, 0x68, 0x3E, 2, 0x32, 0, 0x78, 0x3E, 0x10, 0x32, 0, 0x70 };
+	memset(rom, 0, 0x20000);
+	memcpy(rom, "AB", 2);
+	memcpy(rom + 0x10, "ROM_ASC8", 8);
+	memcpy(rom + 0x18, saves, sizeof(saves));
+	fresh();
+	CHECK(msxInsert(&o, 0, rom, 0x20000, CART_NONE) && o.cart[0].type == CART_ASCII8_SRAM && o.cart[0].sramSize == 0x2000);
 }
 
 // Every kind of cartridge at every size it takes, its state and the machine's filled with random bytes,

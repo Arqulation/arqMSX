@@ -278,6 +278,9 @@ bool cartLoad(struct Cart* c, const uint8_t* rom, size_t size, enum CartType typ
 		c->type = CART_UNIT;  // (the same)
 	} else if (c->type == CART_NONE && size > 0x18 && tagged(rom + 0x10) != CART_NONE) {
 		c->type = tagged(rom + 0x10);  // (ASCII16-X's makers ask for theirs there)
+		if (c->type == CART_ASCII8 && cartGuess(c->rom, c->fileSize, &c->start) == CART_ASCII8_SRAM) {
+			c->type = CART_ASCII8_SRAM;  // (the name doesn't say that the board has RAM to save in)
+		}
 	} else if (c->type == CART_NONE) {
 		c->type = cartGuess(c->rom, c->fileSize, &c->start);
 		// One page that starts below its header's 4000 is there in both, its A14 not looked at
