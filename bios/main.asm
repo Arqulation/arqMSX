@@ -330,6 +330,8 @@ keyhkd:
 	ld (JIFFY),hl
 	call collided
 	call music
+	ld b,13+3*MSX2		; (this, and the two like it below: as long as a real one's interrupt, which some games keep time by)
+ki6:	djnz ki6
 	ld hl,SCNCNT
 	dec (hl)
 	jp nz,kiend
@@ -358,6 +360,8 @@ ks1:	ld a,c
 	inc hl
 	djnz ks1
 	call triggers
+	ld b,80
+ks0:	djnz ks0
 	ld hl,NEWKEY
 	ld de,OLDKEY
 	ld bc,0B00h		; the rows left, and whether anything changed
@@ -399,7 +403,8 @@ ks5:	call bufempty		; (it waits for as long as there's a key nobody has read)
 	call is50
 	jr nc,ks9
 	ld (hl),3-MSX2
-ks9:
+ks9:	ld b,25
+ks10:	djnz ks10
 	ld hl,NEWKEY
 	ld b,11
 ks6:	ld a,b
@@ -424,34 +429,6 @@ ks8:	inc hl
 	djnz ks6
 	ret
 	part
-
-; The keys whose bits are in A, of the row that B counts down to
-ksrow:
-	push de
-	ld c,a
-	ld a,11
-	sub b
-	add a,a
-	add a,a
-	add a,a
-	ld b,a
-	ld a,c
-kr1:	or a
-	jr z,kr3
-	rrca
-	jr nc,kr2
-	and 7Fh
-	push af
-	push bc
-	ld a,b
-	call keydown
-	pop bc
-	pop af
-kr2:	inc b
-	jr kr1
-	part
-kr3:	pop de
-	ret
 
 ; Key A goes down: its row by 8, and its bit
 ; A cartridge calls this for nothing that lasts
@@ -3598,6 +3575,35 @@ outd2:	pop af
 	include "bdevice.asm"
 	include "bload.asm"
 	chunk 2680h		; (there are programs that copy the BIOS to RAM, up to here)
+; The keys whose bits are in A, of the row that B counts down to
+ksrow:
+	push de
+	ld c,a
+	ld a,11
+	sub b
+	add a,a
+	add a,a
+	add a,a
+	ld b,a
+	ld a,c
+kr1:	or a
+	jr z,kr3
+	rrca
+	jr nc,kr2
+	and 7Fh
+	push af
+	push bc
+	ld a,b
+	call keydown
+	pop bc
+	pop af
+kr2:	inc b
+	jr kr1
+	part
+kr3:	pop de
+	ret
+	part
+
 ; The five triggers to TRGFLG, a bit each and 0 for pressed: space, then port 1's two in bits 4 and 5, and port 2's in 6 and
 ; 7. The three between are 0. Some programs look there. (With no EI, as the interrupt's in it)
 triggers:
