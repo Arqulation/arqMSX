@@ -17,7 +17,7 @@ enum { TAPE_TONE = 8000 };
 #define TAPE_BYTE ((int32_t) (MSX_CRYSTAL * 11 / 1200))
 // The Z80's clocks that giving one takes here. Any number would do, but some loaders have a moment when the VDP's interrupt
 // stops them, on a real MSX too, and with this one none of the tapes to hand is at it then
-enum { TAPE_GIVEN = 180 };
+enum { TAPE_GIVEN = 200 };
 // The reads of the port in a frame that mean a program is listening to the tape: a joystick is looked at far less
 enum { TAPE_READS = 150 };
 
