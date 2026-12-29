@@ -649,20 +649,18 @@ ip6:	pop bc
 	ret z
 	push hl
 	ld hl,extramsg
-	call prtext
+	call prt3
 	pop hl
 	ret
 ipredo:	pop af
 	pop af
 	pop af
 	ld hl,redomsg
-	call prtext
+	call prt3
 	call errtidy
 	jr ip2
 ipbrk:	ld hl,(SAVTXT)
 	jp brk
-extramsg: db "?Extra ignored",13,10,0
-redomsg: db "?Redo from start",13,10,0
 putdesc:			; the string whose three bytes are at HL
 ps0:	ld b,(hl)
 	inc hl
@@ -1261,7 +1259,7 @@ renum:	call numbers
 ; Line DE isn't there, says line DATLIN
 renerr:	push de
 	ld hl,undefmsg
-	call prtext
+	call prt3
 	pop hl
 	call prhl
 	ld hl,inmsg
@@ -1269,4 +1267,3 @@ renerr:	push de
 	ld hl,(DATLIN)
 	call prhl
 	jp crlf
-undefmsg: db "Undefined line ",0

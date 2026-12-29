@@ -129,12 +129,27 @@ fouto:	call xrom
 	dw xfouto
 fouth:	call xrom
 	dw xfouth
-saymsg:	call xrom
-	dw xsaymsg
-hellomsg: call xrom
-	dw xhellomsg
-prfree:	call xrom
-	dw xprfree
+findmsg: call xrom
+	dw xfindmsg
+rdtext:	call xrom
+	dw xrdtext
+	chunk
+saymsg:	call findmsg
+	jr prt3
+hellomsg: ld hl,hello
+	call prt3
+prfree:	ld hl,(STKTOP)
+	ld de,(STREND)
+	or a
+	sbc hl,de
+	call prhl
+	ld hl,bytesfree
+; Text in the third part
+prt3:	call rdtext
+	ret z
+	rst 18h
+	jr prt3
+	chunk
 aline:	call xrom
 	dw xaline
 rect:	call xrom

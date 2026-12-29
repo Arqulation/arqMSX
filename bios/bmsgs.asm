@@ -1,21 +1,20 @@
 ; arqMSX's open BIOS: what BASIC says about errors, 1 to 25 and then 50 on. Copyright (c) 2026 Magnominus. SPDX-License-Identifier: GPL-2.0-or-later
 	local
-; What BASIC is, and how much memory's free
-xhellomsg:
-	ld hl,hello
-	call prtext
-	jr xprfree
+; What BASIC is, and how much memory's free. These are only found here: they're printed with the RAM back, as what a program
+; has in the hooks for printing may be in it
 hello:	db "arqMSX BASIC",13,10,0
-xprfree:	ld hl,(STKTOP)
-	ld de,(STREND)
-	or a
-	sbc hl,de
-	call prhl
-	ld hl,bytesfree
-	jp prtext
 bytesfree: db " Bytes free",13,10,0
-; What error E is
-xsaymsg:
+extramsg: db "?Extra ignored",13,10,0
+redomsg: db "?Redo from start",13,10,0
+undefmsg: db "Undefined line ",0
+foundmsg: db "Found:",0
+skipmsg: db "Skip :",0
+xrdtext: ld a,(hl)
+	inc hl
+	or a
+	ret
+; HL to what error E is
+xfindmsg:
 	ld hl,messages
 	ld a,e
 	cp 26
@@ -28,13 +27,12 @@ xsaymsg:
 er4:	ld a,23
 er3:	ld b,a
 er6:	dec b
-	jr z,er8
+	ret z
 er7:	ld a,(hl)
 	inc hl
 	or a
 	jr nz,er7
 	jr er6
-er8:	jp prtext
 messages:
 	db "NEXT without FOR",0,"Syntax error",0,"RETURN without GOSUB",0,"Out of DATA",0,"Illegal function call",0
 	db "Overflow",0,"Out of memory",0,"Undefined line number",0,"Subscript out of range",0,"Redimensioned array",0

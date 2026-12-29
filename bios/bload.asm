@@ -60,7 +60,7 @@ tapsay:	ld de,(CURLIN)
 	and e
 	inc a
 	ret nz
-	call prtext
+	call prt3
 	ld hl,FILNM2
 	ld b,6
 ts1:	ld a,(hl)
@@ -68,8 +68,6 @@ ts1:	ld a,(hl)
 	rst 18h
 	djnz ts1
 	jp crlf
-foundmsg: db "Found:",0
-skipmsg: db "Skip :",0
 ; The name behind CSAVE and CLOAD
 tapspec:
 	call fspec
