@@ -18,6 +18,8 @@ enum { TAPE_TONE = 8000 };
 // The Z80's clocks that giving one takes here. Any number would do, but some loaders have a moment when the VDP's interrupt
 // stops them, on a real MSX too, and with this one none of the tapes to hand is at it then
 enum { TAPE_GIVEN = 200 };
+// The line where the Z80 goes on when a file is in
+enum { TAPE_STOP = 12 };
 // The reads of the port in a frame that mean a program is listening to the tape: a joystick is looked at far less
 enum { TAPE_READS = 150 };
 
@@ -102,6 +104,17 @@ void tapeRoutine(struct Msx* o) {
 	z->pc = (uint16_t) (msxBusRead(o, z->sp) | msxBusRead(o, (uint16_t) (z->sp + 1)) << 8);
 	z->sp += 2;
 	o->m.clock += TAPE_GIVEN * MSX_CPU;
+}
+
+// The Z80's wait when the motor goes off after a file, with fastTape: to a line high in the picture. Some loaders crash when the
+// VDP's interrupt comes soon after, on a real MSX too, where it's a matter of luck
+int32_t tapeStop(const struct Msx* o) {
+	if (!o->fastTape || !turns(o)) {
+		return 0;
+	}
+	int32_t const frame = (o->pal ? TMS9918_LINES_PAL : TMS9918_LINES_NTSC) * MSX_LINE;
+	int32_t const wait = (TAPE_STOP * MSX_LINE - o->m.clock) % frame;
+	return (wait + frame) % frame / MSX_CPU * MSX_CPU;
 }
 
 bool msxTapeRuns(const struct Msx* o) {

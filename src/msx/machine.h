@@ -166,6 +166,7 @@ static inline bool gfxPort(const struct Msx* o, uint8_t port) {
 // The cassette (tape.c), all only with one in: up to a clock of this frame; what it gives the port now; the processor at
 // one of the BIOS's two routines; the frame over; and at the start, stopped
 void tapeTo(struct Msx*, int32_t clock);
+int32_t tapeStop(const struct Msx*);
 uint8_t tapeLevel(struct Msx*);
 void tapeRoutine(struct Msx*);
 void tapeFrame(struct Msx*, int32_t frame);

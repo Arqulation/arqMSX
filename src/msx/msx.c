@@ -695,6 +695,7 @@ static void setPortC(struct Msx* o, uint8_t v) {
 	}
 	if (o->tape && ((o->m.portC ^ v) & 0x10)) {
 		tapeTo(o, o->m.clock);
+		o->m.clock += tapeStop(o);
 	}
 	o->m.portC = v;
 }
