@@ -131,7 +131,7 @@ INRAM	equ 0
 	db 0
 	jp nodisk
 	db 0
-	jp newpad		; 01AD
+	jp gtpad		; 01AD
 	db 0
 	ds 1B5h-$,0C9h
 	jp chgmdp
@@ -698,7 +698,8 @@ nodisk:	scf
 
 ; --- The mouse and the light pen
 
-newpad:
+	include "pads.asm"
+pads2:
 	sub 12
 	jr c,np9		; no light pen
 	ld b,10h		; what's written to the ports for the first

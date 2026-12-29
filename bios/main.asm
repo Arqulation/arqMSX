@@ -2101,9 +2101,6 @@ keytrig:
 	call snsmat
 	and 1
 	jr gt3
-gtpad:
-	xor a
-	ret
 ; Paddle A: 1, 3 to 11 are the lines of port 1, and 2 to 12 port 2's. A pulse at the port's pin 8 starts one of the
 ; paddle's, as long as it's turned
 gtpdl:
@@ -3602,6 +3599,11 @@ kr2:	inc b
 	part
 kr3:	pop de
 	ret
+	part
+
+	if MSX2=0
+	include "pads.asm"
+	endif
 	part
 
 ; The five triggers to TRGFLG, a bit each and 0 for pressed: space, then port 1's two in bits 4 and 5, and port 2's in 6 and

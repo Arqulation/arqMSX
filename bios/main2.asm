@@ -129,8 +129,6 @@ sa3:	pop af
 
 ; The mouse and the light pen are the sub-ROM's
 gtpad2:
-	cp 8
-	jp c,gtpad
 	push ix
 	ld ix,01ADh
 	jp subrom
