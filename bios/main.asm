@@ -146,11 +146,7 @@ INRAM	equ 0
 	else
 	jp upc
 	endif
-	if MSX2
-	jp tupc2
-	else
-	jp tupc
-	endif
+	jp qtupc
 	jp qdownc
 	if MSX2
 	jp tdownc2
@@ -2115,6 +2111,35 @@ gtpdl:	push ix
 	endif
 	low
 	include "pace.asm"
+mapmlt:
+	ld a,c
+	rrca
+	ld a,0F0h
+	jr nc,mm1
+	ld a,0Fh
+mm1:	ld (CMASK),a
+	ld a,c
+	add a,a
+	add a,a
+	and 0F8h
+	ld l,a
+	ld a,e
+	and 7
+	or l
+	ld l,a
+	ld a,e
+	rrca
+	rrca
+	rrca
+	and 7
+	ld h,a
+	ld bc,(MLTCGP)
+	add hl,bc
+	ld (CLOC),hl
+	pop bc
+	pop de
+	ret
+	low
 	if PARTS
 	chunk 4000h
 	endif
@@ -2450,7 +2475,7 @@ mapxyc:
 	push bc
 	ld a,(SCRMOD)
 	cp 3
-	jr z,mapmlt
+	jp z,mapmlt
 	ld d,c
 	ld a,c
 	and 7
@@ -2486,34 +2511,6 @@ mapxyc:
 	endif
 	low
 
-mapmlt:
-	ld a,c
-	rrca
-	ld a,0F0h
-	jr nc,mm1
-	ld a,0Fh
-mm1:	ld (CMASK),a
-	ld a,c
-	add a,a
-	add a,a
-	and 0F8h
-	ld l,a
-	ld a,e
-	and 7
-	or l
-	ld l,a
-	ld a,e
-	rrca
-	rrca
-	rrca
-	and 7
-	ld h,a
-	ld bc,(MLTCGP)
-	add hl,bc
-	ld (CLOC),hl
-	pop bc
-	pop de
-	ret
 	low
 bits:	db 80h,40h,20h,10h,8,4,2,1
 fetchc:
@@ -3032,6 +3029,8 @@ tapioe:
 	quiet 4000h
 qdownc:	jp downc2
 	quiet 4000h
+qtupc:	jp tupc2
+	quiet 4000h
 qsetrd:	jp setrd14
 	quiet 4000h
 qsetwrt: jp setwrt14
@@ -3044,6 +3043,8 @@ qldirvm: jp ldirvm
 	else
 	quiet 4000h
 qdownc:	jp downc
+	quiet 4000h
+qtupc:	jp tupc
 	quiet 4000h
 qsetwrt: jp setwrt
 	endif

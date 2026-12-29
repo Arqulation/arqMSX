@@ -227,6 +227,11 @@ sett32:
 	call setmode
 	ld hl,T32NAM
 	jr settabs
+	if MSX2*(1-INSUB)
+setgrp:	push ix
+	ld ix,0EDh
+	jp subrom
+	else
 setgrp:
 	ld de,0200h
 	call setmode
@@ -242,6 +247,7 @@ setgrp:
 	ld b,a
 	ld c,4
 	jp wrtvdp
+	endif
 	low
 	if MSX2=0
 setmlt:
@@ -308,6 +314,53 @@ init32a:
 	call clstext
 	jp sett32
 	part
+	low
+; The tables in use, from those at HL
+usetabs:
+	ld e,(hl)
+	inc hl
+	ld d,(hl)
+	inc hl
+	ld (NAMBAS),de
+	inc hl
+	inc hl
+	ld e,(hl)
+	inc hl
+	ld d,(hl)
+	inc hl
+	ld (CGPBAS),de
+	ld e,(hl)
+	inc hl
+	ld d,(hl)
+	inc hl
+	ld (ATRBAS),de
+	ld e,(hl)
+	inc hl
+	ld d,(hl)
+	ld (PATBAS),de
+	ret
+
+	if MSX2
+; Screens 0 to 7 have 16 colors
+fourbits:
+	push af
+	ld hl,FORCLR
+	ld a,0Fh
+	and (hl)
+	ld (hl),a
+	inc hl			; BAKCLR
+	ld a,0Fh
+	and (hl)
+	ld (hl),a
+	pop af
+	ret
+	endif
+	part
+	if MSX2*(1-INSUB)
+inigrp:	push ix
+	ld ix,0DDh
+	jp subrom
+	else
 inigrp:
 	call disscr
 	ld a,2
@@ -335,6 +388,7 @@ ig1:	out (VDPDAT),a
 	call chgclr
 	call setgrp
 	jp shown
+	endif
 	part
 	if INSUB
 ; Each of the three thirds has the names 0 to 255

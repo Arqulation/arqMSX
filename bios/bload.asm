@@ -633,6 +633,7 @@ bl5:	push hl
 	jr nz,bl9
 	res 7,h
 	res 6,h
+	ld (FRBEG),hl		; (so they never seem to be at 64 KB's end)
 bl9:
 	endif
 	call WVADDR

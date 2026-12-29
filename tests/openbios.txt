@@ -105,4 +105,11 @@ c 15
 expect pc != C005
 c 6
 expect pc == C005 && sp == EF00
+-- A call one byte into TUPC, which a program makes, runs its address as code: nothing may change
+e C000 f3 21 00 d0 36 55 cd 06 01 18 fe
+set iff 0
+set sp EF00
+set pc C000
+c 2
+expect pc == C009 && sp == EF00 && [D000] == 55 && hl == D000
 q

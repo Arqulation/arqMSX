@@ -21,46 +21,4 @@ paces:	db 234,228,22,27,14,28,31,25,22,7,6
 	else
 paces:	db 129,132,0,2,0,0,0,0,0,3
 	endif
-
 	low
-
-; The tables in use, from those at HL
-usetabs:
-	ld e,(hl)
-	inc hl
-	ld d,(hl)
-	inc hl
-	ld (NAMBAS),de
-	inc hl
-	inc hl
-	ld e,(hl)
-	inc hl
-	ld d,(hl)
-	inc hl
-	ld (CGPBAS),de
-	ld e,(hl)
-	inc hl
-	ld d,(hl)
-	inc hl
-	ld (ATRBAS),de
-	ld e,(hl)
-	inc hl
-	ld d,(hl)
-	ld (PATBAS),de
-	ret
-
-	if MSX2
-; Screens 0 to 7 have 16 colors
-fourbits:
-	push af
-	ld hl,FORCLR
-	ld a,0Fh
-	and (hl)
-	ld (hl),a
-	inc hl			; BAKCLR
-	ld a,0Fh
-	and (hl)
-	ld (hl),a
-	pop af
-	ret
-	endif
