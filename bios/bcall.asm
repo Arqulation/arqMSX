@@ -5,7 +5,7 @@
 PROCNM	equ 0FD89h
 	local
 ; What FD22h has the address of, for one who has another ROM in place of this one's first half
-	chunk
+	chunk 4000h
 bascall:
 	push hl
 	ld hl,(0FD22h)

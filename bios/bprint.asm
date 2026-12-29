@@ -661,6 +661,7 @@ ipbrk:	ld hl,(SAVTXT)
 	jp brk
 extramsg: db "?Extra ignored",13,10,0
 redomsg: db "?Redo from start",13,10,0
+putdesc:			; the string whose three bytes are at HL
 ps0:	ld b,(hl)
 	inc hl
 	ld a,(hl)

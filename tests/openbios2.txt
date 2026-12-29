@@ -155,4 +155,18 @@ set sp EF00
 set pc C000
 c 2
 expect pc == C009 && sp == EF00 && [D000] == 55 && hl == D000
+-- And one byte into ISCNTC
+e C000 f3 21 00 d0 36 55 cd 0bc 00 18 fe
+set iff 0
+set sp EF00
+set pc C000
+c 2
+expect pc == C009 && sp == EF00 && [D000] == 55
+-- And one byte into LEFTC
+e C000 f3 21 00 d0 36 55 cd 00 01 18 fe
+set iff 0
+set sp EF00
+set pc C000
+c 2
+expect pc == C009 && sp == EF00 && [D000] == 55
 q

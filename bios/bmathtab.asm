@@ -35,8 +35,9 @@
 	call inpage1
 	dw logarith
 	if MSX2=0
-; LEFTC, on an even page: one cartridge starts in its own data, which reads the upper half of this address
-	hole 2A78h
+; LEFTC, on an even page: one cartridge starts in its own data, which reads the upper half of this address. And another program
+; calls one byte into the jump here, which is ADD A,2Ah then
+	hole 2AC6h
 leftcj:	jp leftc
 	endif
 	hole 2AFFh

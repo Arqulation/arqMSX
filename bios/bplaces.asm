@@ -270,15 +270,12 @@ frmqnt	equ frmqn0
 	endif
 	hole 6627h		; room for a string of A characters, in DSCTMP
 	jp newroom
-	hole 6678h		; the text at HL is printed, up to a 0 or a quotation mark
-prmsg:	ld a,(hl)
-	inc hl
-	or a
-	ret z
-	cp '"'
-	ret z
-	rst 18h
-	jr prmsg
+; The text at HL is printed, up to a 0 or a quotation mark. It's BASIC's value after that: a USR routine that ends with
+; this gives a string
+	hole 6678h
+	call strlit
+	call frestr
+	jp putdesc
 	hole 67D0h
 	jp frestr
 	if MSX2=0

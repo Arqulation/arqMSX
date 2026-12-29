@@ -86,11 +86,7 @@ INRAM	equ 0
 	jp calpat
 	jp calatr
 	jp gspsiz
-	if MSX2
-	jp grpprt2
-	else
-	jp grpjmp
-	endif
+	jp qgrpprt
 	jp gicini		; 0090
 	jp wrtpsg
 	jp rdpsg
@@ -105,7 +101,7 @@ INRAM	equ 0
 	jp inlin
 	jp qinlin
 	jp breakx
-	jp iscntc
+	jp qiscntc
 	jp iscntc
 	jp beep			; 00C0
 	jp cls
@@ -137,7 +133,7 @@ INRAM	equ 0
 	jp rightc
 	endif
 	if MSX2
-	jp leftc2
+	jp qleftc
 	else
 	jp leftcj
 	endif
@@ -163,7 +159,7 @@ INRAM	equ 0
 	else
 	jp mapxyc
 	endif
-	jp fetchc
+	jp qfetchc
 	jp storec
 	if MSX2
 	jp setatr2
@@ -195,7 +191,7 @@ INRAM	equ 0
 	jp wslreg
 	jp rdvdp
 	jp snsmat
-	jp HPHYD
+	jp qphydio
 	jp HFORM
 	jp isflio
 	jp outdlp
@@ -3050,6 +3046,20 @@ qsetwrt: jp setwrt
 	endif
 	quiet 4000h
 qinitio: jp initio
+	quiet 4000h
+qiscntc: jp iscntc
+	quiet 4000h
+qfetchc: jp fetchc
+	quiet 4000h
+qphydio: jp HPHYD
+	quiet 4000h
+	if MSX2
+qgrpprt: jp grpprt2
+	quiet 4000h
+qleftc:	jp leftc2
+	else
+qgrpprt: jp grpjmp
+	endif
 	quiet 4000h
 qdisscr: jp disscr
 	quiet 4000h
