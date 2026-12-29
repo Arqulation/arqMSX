@@ -530,22 +530,41 @@ kdspec:
 	cp 51
 	jr z,kdcaps
 	cp 53
-	ret c
+	jp c,kd4		; Shift, Ctrl and Graph
 	cp 58
 	jr c,kdfunc
 	cp 60
 	jr z,kdstop
 	cp 65
-	jr nz,kd4
+	jp nz,kd4
 	bit 0,c
-	jr nz,kd4
+	jp nz,kd4
 	ld a,12			; Shift with Home clears the screen
 	jr keyput
+	if PARTS
 	low
-kd4:	ld hl,keyspecial-58
+	else
+	chunk 4000h
+	endif
+kd4:	ld a,e
+	cp 65
+	jr z,kd4b
+	cp 72
+	call c,kdshift		; (which may leave another key in A, or drop the address it's to return to)
+kd4b:	sub 58
+	ret c
+	ld hl,keyspecial
+	ld e,a
+	ld d,0
 	add hl,de
 	ld a,(hl)
-	jr keyput
+	jp keyput
+kdshift: ld c,a
+	jp HKYEA
+	if PARTS
+	else
+	endchunk
+	endif
 kdcaps:
 	ld hl,CAPST
 	ld a,(hl)

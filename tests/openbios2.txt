@@ -190,6 +190,20 @@ key 5 4
 c 12
 expect [D100] == 5
 e FDCC c9
+-- H.KYEA can put another key's number in A, or drop its return address so that the key does nothing
+e FDD1 3e 3f c9
+e FBF0 0 0
+e F3F8 0f0 0fb 0f0 0fb
+key space 3
+c 12
+expect [FBF0] == 0d
+e FDD1 e1 c9
+e FBF0 0 0
+e F3F8 0f0 0fb 0f0 0fb
+key space 3
+c 12
+expect [FBF0] == 0
+e FDD1 c9 c9 c9
 -- H.CHPU can go on 5 bytes behind its return, to have letters in screen 2
 e C100 e3 7d c6 05 6f e3 c9
 e C000 f3 21 01 01 22 dc f3 3e 41 cd a2 00 18 fe
