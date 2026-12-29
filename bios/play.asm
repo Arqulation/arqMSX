@@ -324,33 +324,12 @@ pnlen:	push hl
 	jr pn5
 
 	chunk
-pnote:	ld e,a
-	ld d,0
-	ld hl,psemis
-	add hl,de
-	ld b,(hl)
+pnote:	ld b,a
 	call pchar
-	jr c,po3
-	cp '+'
-	jr z,po1
-	cp '#'
-	jr z,po1
-	cp '-'
-	jr z,po2
-	call pback
-	jr po3
-po1:	inc b
-	jr po3
-po2:	dec b
-po3:	ld a,(ix+MOCT)		; twelve to an octave
-	dec a
-	ld e,a
-	add a,a
-	add a,e
-	add a,a
-	add a,a
-	add a,b
-	call pperiod
+	jr nc,po1
+	xor a
+po1:	call pitch
+	call c,pback
 	jp pnlen
 
 	chunk
@@ -379,4 +358,3 @@ ps8:	ld e,(hl)
 	ret
 
 	chunk
-psemis:	db 9,11,0,2,4,5,7	; A to G

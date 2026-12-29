@@ -404,6 +404,48 @@ fb7:	xor a
 	pop hl
 	ret
 
+; The period of note B (0 is A) with what's behind it, A, at the octave of the voice at IX: carry when that's no sign and has to
+; be put back (0 there isn't: the string's end)
+xpitch:	ld c,0
+	ld e,b
+	ld d,c
+	ld hl,pitches
+	add hl,de
+	ld b,(hl)
+	or a
+	jr z,pitch3
+	cp '-'
+	jr z,pitch2
+	cp '+'
+	jr z,pitch1
+	cp '#'
+	jr z,pitch1
+	inc c
+	jr pitch3
+pitch1:	inc b			; (B+ is the C of the same octave, and C- its B)
+	ld a,b
+	sub 12
+	jr nz,pitch3
+	ld b,a
+	jr pitch3
+pitch2:	dec b
+	jp p,pitch3
+	ld b,11
+pitch3:	ld a,(ix+MOCT)		; twelve to an octave
+	dec a
+	ld e,a
+	add a,a
+	add a,e
+	add a,a
+	add a,a
+	add a,b
+	push bc
+	call xpperiod
+	pop bc
+	rr c
+	ret
+pitches: db 9,11,0,2,4,5,7	; A to G
+
 	local
 ; The tone period of note A, 0 a C of octave 1: each octave's are half the one's below it
 xpperiod:

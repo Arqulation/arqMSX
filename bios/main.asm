@@ -1675,19 +1675,17 @@ gicini:
 	pop de
 	pop hl
 	ret
-gi0:	ld hl,psginit
-	ld bc,0E00h
-gi1:	ld a,c
-	out (PSGADR),a
-	ld a,(hl)
+gi0:	ld e,0B8h		; the voices are quiet: their notes and the envelope stay
+	ld a,7
+gi1:	out (PSGADR),a
+	push af
+	ld a,e
 	out (PSGWR),a
-	inc hl
-	inc c
-	djnz gi1
-	ld a,15
-	out (PSGADR),a
-	ld a,8Fh
-	out (PSGWR),a
+	pop af
+	ld e,0
+	inc a
+	cp 11
+	jr nz,gi1
 	xor a
 	ld (MUSICF),a
 	ld (PLYCNT),a
@@ -1730,8 +1728,6 @@ gi3:	xor a
 	endif
 	ret
 	part
-psginit:
-	db 55h,0,0,0,0,0,0,0B8h,0,0,0,0Bh,0,0
 wrtpsg:
 	di
 	out (PSGADR),a
@@ -3095,6 +3091,9 @@ initio:
 	ld a,0Eh
 	out (PPICTL),a
 	call HINIP
+	ld a,11
+	out (PSGADR),a
+	out (PSGWR),a
 	jp gicini
 
 ; From the start once more, for programs: a mark at FD99h stays, by which a cartridge knows that it's the second time
@@ -3172,6 +3171,14 @@ usr1:	ld (hl),fcerr and 0FFh
 	if MSX2
 cold2c:	call cold2
 	endif
+	xor a
+	out (PSGADR),a
+	ld a,55h
+	out (PSGWR),a
+	ld a,15
+	out (PSGADR),a
+	ld a,8Fh
+	out (PSGWR),a
 	call initio
 	call inifnk
 	in a,(VDPREG)
@@ -3577,15 +3584,15 @@ outd2:	pop af
 ; The five triggers to TRGFLG, a bit each and 0 for pressed: space, then port 1's two in bits 4 and 5, and port 2's in 6 and
 ; 7. The three between are 0. Some programs look there. (With no EI, as the interrupt's in it)
 triggers:
-	ld a,40h
+	xor a
+	call joybits
+	and 30h
+	ld b,a
+	ld a,40h		; (port 2 last: it stays the one that's chosen)
 	call joybits
 	rlca
 	rlca
 	and 0C0h
-	ld b,a
-	xor a
-	call joybits
-	and 30h
 	or b
 	ld b,a
 	ld a,(NEWKEY+8)

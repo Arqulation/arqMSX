@@ -170,11 +170,11 @@ er1:	ld sp,(SAVSTK)
 	ld a,h
 	and l
 	inc a
-	jr z,er2
+	jr z,er3		; (one that's typed can go to ON ERROR's line too)
 	ld (OLDLIN),hl
 	ld hl,(SAVTXT)
 	ld (OLDTXT),hl
-	ld hl,(ONELIN)
+er3:	ld hl,(ONELIN)
 	ld a,h
 	or l
 	jr z,er2
@@ -194,7 +194,7 @@ er2:	xor a
 	call saymsg
 	ld a,7
 	rst 18h
-inline:	ld hl,(ERRLIN)
+	ld hl,(ERRLIN)
 in9:	ld a,h
 	and l
 	inc a
@@ -263,7 +263,6 @@ en2:	push hl
 	pop hl
 en3:	ld (SAVTXT),hl
 	ld de,(CURLIN)
-	ld (ERRLIN),de
 	ld a,d
 	and e
 	inc a
@@ -277,7 +276,8 @@ en4:	pop af
 	call backtext
 	ld hl,breakmsg
 	call prtext
-	jp inline
+	ld hl,(CURLIN)
+	jp in9
 breakmsg: db "Break",7,0
 contstt:
 	ret nz
