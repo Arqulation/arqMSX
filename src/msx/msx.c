@@ -1452,9 +1452,12 @@ void msxReset(struct Msx* o) {
 	(void) z80Nmi;
 	m->vdp.lines = o->pal ? TMS9918_LINES_PAL : TMS9918_LINES_NTSC;
 	msxVdpPower(o);
-	if (o->msx2) {
-		// (Its BIOS sets the VDP to 50 or 60 Hz by bit 7 of this byte, which is what tells the regions' machines apart)
+	if (o->msx2 || o->open) {
+		// (An MSX2's BIOS sets the VDP to 50 or 60 Hz by bit 7 of this byte, which is what tells the regions' machines apart,
+		// and arqMSX's own times keys and notes by it on an MSX too)
 		o->bios[0x2B] = (uint8_t) ((o->bios[0x2B] & 0x7F) | (o->pal ? 0x80 : 0));
+	}
+	if (o->msx2) {
 		msxVdp2Power(o);
 		o->m2.vdp.v9958 = o->plus;
 		o->m2.subslots = 0;
