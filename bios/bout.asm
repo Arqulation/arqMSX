@@ -404,6 +404,47 @@ fb7:	xor a
 	pop hl
 	ret
 
+; BASE(C) becomes DE
+xbaseset:
+	ld a,c
+	cp 20
+	jp nc,fcer
+	push af			; each table has its own steps, and lies below 4000h
+	ld hl,basesteps+5
+	sub 11
+	cp 2
+	jr c,base3
+	ld l,basesteps and 0FFh
+	ld h,basesteps/256
+	add a,11
+base4:	sub 5
+	jr nc,base4
+	add a,5
+	add a,l
+	ld l,a
+	jr nc,base3
+	inc h
+base3:	ld b,(hl)		; (a power of two)
+	ld hl,1
+base5:	add hl,hl
+	djnz base5
+	dec hl
+	ld a,h
+	or 0C0h
+	and d
+	ld b,a
+	ld a,l
+	and e
+	or b
+	jp nz,fcer
+	pop af
+	call baseat
+	ld (hl),e
+	inc hl
+	ld (hl),d
+	ret
+basesteps: db 10,6,11,7,11,13
+
 ; The period of note B (0 is A) with what's behind it, A, at the octave of the voice at IX: carry when that's no sign and has to
 ; be put back (0 there isn't: the string's end)
 xpitch:	ld c,0

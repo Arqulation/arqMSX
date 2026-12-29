@@ -1553,7 +1553,6 @@ vdpfn:	call vdpnum
 	call fnbyte
 	pop hl
 	ret
-basesteps: db 10,6,11,7,11,13
 basestt:
 	call vdpnum
 	push de
@@ -1562,42 +1561,7 @@ basestt:
 	call getint
 	pop bc
 	push hl
-	ld a,c
-	cp 20
-	jp nc,fcer
-	push af			; each table has its own steps, and lies below 4000h
-	ld hl,basesteps+5
-	sub 11
-	cp 2
-	jr c,bs3
-	ld l,basesteps and 0FFh
-	ld h,basesteps/256
-	add a,11
-bs4:	sub 5
-	jr nc,bs4
-	add a,5
-	add a,l
-	ld l,a
-	jr nc,bs3
-	inc h
-bs3:	ld b,(hl)		; (a power of two)
-	ld hl,1
-bs5:	add hl,hl
-	djnz bs5
-	dec hl
-	ld a,h
-	or 0C0h
-	and d
-	ld b,a
-	ld a,l
-	and e
-	or b
-	jp nz,fcer
-	pop af
-	call baseat
-	ld (hl),e
-	inc hl
-	ld (hl),d
+	call baseset
 	ld a,c			; the screen that's there now is put there
 	ld b,-1 and 0FFh
 bs1:	inc b

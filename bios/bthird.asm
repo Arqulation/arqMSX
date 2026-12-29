@@ -9,6 +9,8 @@ ROMVARS	equ PARM1+96		; where a cartridge's program has its variables, when that
 XSTACK	equ BUF+258
 WORDB	equ PARM1+16
 	chunk
+baseset: call xrom
+	dw xbaseset
 pitch:	call xrom
 	dw xpitch
 pperiod:	call xrom

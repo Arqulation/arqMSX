@@ -333,7 +333,11 @@ keyhkd:
 	ld hl,SCNCNT
 	dec (hl)
 	jp nz,kiend
-	ld (hl),3
+	ld (hl),3-MSX2		; (at 50 Hz it's every frame)
+	call is50
+	jr nc,ki5
+	ld (hl),1
+ki5:
 	call keyscan
 	jp kiend
 	part
@@ -380,17 +384,22 @@ ks4:	inc hl
 	djnz ks2
 	dec c
 	jr nz,ks5
-	ld a,13
-	ld (REPCNT),a
-	ret
-	part
+	ld hl,REPCNT
+	ld (hl),13+7*MSX2
+	call is50
+	jr nc,ks5
+	ld (hl),39-7*MSX2
 ; Nothing changed: what's held comes again, when the one before has been taken
-ks5:	ld hl,REPCNT
+ks5:	call bufempty		; (it waits for as long as there's a key nobody has read)
+	ret nz
+	ld hl,REPCNT
 	dec (hl)
 	ret nz
 	ld (hl),1
-	call bufempty
-	ret nz
+	call is50
+	jr nc,ks9
+	ld (hl),3-MSX2
+ks9:
 	ld hl,NEWKEY
 	ld b,11
 ks6:	ld a,b
@@ -450,6 +459,11 @@ kr3:	pop de
 	org 44Eh
 	ret
 	endif
+	part
+; Carry for a machine with 50 frames a second
+is50:	ld a,(ROMID)
+	rlca
+	ret
 	part
 keydown:
 	call HKEYC		; (which may have another key, or none, in A)
