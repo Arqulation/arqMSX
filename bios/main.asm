@@ -677,6 +677,9 @@ kilbuf:
 chsns:
 	ei
 	push hl
+	ld l,9			; (as long as a real one takes: programs count how often they've asked)
+ce1:	dec l
+	jr nz,ce1
 	call bufempty
 	pop hl
 	ld a,0			; (some look at A, and not at Z)
@@ -2142,15 +2145,14 @@ gp2:	di
 	out (PSGWR),a
 	ld a,14
 	out (PSGADR),a
-	ld c,-1
-gp3:	inc c
-	ld a,c
-	inc a
+	ld c,0
+gp3:	inc c			; (as fast as a real one counts)
 	jr z,gp4
 	in a,(PSGRD)
 	and b
 	jr nz,gp3
-gp4:	ei
+gp4:	dec c
+	ei
 	ld a,c
 	ret
 	part
@@ -3055,6 +3057,7 @@ tof2:	pop bc
 	pop af
 	ei
 	ret
+tapioe:
 ; Programs call the BIOS a byte or two beside an entry, and so run the end of the one before's address as code; on a real
 ; MSX that's harmless. These are at addresses where it is so here too
 	if MSX2

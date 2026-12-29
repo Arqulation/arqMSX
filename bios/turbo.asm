@@ -387,7 +387,7 @@ pcc7:	or a
 	ret nz
 	inc a
 	ret
-	ds fil14-$
+	ds tapioe-$
 ; There's no tape: BLOAD and BSAVE stop with an error before what these have the place of
 	org blnotr
 ; The disk's ROM for BASIC's third part: with the RAM back in page 2, for MSX-DOS 2 has its own there. HL is lost then

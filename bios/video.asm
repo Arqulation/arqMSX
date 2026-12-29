@@ -54,15 +54,19 @@ setwrt:
 	part
 rdvrm:
 	call setrd
+	if MSX2=0
 	ex (sp),hl
 	ex (sp),hl
+	endif
 	in a,(VDPDAT)
 	ret
 wrtvrm:
 	push af
 	call setwrt
+	if MSX2=0
 	ex (sp),hl
 	ex (sp),hl
+	endif
 	pop af
 	out (VDPDAT),a
 	ret
@@ -78,7 +82,12 @@ fv1:	ld c,b
 	ld b,a
 	pop af
 fv2:	out (VDPDAT),a
+	if MSX2
 	nop
+	else
+	ex (sp),hl		; (as long as a real one takes)
+	ex (sp),hl
+	endif
 	djnz fv2
 	dec c
 	jr nz,fv2

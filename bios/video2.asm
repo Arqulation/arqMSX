@@ -3,17 +3,24 @@
 
 ; Register C's place in what's kept of them: 8 to 23 have one of their own
 keepreg:
-	push hl
+	ld a,c
+	cp 8
+	jr nc,kk6
+	push hl			; (most are one of these)
+	ld hl,RG0SAV
+	add a,l
+	ld l,a
+	ld (hl),b
+	pop hl
+	ld a,b
+	ld b,0
+	ret
+kk6:	push hl
 	push bc
 	ld a,b
 	ld b,0
-	ld hl,RG0SAV
-	bit 3,c
-	jr nz,kk1
-	bit 4,c
-	jr z,kk2
-kk1:	ld hl,RG8SAV-8
-kk2:	add hl,bc
+	ld hl,RG8SAV-8
+	add hl,bc
 	ld b,a
 	ld a,c
 	cp 24
@@ -171,15 +178,25 @@ nstwrt:
 	jr sw2
 ; The same in the first 16 KB only, as the main ROM's older entries have it on every screen
 setrd14:
-	push bc
-	ld b,0
-	xor a
-	jr sw3
+	ld a,h
+	and 3Fh
+	jr sw4
 setwrt14:
-	push bc
-	ld b,40h
+	ld a,h
+	and 3Fh
+	or 40h
+sw4:	push af
 	xor a
-	jr sw3
+	di
+	out (VDPREG),a
+	ld a,8Eh
+	out (VDPREG),a
+	ld a,l
+	out (VDPREG),a
+	pop af
+	out (VDPREG),a
+	ei
+	ret
 	out (VDPREG),a		; (nobody gets here: programs look for the first OUT behind SETWRT's jump, for its port)
 	chunk 0
 rdvrm14:
