@@ -2420,14 +2420,7 @@ tapout:
 	ld b,8
 tt1:	rrca
 	push af
-	push bc
-	call c,one
-	pop bc
-	pop af
-	push af
-	push bc
-	call nc,zero
-	pop bc
+	call abit
 	pop af
 	djnz tt1
 	call one
@@ -2449,18 +2442,20 @@ tf1:	dec bc
 	ei
 	ret
 	part
-one:
-	call onewave
+abit:	jr nc,zero		; (the carry: none of this changes BC)
+one:	ld hl,(ONES)
+	nop
+	nop
+	call wave1
 onewave:
 	ld hl,(ONES)
-	jr wave
+	ld a,(ix+0)
+	jr wave1
 zero:
 	ld hl,(ZEROS)
 ; Low for L and high for H, in turns of 16 clocks. L is the lower of the two for what's done between waves, which is all
-; in the low half: this fills that up
-wave:
-	ld a,(ix+0)
-	ld a,(ix+0)
+; in the low half: this, and what's before it, fills that up
+wave1:	ld a,(ix+0)
 	ld a,l
 wv1:	dec a
 	jp nz,wv1
