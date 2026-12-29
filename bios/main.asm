@@ -435,6 +435,7 @@ is50:	ld a,(ROMID)
 	ret
 	low
 keydown:
+	ld c,a			; (one that takes the hook has the key from here)
 	call HKEYC		; (which may have another key, or none, in A)
 	cp 90
 	ret nc
@@ -664,9 +665,10 @@ kilbuf:
 chsns:
 	ei
 	push hl
-	ld l,9			; (as long as a real one takes: programs count how often they've asked)
+	ld l,7			; (as long as a real one takes: programs count how often they've asked)
 ce1:	dec l
 	jr nz,ce1
+	call fnkshift
 	call bufempty
 	pop hl
 	ld a,0			; (some look at A, and not at Z)
@@ -687,6 +689,7 @@ chget:
 	call z,dspcsr
 cg1:	ei
 	halt
+	call fnkshift
 	call bufempty
 	jr z,cg1
 	ld a,(CSRSW)
@@ -713,11 +716,13 @@ chput:
 	push bc
 	push af
 	call HCHPU
+	jp cutext
+	nop
+	nop
+	pop af			; (5 behind the hook's return: one that wants letters in screen 2 as well goes on here)
+	push af
 	ld b,a
-	ld a,(SCRMOD)
-	cp 2
-	jr nc,cu1
-	push bc
+cu0:	push bc
 	ld a,(CSRSW)
 	or a
 	call nz,eracsr
@@ -731,6 +736,20 @@ cu1:	pop af			; (17h behind the hook's return: a cartridge that prints by itself
 	pop de
 	pop hl
 	ret
+	if PARTS
+	low
+	else
+	chunk 4000h
+	endif
+cutext:	ld b,a
+	ld a,(SCRMOD)
+	cp 2
+	jp nc,cu1
+	jp cu0
+	if PARTS
+	else
+	endchunk
+	endif
 	low
 putcsr:	call putch
 	call notecol
@@ -1348,6 +1367,41 @@ inifnk:
 	ret po
 	ei
 	ret
+	if PARTS
+	low
+	else
+	chunk 4000h
+	endif
+; Which function keys go with Shift as it is now: 1 for F1 to F5, and 0 with Z for F6 to F10
+shiftup: ld a,(NEWKEY+6)
+	and 1
+	ret
+; Who waits for a key or asks for one gets the others on the screen when Shift has changed
+fnkshift:
+	ld a,(CNSDFG)
+	or a
+	ret z
+	ld a,(SCRMOD)
+	cp 2
+	ret nc
+	call shiftup
+	push hl
+	ld hl,FNKSWI
+	cp (hl)
+	pop hl
+	ret z
+	push hl
+	push de
+	push bc
+	call dspfnk
+	pop bc
+	pop de
+	pop hl
+	ret
+	if PARTS
+	else
+	endchunk
+	endif
 	low
 
 fnksb:
@@ -1374,10 +1428,10 @@ df1:	ld a,(CRTCNT)
 	ld h,1
 	push hl
 	call blankfrom
+	call shiftup
+	ld (FNKSWI),a
 	ld hl,FNKSTR
-	ld a,(NEWKEY+6)
-	rrca
-	jr c,df3
+	jr nz,df3
 	ld hl,FNKSTR+80
 df3:	ld a,(LINLEN)
 	inc a

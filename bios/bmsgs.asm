@@ -1,5 +1,19 @@
 ; arqMSX's open BIOS: what BASIC says about errors, 1 to 25 and then 50 on. Copyright (c) 2026 Magnominus. SPDX-License-Identifier: GPL-2.0-or-later
 	local
+; What BASIC is, and how much memory's free
+xhellomsg:
+	ld hl,hello
+	call prtext
+	jr xprfree
+hello:	db "arqMSX BASIC",13,10,0
+xprfree:	ld hl,(STKTOP)
+	ld de,(STREND)
+	or a
+	sbc hl,de
+	call prhl
+	ld hl,bytesfree
+	jp prtext
+bytesfree: db " Bytes free",13,10,0
 ; What error E is
 xsaymsg:
 	ld hl,messages

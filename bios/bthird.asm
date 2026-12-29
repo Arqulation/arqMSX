@@ -131,6 +131,10 @@ fouth:	call xrom
 	dw xfouth
 saymsg:	call xrom
 	dw xsaymsg
+hellomsg: call xrom
+	dw xhellomsg
+prfree:	call xrom
+	dw xprfree
 aline:	call xrom
 	dw xaline
 rect:	call xrom

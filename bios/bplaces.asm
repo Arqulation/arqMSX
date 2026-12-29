@@ -415,6 +415,8 @@ playplace:		; (the table's too: compilers' programs go where it says, and with t
 	hole 7D2Fh		; for disks' ROMs: the word here is the routine that shows the start-up picture, and behind it's the message
 	dw 6Ch
 	jp hellomsg
+	hole 7D43h		; how much memory's free, shown
+	jp prfree
 	hole 7E10h		; the program at TXTTAB runs as a cartridge's does
 	ld a,h
 	ld (0FBB1h),a

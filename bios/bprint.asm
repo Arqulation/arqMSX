@@ -89,7 +89,9 @@ toscreen:
 	ret
 ; Text mode and a new line, for what BASIC has to say. The printer's line is ended too
 backtext:
-	call toscreen
+	call intext
+	jp freshline
+intext:	call toscreen
 	ld a,(LPTPOS)
 	or a
 	jr z,bt1
@@ -99,8 +101,8 @@ backtext:
 	call toscreen
 bt1:	ld a,(SCRMOD)
 	cp 2
-	call nc,totext
-	jp freshline
+	ret c
+	jp totext
 ; HL's string, with a new line first when the screen has no room for it
 prstr:	call getypr
 	jr nz,prnum

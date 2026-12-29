@@ -62,19 +62,6 @@ basic:	ld sp,(HIMEM)
 	call hellomsg
 	call diskgo
 	jp ready
-hellomsg:
-	ld hl,hello
-	call prtext
-	jr prfree
-hello:	db "arqMSX BASIC",13,10,0
-prfree:	ld hl,(STKTOP)
-	ld de,(STREND)
-	or a
-	sbc hl,de
-	call prhl
-	ld hl,bytesfree
-	jp prtext
-bytesfree: db " Bytes free",13,10,0
 	chunk
 ; A cartridge with a program in BASIC at 8000h: it's run from there, on the screen there is, and its variables are at C000h
 romtext:
@@ -266,10 +253,11 @@ FNLEV	equ PRMSTK
 ; --- The prompt
 	chunk
 ready1:	ld sp,(SAVSTK)
+	call intext
 	ld a,(EXPTBL)
 	call HREADY
 	ei
-	call backtext
+	call freshline		; (behind the hook)
 okmain:
 	if MSX2
 	ld ix,021Bh		; SET PROMPT's

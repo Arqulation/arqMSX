@@ -126,4 +126,38 @@ set sp EF00
 set pc C000
 c 2
 expect pc == C009 && sp == EF00 && [D000] == 55
+-- Who polls the keyboard with Shift down gets F6 to F10 on the last line, and FBCDh says so
+e C000 fb cd 9c 00 18 fb
+set iff 1
+set sp EF00
+e FCAF 00
+e F3DE ff
+set pc C000
+c 5
+expect [FBCD] == 1
+key shift 20
+c 10
+expect [FBCD] == 0
+c 30
+expect [FBCD] == 1
+-- The key's number is in C too when H.KEYC is called
+e C100 79 32 00 d1 c9
+e FDCC c3 00 c1
+key 5 4
+c 12
+expect [D100] == 5
+e FDCC c9
+-- H.CHPU can go on 5 bytes behind its return, to have letters in screen 2
+e C100 e3 7d c6 05 6f e3 c9
+e C000 f3 21 01 01 22 dc f3 3e 41 cd a2 00 18 fe
+e FDA4 c3 00 c1
+e FCAF 02
+e F661 0
+set iff 0
+set sp EF00
+set pc C000
+c 2
+expect pc == C00C && sp == EF00 && [F3DD] == 2
+e FDA4 c9
+e FCAF 00
 q

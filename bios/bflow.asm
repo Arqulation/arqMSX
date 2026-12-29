@@ -198,10 +198,10 @@ er2:	xor a
 	call HERRP
 	call HERRF		; (a program that takes over here still has its own screen)
 	call backtext
-	pop de
-	call saymsg
 	ld a,7
 	rst 18h
+	pop de
+	call saymsg
 	ld hl,(ERRLIN)
 in9:	ld a,h
 	and l
@@ -212,8 +212,7 @@ in9:	ld a,h
 	call prtext
 	pop hl
 	call prhl
-er9:	call crlf
-	jp ready
+er9:	jp ready		; (which ends the line, behind its hook)
 inmsg:	db " in ",0
 errtidy:
 	ld hl,TEMPST
