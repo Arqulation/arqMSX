@@ -208,6 +208,18 @@ static void mappers(void) {
 	o.cart[0].repeats = true;
 	msxMapMemory(&o);
 	CHECK(AT(0) == 0 && AT(0x8000) == 0 && AT(0xE000) == 3);
+	// A board named after the header (by MSXgl) is that one, whatever the rest would say
+	static const struct { char tag[9]; enum CartType type; } named[] = {
+		{ "ROM_ASC8", CART_ASCII8 }, { "ROM_AS16", CART_ASCII16 }, { "ROM_KON4", CART_KONAMI },
+		{ "ROM_KON5", CART_KONAMI_SCC }, { "ASCII16X", CART_ASCII16X },
+	};
+	for (size_t i = 0; i < sizeof(named) / sizeof(*named); i++) {
+		memset(rom, 0, 0x20000);
+		memcpy(rom, "AB", 2);
+		memcpy(rom + 0x10, named[i].tag, 8);
+		fresh();
+		CHECK(msxInsert(&o, 0, rom, 0x20000, CART_NONE) && o.cart[0].type == named[i].type);
+	}
 }
 
 // Every kind of cartridge at every size it takes, its state and the machine's filled with random bytes,
