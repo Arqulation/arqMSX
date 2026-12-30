@@ -777,16 +777,19 @@ enum { FAST_FRAMES = 8 };
 // --- Cheats: each AAAA:VV, several joined by + or on lines of their own, as arqCLSC and arqMOS have them: VV is
 // written before every frame where the Z80 has RAM at AAAA. On an MSX2, whose RAM is in 16 KB that it moves about,
 // that is what's in AAAA's quarter then, and PP/AAAA:VV is 16 KB number PP whether it's there or not. They're read
-// again when one changes, and save states don't hold them.
-enum { CHEATS_MOST = 256, CHEAT_WRITES = 256 };
-static char* cheatText[CHEATS_MOST];
-static bool cheatOn[CHEATS_MOST];
-static struct {
+// again when one changes, and save states don't hold them. There can be as many as the app's lists have.
+enum { CHEATS_MOST = 65536 };
+static struct Cheat {
+	char* text;
+	bool on;
+}* cheats;
+static unsigned cheatRoom;
+static struct CheatWrite {
 	int16_t segment;  // -1: whichever is there
 	uint16_t address;
 	uint8_t value;
-} cheatWrites[CHEAT_WRITES];
-static int cheatWriteCount;
+}* cheatWrites;
+static size_t cheatWriteCount, cheatWriteRoom;
 static bool cheatsOn, cheatsChanged;
 
 // Up to most hex digits, moving past them: -1 without one, or with more
@@ -819,11 +822,16 @@ static bool cheatParse(const char* code) {
 		if (value < 0 || (*code && !strchr(between, *code))) {
 			return false;
 		}
-		if (cheatWriteCount < CHEAT_WRITES) {
-			cheatWrites[cheatWriteCount].segment = (int16_t) segment;
-			cheatWrites[cheatWriteCount].address = (uint16_t) address;
-			cheatWrites[cheatWriteCount++].value = (uint8_t) value;
+		if (cheatWriteCount == cheatWriteRoom) {
+			size_t const room = cheatWriteRoom ? cheatWriteRoom * 2 : 256;
+			struct CheatWrite* const more = realloc(cheatWrites, room * sizeof(*more));
+			if (!more) {
+				return false;
+			}
+			cheatWrites = more;
+			cheatWriteRoom = room;
 		}
+		cheatWrites[cheatWriteCount++] = (struct CheatWrite) { (int16_t) segment, (uint16_t) address, (uint8_t) value };
 	}
 	return true;
 }
@@ -831,11 +839,13 @@ static bool cheatParse(const char* code) {
 static void cheatsApply(void) {
 	if (cheatsChanged) {
 		cheatsChanged = false;
+		cheatsOn = false;
 		cheatWriteCount = 0;
 		bool good = true;
-		for (int i = 0; i < CHEATS_MOST; i++) {
-			int const before = cheatWriteCount;
-			if (cheatOn[i] && !cheatParse(cheatText[i])) {
+		for (unsigned i = 0; i < cheatRoom; i++) {
+			size_t const before = cheatWriteCount;
+			cheatsOn |= cheats[i].on;
+			if (cheats[i].on && !cheatParse(cheats[i].text)) {
 				cheatWriteCount = before;  // one with a part that's wrong is left out whole
 				good = false;
 			}
@@ -845,18 +855,21 @@ static void cheatsApply(void) {
 			environ_cb(RETRO_ENVIRONMENT_SET_MESSAGE, &message);
 		}
 	}
-	for (int i = 0; i < cheatWriteCount; i++) {
+	for (size_t i = 0; i < cheatWriteCount; i++) {
 		msxPoke(&msx, cheatWrites[i].segment, cheatWrites[i].address, cheatWrites[i].value);
 	}
 }
 
 void retro_cheat_reset(void) {
-	for (int i = 0; i < CHEATS_MOST; i++) {
-		free(cheatText[i]);
-		cheatText[i] = NULL;
-		cheatOn[i] = false;
+	for (unsigned i = 0; i < cheatRoom; i++) {
+		free(cheats[i].text);
 	}
-	cheatWriteCount = 0;
+	free(cheats);
+	free(cheatWrites);
+	cheats = NULL;
+	cheatWrites = NULL;
+	cheatRoom = 0;
+	cheatWriteCount = cheatWriteRoom = 0;
 	cheatsOn = cheatsChanged = false;
 }
 
@@ -864,14 +877,23 @@ void retro_cheat_set(unsigned index, bool enabled, const char* code) {
 	if (index >= CHEATS_MOST) {
 		return;
 	}
-	free(cheatText[index]);
-	cheatText[index] = code ? strdup(code) : NULL;
-	cheatOn[index] = enabled && cheatText[index];
-	cheatsOn = false;
-	for (int i = 0; i < CHEATS_MOST; i++) {
-		cheatsOn |= cheatOn[i];
+	if (index >= cheatRoom) {
+		unsigned room = cheatRoom ? cheatRoom : 64;
+		while (room <= index) {
+			room *= 2;
+		}
+		struct Cheat* const more = realloc(cheats, room * sizeof(*more));
+		if (!more) {
+			return;
+		}
+		memset(more + cheatRoom, 0, (room - cheatRoom) * sizeof(*more));
+		cheats = more;
+		cheatRoom = room;
 	}
-	cheatsChanged = true;
+	free(cheats[index].text);
+	cheats[index].text = code ? strdup(code) : NULL;
+	cheats[index].on = enabled && cheats[index].text;
+	cheatsOn = cheatsChanged = true;  // (whether any is on is found as they're read, before the next frame)
 }
 
 // --- The printer
