@@ -725,7 +725,9 @@ op4:	pop bc
 	jr nz,op5
 	ld a,(ix+0)
 	dec a
-	call z,refill		; (LOC says what's been read, and that much is at once)
+	jr nz,op5
+	call getc		; (LOC says what's been read, and that much is at once)
+	call nc,ungetc
 op5:	call noptr
 	pop hl
 	ret
@@ -875,8 +877,15 @@ gc1:	pop bc
 	pop de
 	pop hl
 	ret
-; The last one's still to come
-ungetc:	dec (ix+6)
+; The next one that isn't 0
+getcn:	call getc
+	ret c
+	ret nz
+	jr getcn
+; The last one, A, is still to come. (A 0 isn't, as on a real one: OPEN and EOF lose it)
+ungetc:	or a
+	ret z
+	dec (ix+6)
 	ld (ix+5),0
 	ret
 refill:	ld (ix+5),0
@@ -1003,7 +1012,7 @@ bufstr:	ld hl,DSCTMP
 rditem:	ld d,a
 	ld hl,BUF
 	ld bc,0			; C the quote, when there is one
-ri1:	call getc
+ri1:	call getcn
 	jp c,pastend
 	cp ' '
 	jr z,ri1
@@ -1018,7 +1027,7 @@ ri1:	call getc
 	ld a,'"'
 	jr nz,ri2
 	ld c,a
-ri3:	call getc
+ri3:	call getcn
 	jr c,ri9
 ri2:	inc c
 	dec c
@@ -1033,7 +1042,7 @@ ri2:	inc c
 	cp 3
 	ld a,' '
 	jr z,ri5
-ri6:	call getc		; what's behind it and in front of the next
+ri6:	call getcn		; what's behind it and in front of the next
 	jr c,ri9
 	cp ' '
 	jr z,ri6
@@ -1082,10 +1091,10 @@ linefile:
 ; A line to BUF, B its length. Carry at the end
 rdline:	ld hl,BUF
 	ld b,0
-	call getc
+	call getcn
 	ret c
 	jr rl2
-rl1:	call getc
+rl1:	call getcn
 	jr c,rl9
 rl2:	cp 13
 	jr z,rl3

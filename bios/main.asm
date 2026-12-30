@@ -261,6 +261,13 @@ chrgtr:
 	ccf
 	inc a
 	dec a
+	ret c
+	ret z
+	cp 9			; (a tab and a line feed are as good as a space)
+	jr z,chrgtr
+	cp 10
+	jr z,chrgtr
+	or a
 	ret
 	low
 getypr:

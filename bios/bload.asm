@@ -569,15 +569,12 @@ blend:	call file0
 	dec a
 blgo:	pop hl
 	ret nz
-	push hl
-	dec sp			; (as deep as a real one, and nothing's written: programs load over the stack)
-	dec sp
+	push hl			; (where it goes on is right under its return: some programs change it)
 	ld hl,blret
 	push hl
 	ld hl,(0FCBFh)
 	jp (hl)
 blret:	ld a,(EXPTBL)		; (some come back with their own slot in page 1)
-	pop hl
 	pop hl
 	ret
 dread:	ld b,27h

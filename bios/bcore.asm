@@ -244,6 +244,8 @@ cc0:	ld (hl),a
 	ld (FNLEV),a
 	pop bc			; the stack's from its start again
 	ld sp,(STKTOP)
+	ld hl,0			; (under all that's put there)
+	push hl
 	ld (SAVSTK),sp
 	push bc
 	ld hl,(TEMP)
