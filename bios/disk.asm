@@ -8,8 +8,8 @@
 	org 4000h
 	db "AB"
 	dw init,statement,0,0,0,0,0
-	jp dskio		; 4010: the driver, for PHYDIO and those who call it here
-	jp dskchg
+	jp dskioe		; 4010: the driver, for PHYDIO and those who call it here
+	jp dskchge
 	jp getdpb
 	jp choice
 	jp dskfmt
@@ -165,8 +165,18 @@ ow2:	ld a,3
 	org 055FFh
 	jp setverify		; 2Eh
 
+; Whatever they were before, interrupts are on after each of these: there are programs that wait for one right away
+dskioe:	call dskio
+eiback:	ei
+	ret
+dskchge: call dskchg
+	ei
+	ret
 ; And F37Dh for all others: C the function
-entry:	ld a,c
+entry:	push hl
+	ld hl,eiback
+	ex (sp),hl
+	ld a,c
 	cp 31h
 	jr nc,bd1
 	push hl

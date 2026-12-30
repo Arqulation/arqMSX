@@ -2,7 +2,10 @@
 ; MSX-DOS 2: functions 01h to 0Bh, when handles 0 and 1 can be something else than the keyboard and the screen
 	local
 ; What MSX-DOS 2's functions all come to
-bdosg:	ld (FNBC),bc
+bdosg:	push hl
+	ld hl,eiback
+	ex (sp),hl
+	ld (FNBC),bc
 	dec c
 	ld (D2A),a
 	ld a,c

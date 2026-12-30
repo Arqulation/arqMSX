@@ -138,7 +138,7 @@ init:	ld a,(DRVTBL)
 	ld de,tick
 	call hook
 	ld hl,HPHYD
-	ld de,dskio
+	ld de,dskioe
 	call hook
 	ld hl,HFORM
 	ld de,format

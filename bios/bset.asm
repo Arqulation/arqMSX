@@ -638,6 +638,10 @@ cbopen:	push bc
 	pop bc
 	jp openf
 
+; The same for a program, from the sub-ROM's 19Dh, 1A1h, 1A5h and 1A9h, with all but the file's name done: HL is where that is
+bltfile: call ia1
+	jp cb7
+
 ; Between the screen and a file, a part at a time: as many lines as there's memory for, but always whole bytes
 cbfv:	ld b,1
 	call cbopen

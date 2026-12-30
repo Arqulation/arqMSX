@@ -6,6 +6,12 @@
 INSUB	equ 1
 PARTS	equ 0
 COPYAT	equ 0F562h
+LGOP	equ 0FB02h
+CPB	equ 0F6F8h		; (BASIC's COPY's, as bset.asm has them)
+CPFROM	equ CPB+15
+CPTO	equ CPB+16
+CPARR	equ CPB+17
+CPLEN	equ CPB+19
 INRAM	equ 0
 
 	org 0
@@ -123,13 +129,13 @@ INRAM	equ 0
 	db 0
 	jp bltmv
 	db 0
-	jp nodisk
+	jp bltvd
 	db 0
-	jp nodisk
+	jp bltdv
 	db 0
-	jp nodisk
+	jp bltmd
 	db 0
-	jp nodisk
+	jp bltdm
 	db 0
 	jp gtpad		; 01AD
 	db 0
@@ -695,7 +701,52 @@ vb10:	add a,a
 	ld (hl),a
 	or a
 	ret
-nodisk:	scf
+; Those with files, by BASIC's COPY: a file to the screen, the screen to a file, a file to memory and memory to a file. What and
+; where is at COPYAT, with the address of a file's name in quotes. BC is what from and what to, as BASIC has them
+bltvd:	ld bc,0200h
+	jr bltscr
+bltdv:	ld bc,0002h
+bltscr:	ld a,(SCRMOD)
+	cp 5
+	ret c
+	jr bltbas
+bltmd:	ld bc,0201h
+	jr bltbas
+bltdm:	ld bc,0102h
+bltbas:	push bc
+	ld hl,COPYAT
+	ld de,CPB
+	ld bc,15
+	ldir
+	pop bc
+	ld a,b
+	ld (CPFROM),a
+	ld a,c
+	ld (CPTO),a
+	ld a,(CPB+14)
+	ld (LGOP),a
+	ld hl,(CPB)
+	ld de,(CPB+4)
+	bit 1,b
+	ld bc,(CPB+6)
+	jr nz,bb1
+	ex de,hl
+	ld bc,(CPB+2)
+bb1:	ld (CPARR),de
+	push hl
+	ld h,b
+	ld l,c
+	or a
+	sbc hl,de
+	inc hl			; (the last one's address is its own)
+	ld (CPLEN),hl
+	ld hl,CALBLT
+	ld (0FD22h),hl
+	pop hl
+	ld ix,1B0h
+	ld iy,(EXPTBL-1)
+	call calslt
+	or a
 	ret
 
 ; --- The mouse and the light pen
