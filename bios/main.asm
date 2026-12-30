@@ -221,6 +221,18 @@ INRAM	equ 0
 	ds 17Ah-$,0C9h
 	jp rdres		; an MSX2+'s
 	jp wrres
+	pop hl			; 0180: a turbo R's processor and sampled sound. A program that calls these on an MSX2 without asking
+	ret			; first is taken out of what it was doing, and a game runs only for that
+	nop
+	pop hl
+	ret
+	nop
+	pop hl
+	ret
+	nop
+	pop hl
+	ret
+	nop
 	endif
 	ds 1B0h-$,0C9h
 	jp bascall		; (for our sub-ROM)
