@@ -824,8 +824,8 @@ ln2:	ld a,b
 	add a,a
 	ld (CPROWS),a
 	ret
-; There's next to no memory: BUF does, with its size in front of it (KBUF's end, and the comma behind that)
-ln3:	ld hl,BUF-4
+; There's next to no memory: KBUF does, but for its start, where the statement can be. (What the sub-ROM's told is in BUF)
+ln3:	ld hl,KBUFEND-260
 	ld (CPBUF),hl
 	ld c,4
 ln4:	ld b,0			; as many lines as are whole bytes: 4 always are
