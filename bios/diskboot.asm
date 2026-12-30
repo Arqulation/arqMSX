@@ -848,6 +848,11 @@ nb4:	ld a,(hl)
 	ld (de),a
 	ld a,3
 	ld (BOOTED),a
-nb3:
-	ld ix,1B3h
+nb3:	ld a,(0)
+	cp 0C3h
+	jr nz,nb10
+	ld a,(EXPTBL)		; the BIOS is in page 0 again, by what's there: some programs have no more than that
+	ld h,0
+	call 24h
+nb10:	ld ix,1B3h
 	jp bios
