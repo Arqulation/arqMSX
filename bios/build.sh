@@ -45,7 +45,7 @@ SYMBOLS="$to/open2.sym" python3 ../tools/z80asm.py main.asm "$to/open2.rom" MSX2
 python3 ../tools/lowcheck.py "$to/open1.rom" "$to/open1.sym" 1780 8 10 18 28 A5 A8 AE B1 B4 E1 E4 E7 EA ED F0 123 126 129 12C 12F 14D 8D \
 	leftcj inimlt inimltk setmlt sm9 im1 im2 im3 >&2
 python3 ../tools/page1.py "$to/open1.rom" "$to/open1.sym" fileout basic basgo
-python3 ../tools/page1.py "$to/open2.rom" "$to/open2.sym" fileout basic basgo
+python3 ../tools/page1.py "$to/open2.rom" "$to/open2.sym" fileout basic basgo own1
 python3 ../tools/third.py "$to/open1.rom" "$to/open1.sym" dvloop
 python3 ../tools/third.py "$to/open2.rom" "$to/open2.sym" dvloop
 python3 font.py japanese > "$to/letters.asm"

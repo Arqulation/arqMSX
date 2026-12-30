@@ -101,11 +101,11 @@ if __name__=='__main__':
         free=sorted(list(h) for h in holes if h[1]>h[0] and h[0]<0x8000); place.clear(); left=0
         for k in sorted(range(len(sizes)),key=lambda k:(not sizes[k][3],sizes[k][1],-sizes[k][0])):
             z,low,what,quiet=sizes[k]
-            if quiet:
+            if quiet=='quiet':
                 at=min(((min(a-h[0],h[1]-z-a),a,h) for h in free for a in range(h[0],min(h[1],low)-z+1) if a&255 in QUIET and a>>8 in QUIET),default=None)
                 if not at: left+=z; print('no quiet room for',what,file=sys.stderr); place[k]=0x4000; continue
                 _,a,h=at; place[k]=a; free.append([a+z,h[1]]); h[1]=a; free.sort(); continue
-            fit=[h for h in free if h[1]-h[0]>=z and h[0]+z<=low]
+            fit=[h for h in free if h[1]-h[0]>=z and h[0]+z<=low and (quiet!='page1' or h[0]>=0x4000)]
             if not fit: left+=z; print('no room for',what,z,file=sys.stderr); place[k]=0x4000; continue
             h=min(fit,key=lambda h:h[1]-h[0]); place[k]=h[0]; h[0]+=z
         if left: raise SystemExit('too long by %d bytes'%left)
@@ -141,12 +141,12 @@ if __name__=='__main__':
             if op in('part','low'):
                 if not sym.get('parts'): return
                 op,arg='chunk','2680h' if op=='part' else '1780h'
-            if op in('chunk','quiet','endchunk'):
+            if op in('chunk','quiet','page1','endchunk'):
                 if not packing: return
                 if main is None: main=pc
                 else: sizes[-1][0]=pc-start
                 if op=='endchunk': pc=main; main=None; return
-                start=pc=place.get(len(sizes),0x4000); sizes.append([0,ev(arg,pc,last) or 0x4000 if arg else 0x8000,f'{f}: chunk {len(sizes)}',op=='quiet']); return
+                start=pc=place.get(len(sizes),0x4000); sizes.append([0,ev(arg,pc,last) or 0x4000 if arg else 0x8000,f'{f}: chunk {len(sizes)}',op!='chunk' and op]); return
             if op=='equ':
                 if lab in seen: raise ValueError(f'{f}: {lab} is there twice')
                 seen.add(lab)

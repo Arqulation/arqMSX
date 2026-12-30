@@ -54,6 +54,16 @@ rdlow:
 	ld a,e
 	ret
 rdsub:
+	if MSX2
+	if INSUB+INRAM
+	else
+	call isown
+	jr nz,rdsub1
+	ld c,b
+	jp own
+rdsub1:
+	endif
+	endif
 	push hl
 	call subset
 	ex (sp),hl
@@ -65,6 +75,45 @@ rdsub:
 	ld a,b
 	ret
 	low
+; Page 0 of slots 0-1 to 0-3, when this ROM is slot 0-0's: it would go from under itself, so page 1 does it. C is the slot,
+; without its bit 7 to write, and E what's read or written. There's no stack meanwhile
+	if MSX2
+	if INSUB+INRAM
+	else
+	chunk 4000h
+own:	in a,(SLTSEL)
+	ld d,a
+	and 30h
+	out (SLTSEL),a
+	ld a,(0FFFFh)
+	cpl
+	ld b,a
+	and 0F3h
+	ld (0FFFFh),a
+	jp own1
+	chunk 4000h
+ownend:	ld a,b
+	ld (0FFFFh),a
+	ld a,d
+	out (SLTSEL),a
+	ld a,e
+	ret
+; Z when it's one of those, for slot B and what slbits says
+	chunk 4000h
+isown:	ld a,c
+	cp 3
+	ret nz
+	ld a,b
+	and c
+	ret nz
+	ld a,b
+	and 0Ch
+	sub 1
+	sbc a,a
+	ret
+	endchunk
+	endif
+	endif
 
 	if INRAM-1
 	include "slotwr.asm"
@@ -211,6 +260,12 @@ subput:
 	ret
 	low
 
+	if MSX2
+	if INSUB+INRAM
+	else
+	chunk 4000h
+	endif
+	endif
 ; The secondary slot of B, for the part C of the register. HL is what subput takes to put it back
 subset:
 	ld a,b
@@ -245,6 +300,12 @@ subset:
 	ld l,b
 	ret
 	low
+	if MSX2
+	if INSUB+INRAM
+	else
+	endchunk
+	endif
+	endif
 ; D the slot register, A as it is with E's slot in the part C
 newreg:
 	in a,(SLTSEL)

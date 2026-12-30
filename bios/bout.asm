@@ -981,6 +981,9 @@ bg1:	ld bc,0			; from tape
 	pop af
 	ld c,b
 	ret
+	if MSX2
+	include "workinit.asm"
+	endif
 ; PDL and PAD
 xpdlfn:	call dacbyte
 	dec a

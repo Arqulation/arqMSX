@@ -23,6 +23,18 @@ wrpri:
 	ret
 	part
 wrsub:
+	if MSX2
+	if INSUB+INRAM
+	else
+	call isown
+	jr nz,wrsub1
+	ld c,b
+	res 7,c
+	pop de
+	jp own
+wrsub1:
+	endif
+	endif
 	push hl
 	call subset
 	ex (sp),hl

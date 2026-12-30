@@ -102,10 +102,20 @@ cdfound:
 	ld bc,HOOKEND-HOOKS-1
 	ld (hl),0C9h
 	ldir
+	if MSX2
+	in a,(SLTSEL)		; (it's in the third part)
+	push af
+	and 0CFh
+	out (SLTSEL),a
+	endif
 	ld hl,workinit
 	ld de,RDPRIM
 	ld bc,workend-workinit
 	ldir
+	if MSX2
+	pop af
+	out (SLTSEL),a
+	endif
 	ld a,(2Ch)
 	and 0F0h
 	jr nz,cd8

@@ -38,6 +38,28 @@ basgo:	ld a,(EXPTBL)
 	call enaslt
 	ei
 	jp basic
+	if MSX2
+; The slots' part of page 1: see ownrd
+	page1
+own1:	ld a,c
+	rrca
+	rrca
+	and 3
+	xor b
+	and 3
+	xor b			; (the slot in the low two bits)
+	and 0F3h
+	ld (0FFFFh),a
+	bit 7,c
+	jr z,own2
+	ld e,(hl)
+	jr own3
+own2:	ld (hl),e
+own3:	ld a,b
+	and 0F3h
+	ld (0FFFFh),a
+	jp ownend
+	endif
 	chunk
 basic:	ld sp,(HIMEM)
 	xor a

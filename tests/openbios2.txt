@@ -198,7 +198,7 @@ set sp EF00
 set pc C000
 c 60
 expect {F922} == 1800
-e C004 cd 6c 00 18 fe
+e C004 cd 6c 00 fb 18 fe
 set iff 0
 set sp EF00
 set pc C000
