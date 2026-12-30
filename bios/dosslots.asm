@@ -78,6 +78,7 @@ subwr:	ld a,h
 	ret
 rslt:
 	include "diskslot.asm"
+	include "diskslo2.asm"
 rend:
 ; Where page 0 jumps to, after how long it is, and where the last part and the interrupt's stack are
 	dw rend-RES,rslt-RES,dst1+1-RES,dst2+1-RES

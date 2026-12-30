@@ -1194,6 +1194,11 @@ diskgo:	call isdisk
 	call prt3
 	ld hl,diskerr
 	ld (0F327h),hl
+	ld hl,0F327h		; (a disk's own start can have put others there)
+	ld (0F323h),hl
+	inc hl
+	inc hl
+	ld (0F325h),hl
 	ld hl,0FD09h
 	ld a,(hl)
 	ld (hl),2		; (once)

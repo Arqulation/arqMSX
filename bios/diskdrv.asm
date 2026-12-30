@@ -108,14 +108,26 @@ trackp:	ld a,(DVDRV)
 	ret
 
 ; The sector's track, side and number on it: nine or eight on a track, on one side or both. Carry when it's past the end
-place:	ld hl,(DVSECT)
-	ld a,(DVMEDIA)
-	ld c,9
+place:	ld a,(DVMEDIA)
+	ld bc,(DVSECT)
+	ld de,9
+	ld h,d
+	ld l,d
 	bit 1,a
 	jr z,pl1
-	dec c
-pl1:	ld de,0
-	ld b,0
+	dec e
+pl1:
+	if TURBO
+	ld a,(DOS2)
+	or a
+	jr nz,pl5
+	endif
+	call HDIVID
+pl5:	ld h,b
+	ld l,c
+	ld b,d
+	ld c,e
+	ld de,0
 	or a
 pl2:	sbc hl,bc
 	jr c,pl3

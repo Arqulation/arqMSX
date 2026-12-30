@@ -53,9 +53,9 @@ init:	ld a,(DRVTBL)
 	ld a,0C9h
 	ld bc,FCB-FREEHK
 	call fill
-	push de
+	push hl
 	call hookslt
-	pop de
+	pop hl
 	ld bc,ERRHAN-FCB
 	call clear
 	ld hl,defaults
@@ -260,6 +260,11 @@ rbreak:	call rtorom
 	dephase
 resid2:	phase SLOTC
 	include "diskslot.asm"
+	jr rsl5
+	ds HDIVID-$
+	db 0C9h,0C9h,0C9h
+rsl5:
+	include "diskslo2.asm"
 	dephase
 resend:
 
@@ -317,8 +322,6 @@ single:	ld a,1
 	ld hl,DPBA
 	ld bc,21
 	jp clear
-ondrv:	dw LOWEST+ONEUP,DOSEND+ONEUP,SECBU+21,DATBU+21,DIRBU+21,0,DPBB,0
-ondrve:
 
 ; Where BASIC would run something, after all cartridges: the disk in drive A starts, by the book's steps
 boot:	di
@@ -354,6 +357,7 @@ bt5:	ld (hl),a
 	jr nz,bt2
 	call pageC
 	ld (hl),a
+	call lateone
 	xor a
 	ld b,1
 	ld c,0F9h
@@ -660,6 +664,18 @@ isr2:	push bc
 	jp nodisk
 	ds 5BA0h-$
 	jp ownprog
+; What one drive's work area has where two would have the second's (see single)
+ondrv:	dw LOWEST+ONEUP,DOSEND+ONEUP,SECBU+21,DATBU+21,DIRBU+21,0,DPBB,0
+ondrve:
+; A cartridge that wants to start late does it now, in BASIC, and the disk doesn't (but for CALL SYSTEM)
+lateone: ld a,(BOOTED)
+	cp 4
+	ret z
+	ld a,(0FEDAh)
+	cp 0C9h
+	ret z
+	pop hl
+	jp nobasic
 	ds 5C60h-$		; (they have the hooks for this ROM's slot turned off first: ours can stay)
 	ret
 
