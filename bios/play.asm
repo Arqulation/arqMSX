@@ -138,8 +138,10 @@ pn0:	cp '+'
 	cp '-'
 	jr nz,pn3
 pn2:	push af
+	ld a,(ix+MLEFT)		; (a sign with no digits is 0, but not at the end)
+	or a
+	jr z,pfc
 	call pnum
-	jr c,pfc
 	pop af
 	cp '-'
 	jp z,dneg
