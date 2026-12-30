@@ -151,12 +151,13 @@ fs7:	ld a,(hl)
 	call upper
 	sub 'A'-1
 	jp z,baddrv
-drvmax:	cp 9			; (a turbo R's can have a directory with it)
-	jp nc,baddrv
-	ld l,a
+drvmax:	ld l,a			; (a turbo R's can have a directory with it)
 	ld h,CDISK
 	call isdisk
 	jp nz,badname
+drvmany: ld a,(0F347h)		; how many there are
+	cp l
+	jp c,baddrv
 fs9:	pop de
 fs5:	ld (FRDEV),hl
 	ld a,h
@@ -988,8 +989,7 @@ in1:	call chrgot
 	jr z,in2
 	ld c,0
 	ld hl,BUF
-	call getitem
-	jp c,tmerr
+	call getitem		; (what's no number is 0)
 	jr in3
 in2:	call bufstr
 in3:	pop af
@@ -1016,10 +1016,8 @@ ri1:	call getcn
 	jp c,pastend
 	cp ' '
 	jr z,ri1
-	cp 13
-	jr z,ri1
 	cp 10
-	jr z,ri1
+	jr z,ri1		; (an empty line is one that's empty)
 	cp '"'
 	jr nz,ri2
 	ld a,d
@@ -1034,6 +1032,8 @@ ri2:	inc c
 	jr nz,ri4
 	cp ','
 	jr z,ri9
+	cp 10
+	jr z,ri3
 	cp 13
 	jr z,rilf
 	cp ' '

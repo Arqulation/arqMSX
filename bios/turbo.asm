@@ -427,6 +427,7 @@ turdrv:	cp 25
 	jr c,td1
 	add a,40h
 td1:	ld l,a
+	ld h,CDISK
 	ret
 	ds bsnote-$
 	org keyhk
@@ -443,7 +444,8 @@ td1:	ld l,a
 	call bdost
 	org drvmax
 	call turdrv
-	ds 3,0
+	org drvmany
+	ds 7,0
 	org flname
 	call nz,flnm2
 	org fondisk

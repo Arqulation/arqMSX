@@ -614,7 +614,6 @@ ip3:	push de
 	push af
 	ld c,0
 	call getitem
-	jr c,ipredo
 	call spaces
 	or a
 	jr z,ip4
@@ -670,7 +669,7 @@ ps0:	ld b,(hl)
 	ld l,a
 	inc b
 	jp ps1
-; An item of type A at HL, to DAC. A string ends at a comma, or C. Carry when it isn't what was asked for
+; An item of type A at HL, to DAC. A string ends at a comma, or C
 getitem:
 	push af
 	call spaces
@@ -689,25 +688,8 @@ getitem:
 	pop de
 	or a
 	ret
-gi3b:	ld a,(hl)
-	call isdigit
-	jr c,gi4b
-	cp '.'
-	jr z,gi4b
-	cp '+'
-	jr z,gi4b
-	cp '-'
-	jr z,gi4b
-	or a
-	jr z,gi4b		; (nothing is 0)
-	cp ','
-	jr z,gi4b
-	cp ':'
-	jr z,gi4b
-	pop de
-	scf
-	ret
-gi4b:	call fin
+; (what's no number is 0, and whoever asked looks at what's behind it)
+gi3b:	call fin
 	pop de
 	or a
 	ret
@@ -812,12 +794,7 @@ rd5:	inc hl
 	pop af
 	push af
 	call getitem
-	jr nc,rd7
-	push hl			; (what's no number is 0, and wrong after that)
-	ld hl,0
-	call makint
-	pop hl
-rd7:	pop af
+	pop af
 	pop de
 	push hl
 	call assign
