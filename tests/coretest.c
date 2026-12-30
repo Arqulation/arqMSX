@@ -338,19 +338,20 @@ static int16_t inputState(unsigned port, unsigned device, unsigned index, unsign
 		(id == RETRO_DEVICE_ID_JOYPAD_RIGHT && frame % 240 < 120) || (id == RETRO_DEVICE_ID_JOYPAD_A && frame % 60 < 20));
 }
 
-// CORETEST_CHEAT="code|code": cheats set on, each at its index (from 0), before the first frame;
-// CORETEST_CHEAT_OFF=frame turns them off before that frame, CORETEST_CHEAT_RESET=frame resets them
+// CORETEST_CHEAT="code|code": cheats set on, each at its index (from 0, or CORETEST_CHEAT_FROM), before the first
+// frame; CORETEST_CHEAT_OFF=frame turns them off before that frame, CORETEST_CHEAT_RESET=frame resets them
 static void (*cheatSet)(unsigned, bool, const char*);
 static void (*cheatReset)(void);
 
 static void cheats(bool on) {
 	const char* list = getenv("CORETEST_CHEAT");
-	for (unsigned index = 0; list && *list; index++) {
+	const char* const from = getenv("CORETEST_CHEAT_FROM");
+	for (unsigned index = from ? (unsigned) atoi(from) : 0; list && *list; index++) {
 		const char* bar = strchr(list, '|');
 		size_t const length = bar ? (size_t) (bar - list) : strlen(list);
-		char code[1024];
-		snprintf(code, sizeof(code), "%.*s", (int) length, list);
+		char* const code = strndup(list, length);
 		cheatSet(index, on, code);
+		free(code);
 		list = bar ? bar + 1 : NULL;
 	}
 }
