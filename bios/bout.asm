@@ -913,6 +913,7 @@ se6b:	ld de,(CPB)
 	ld a,e
 	cp c
 	jp nc,fcer
+	halt			; (at the start of a picture)
 	ld a,(DPPAGE)
 	cp e
 	ld (DPPAGE),de

@@ -670,7 +670,9 @@ fq0:	call frmevl
 	ld b,85
 fq9:	djnz fq9
 	call frcadr
-	ex de,hl
+	jp p,fq8
+	ld bc,2F8Ah		; (a program's driver counts on what's in B after it)
+fq8:	ex de,hl
 	pop hl
 	ret
 posint:	call frmevl

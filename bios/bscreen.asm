@@ -37,7 +37,8 @@ LGKEPT	equ PARM1+47
 coordat:
 	cp '@'			; (some let that be there)
 	call z,chrgtr
-coord:	cp TSTEP
+coord:
+coraw:	cp TSTEP
 	jr nz,co1
 	rst 10h
 	ld bc,(GRPACX)
@@ -74,7 +75,7 @@ co2:	push de
 	jp chrgot
 getint:	call frmevl
 	push hl
-	ld b,85
+	ld b,18
 gn9:	djnz gn9
 	call frcint
 	ex de,hl

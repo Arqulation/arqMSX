@@ -101,6 +101,7 @@ ce4:	call chrgot
 	inc hl
 	ld d,(hl)
 	ld ix,14Dh
+	halt			; (one for each picture: fades count on it)
 	call extrom
 	pop hl
 	ret
@@ -439,7 +440,7 @@ alarm:	call chrgot
 
 ; --- COPY with a picture: from the screen, an array or a file, to the screen, an array or a file
 	chunk
-cpoint:	call coord		; a point off the screen is at its edge
+cpoint:	call coraw		; a point off the screen is at its edge
 	jp JSCALXY
 copybox:
 	xor a
