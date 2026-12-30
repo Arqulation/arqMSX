@@ -573,7 +573,7 @@ blgo:	pop hl
 	push hl			; (where it goes on is right under its return: some programs change it)
 	ld hl,blret
 	push hl
-	ld hl,(0FCBFh)
+	call blregs
 	jp (hl)
 blret:	ld a,(EXPTBL)		; (some come back with their own slot in page 1)
 	pop hl

@@ -158,6 +158,8 @@ fillrect:	call xrom
 	dw xfillrect
 circle2: call xrom
 	dw xcircle2
+blregs:	call xrom
+	dw xblregs
 circle:	call xrom
 	dw xcircle
 paintrun:	call xrom

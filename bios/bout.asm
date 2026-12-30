@@ -951,6 +951,17 @@ xsprcolors:
 	add hl,de
 	ret
 	endif
+; What a program that BLOAD starts finds in the registers. It's always the same, and a game does its sums at DE
+xblregs:
+	ld bc,2
+	push bc
+	pop af
+	ld bc,300h
+	ld de,7
+	ld ix,0F38Bh
+	ld iy,0DE92h
+	ld hl,(0FCBFh)
+	ret
 ; PDL and PAD
 xpdlfn:	call dacbyte
 	dec a
