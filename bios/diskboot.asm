@@ -301,6 +301,8 @@ ondrve:
 ; Where BASIC would run something, after all cartridges: the disk in drive A starts, by the book's steps
 boot:	di
 	ld sp,0C200h
+	ld a,0C9h		; (it's done with this hook: programs call one that's empty to find out where they are)
+	ld (HRUNC),a
 	ei
 	ld a,(BOOTED)		; (once)
 	cp 4
