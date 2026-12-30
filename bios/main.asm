@@ -1820,9 +1820,7 @@ gi3:	xor a
 	ex de,hl
 	pop hl
 	djnz gi3
-	if MSX2
 	ei
-	endif
 	ret
 	low
 wrtpsg:

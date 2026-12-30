@@ -597,19 +597,31 @@ xspplace:
 	and 80h
 	ld c,a
 	push bc
-	call xsprcolors
+	call sprread
 	pop bc
+	push de
+	push hl
 	ld b,16
-sp1:	push bc
-	call RVRAM
-	pop bc
+sp1:	ld a,(hl)
 	and 7Fh
 	or c
-	push bc
-	call WVRAM
-	pop bc
+	ld (hl),a
 	inc hl
 	djnz sp1
+	pop hl
+	pop de
+	ld bc,16
+	jp 5Ch
+; Sprite SPN's 16 lines' colors at HL (CPB), from DE in the video memory
+sprread:
+	call xsprcolors
+	push hl
+	ld de,CPB
+	push de
+	ld bc,16
+	call 59h
+	pop hl
+	pop de
 	ret
 	endif
 	jr xspwrite
@@ -674,11 +686,9 @@ sw3:	ld a,(SPN)
 	cp 32
 	ret nc
 	ld (SPN),a
-	call xsprcolors
+	call sprread
 	ld bc,1000h		; (and C all their marks)
-sw4:	push bc
-	call RVRAM
-	pop bc
+sw4:	ld a,(hl)
 	or c
 	ld c,a
 	inc hl
