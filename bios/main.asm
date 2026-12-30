@@ -70,15 +70,15 @@ INRAM	equ 0
 	jp ldirmv
 	jp ldirvm
 	endif
-	jp chgmod
+	jp chgmodk
 	jp chgclr
 	db 1			; (a cartridge that plays the first bytes of memory as music has its tempo here: not 0)
 	jp nmi			; 0066
 	jp clrspr
-	jp initxt
-	jp init32
-	jp inigrp
-	jp inimlt
+	jp initxtk
+	jp init32k
+	jp inigrpk
+	jp inimltk
 	jp settxt
 	jp sett32
 	jp setgrp
@@ -104,7 +104,7 @@ INRAM	equ 0
 	jp qiscntc
 	jp iscntc
 	jp beep			; 00C0
-	jp cls
+	jp clsk
 	jp posit
 	jp fnksb
 	jp erafnk

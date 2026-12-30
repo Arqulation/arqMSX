@@ -259,8 +259,57 @@ nwrvrm:
 	ret
 
 	chunk 0
+; An MSX2's have the interrupts on or off afterwards as they were
+	chunk 0
+chgmodk: call keepi
+	dw chgmod
+	chunk 0
+initxtk: call keepi
+	dw initxt
+	chunk 0
+init32k: call keepi
+	dw init32
+	chunk 0
+inigrpk: call keepi
+	dw inigrp
+	chunk 0
+inimltk: call keepi
+	dw inimlt
+	chunk 0
+	if INSUB
+clsanyk: call keepi
+	dw clsany
+	else
+clsk:	call keepi
+	dw cls
+	endif
+	chunk 0
+keepi:	ex (sp),hl
+	push af
+	ld a,(hl)
+	inc hl
+	ld h,(hl)
+	ld l,a
+	ld a,i
+	jp po,ki1
+	pop af
+	ex (sp),hl
+	ret
+ki1:	pop af
+	call ki2
+	di
+	pop hl
+	ret
+ki2:	jp (hl)
+	chunk 0
 ; Status register A
 vdpsta:
+	call vdpst0
+	ei
+	ret
+	chunk 0
+; And with the interrupts off after it, which programs that read more of them count on
+vdpst0:
 	push bc
 	ld b,a
 	di
@@ -275,7 +324,6 @@ vdpsta:
 	out (VDPREG),a
 	ld a,8Fh
 	out (VDPREG),a
-	ei
 	ld a,b
 	pop bc
 	ret
@@ -508,16 +556,7 @@ settxt80:
 chgmod2:
 	cp 9
 	ret nc
-	ld b,a			; (interrupts are on or off afterwards as they were)
-	ld a,i
-	push af
-	ld a,b
-	call cm0
-	pop af
-	di
-	ret po
-	ei
-	ret
+	jp cm0
 	chunk 0
 	if INSUB
 cm0:

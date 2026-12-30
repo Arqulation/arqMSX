@@ -17,6 +17,8 @@ extrom:
 	push iy
 	ex af,af'
 	push af
+	ld a,i			; (on again when they were, and when what's called has them so)
+	push af
 	exx
 	push hl
 	push de
@@ -25,7 +27,6 @@ extrom:
 	ex af,af'
 	ld iy,(EXBRSA-1)
 	call calslt
-	ei
 	ex af,af'
 	exx
 	pop bc
@@ -33,6 +34,9 @@ extrom:
 	pop hl
 	exx
 	pop af
+	jp po,ex1
+	ei
+ex1:	pop af
 	ex af,af'
 	pop iy
 	ret

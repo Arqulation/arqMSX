@@ -62,15 +62,15 @@ INRAM	equ 0
 	db 0
 	jp nvbxfl
 	db 0
-	jp chgmod		; 00D1
+	jp chgmodk		; 00D1
 	db 0
-	jp initxt
+	jp initxtk
 	db 0
-	jp init32
+	jp init32k
 	db 0
-	jp inigrp
+	jp inigrpk
 	db 0
-	jp inimlt		; 00E1
+	jp inimltk		; 00E1
 	db 0
 	jp settxt
 	db 0
@@ -96,7 +96,7 @@ INRAM	equ 0
 	db 0
 	jp chgclr		; 0111
 	db 0
-	jp clsany
+	jp clsanyk
 	db 0
 	ds 11Dh-$,0C9h
 	jp dspfnk
@@ -104,7 +104,7 @@ INRAM	equ 0
 	ds 12Dh-$,0C9h
 	jp wrtvdp
 	db 0
-	jp vdpsta		; 0131
+	jp vdpst0		; 0131
 	db 0
 	ds 13Dh-$,0C9h
 	jp setpag

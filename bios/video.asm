@@ -443,6 +443,14 @@ pf1:	push bc
 	ret
 	part
 
+	if MSX2=0
+chgmodk equ chgmod
+initxtk equ initxt
+init32k equ init32
+inigrpk equ inigrp
+inimltk equ inimlt
+clsk	equ cls
+	endif
 chgmod:
 	if MSX2
 	cp 8
