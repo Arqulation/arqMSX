@@ -19,5 +19,16 @@ tk2:	ld hl,MOTOR
 	jr z,tk3
 	dec (hl)
 	call z,motoroff
-tk3:	pop af
+; What was there before goes on, when it's a call or a jump: games clear the memory that it's kept in, and still have
+; their interrupts come by here
+tk3:	ld a,(OLDTIM)
+	cp 0F7h
+	jr z,tk4
+	cp 0C3h
+	jr z,tk4
+	cp 0CDh
+	jr z,tk4
+	pop af
+	ret
+tk4:	pop af
 	jp OLDTIM

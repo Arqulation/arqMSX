@@ -179,6 +179,8 @@ fill:	ld (hl),a
 	ldir
 	inc hl
 	ret
+; Disk BASIC's hooks from H.DSKO on, a bit each
+dskhooks: db 0B5h,0BFh,0F7h,03Fh,03Bh,080h,002h
 kend:	ds 7900h-$,0FFh
 	include "disktick.asm"
 	include "disk2map.asm"

@@ -248,6 +248,8 @@ bf5:	ld a,0FFh
 bf4:	ld a,c
 	jp print
 	endif
+; Disk BASIC's hooks from H.DSKO on, a bit each
+dskhooks: db 0B5h,0BFh,0F7h,03Fh,03Bh,080h,002h
 	ds 7900h-$,0FFh
 	include "disktick.asm"
 	if TURBO

@@ -219,6 +219,7 @@ ld3:	call file0
 	sbc a,a
 	ld (RUNFLG),a		; (the name's been used)
 	call HBINL
+	call file0		; (the hook can be in another slot, and IX is lost then)
 	pop af
 ld9:	call getc
 	jp c,ld8

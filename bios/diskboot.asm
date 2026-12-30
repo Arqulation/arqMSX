@@ -143,6 +143,28 @@ init:	ld a,(DRVTBL)
 	ld hl,HFORM
 	ld de,format
 	call hook
+; Those that Disk BASIC has are this ROM's as well, though BASIC does all of it itself: programs look there for the slot
+	ld hl,0FDEFh		; (from H.DSKO on)
+	ld de,dskhooks
+	ld b,56
+hk1:	ld a,b
+	and 7
+	jr nz,hk2
+	ld a,(de)
+	inc de
+	ld c,a
+hk2:	sla c
+	push de
+	push bc
+	push hl
+	ld de,nohook
+	call c,hook
+	pop hl
+	ld bc,5
+	add hl,bc
+	pop bc
+	pop de
+	djnz hk1
 	if TURBO
 	ld hl,0FEB2h		; (H.PARD and H.FILE)
 	ld de,pardh
@@ -165,7 +187,7 @@ hook:	di
 	inc hl
 	ld (hl),0C9h
 	ei
-	ret
+nohook:	ret
 clear:	xor a
 fill:	ld (hl),a
 	ld d,h
