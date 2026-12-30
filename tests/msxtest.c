@@ -208,6 +208,26 @@ static void mappers(void) {
 	o.cart[0].repeats = true;
 	msxMapMemory(&o);
 	CHECK(AT(0) == 0 && AT(0x8000) == 0 && AT(0xE000) == 3);
+	// A board named after the header (by MSXgl) is that one, whatever the rest would say
+	static const struct { char tag[9]; enum CartType type; } named[] = {
+		{ "ROM_ASC8", CART_ASCII8 }, { "ROM_AS16", CART_ASCII16 }, { "ROM_KON4", CART_KONAMI },
+		{ "ROM_KON5", CART_KONAMI_SCC }, { "ASCII16X", CART_ASCII16X },
+	};
+	for (size_t i = 0; i < sizeof(named) / sizeof(*named); i++) {
+		memset(rom, 0, 0x20000);
+		memcpy(rom, "AB", 2);
+		memcpy(rom + 0x10, named[i].tag, 8);
+		fresh();
+		CHECK(msxInsert(&o, 0, rom, 0x20000, CART_NONE) && o.cart[0].type == named[i].type);
+	}
+	// The name says nothing of RAM to save in, but a program that puts the first bank past its ROM at 8000 has it
+	static const uint8_t saves[] = { 0x3E, 1, 0x32, 0, 0x68, 0x3E, 2, 0x32, 0, 0x78, 0x3E, 0x10, 0x32, 0, 0x70 };
+	memset(rom, 0, 0x20000);
+	memcpy(rom, "AB", 2);
+	memcpy(rom + 0x10, "ROM_ASC8", 8);
+	memcpy(rom + 0x18, saves, sizeof(saves));
+	fresh();
+	CHECK(msxInsert(&o, 0, rom, 0x20000, CART_NONE) && o.cart[0].type == CART_ASCII8_SRAM && o.cart[0].sramSize == 0x2000);
 }
 
 // Every kind of cartridge at every size it takes, its state and the machine's filled with random bytes,
@@ -273,6 +293,19 @@ static void msx2(void) {
 		CHECK(o.m2.vdp.line == 0 && o.m2.vdp.clock < 150);  // (an instruction past it at most)
 	}
 	CHECK(frames < 400);
+	// A state loaded and saved again is the same, also after a program changes to 50 Hz
+	o.m2.vdp.reg[9] |= 2;
+	msxRunFrame(&o);
+	uint8_t* const before = malloc(msxStateSize(&o));
+	uint8_t* const after = malloc(msxStateSize(&o));
+	size_t const size = msxStateSize(&o);
+	msxSaveState(&o, before);
+	CHECK(msxLoadState(&o, before, size));
+	msxSaveState(&o, after);
+	CHECK(!memcmp(before, after, size));
+	free(before), free(after);
+	o.m2.vdp.reg[9] &= (uint8_t) ~2;
+	msxRunFrame(&o);
 	msxPortWrite(&o, 0xA8, 0xFF);
 	msxBusWrite(&o, 0xFFFF, 0);
 	CHECK(msxBusRead(&o, 0xFFFF) == 0xFF);

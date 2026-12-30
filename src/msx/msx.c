@@ -1706,7 +1706,9 @@ bool msxLoadState(struct Msx* o, const uint8_t* in, size_t size) {
 		}
 		rp5c01Loaded(&o->m2.rtc, (int32_t) MSX_CRYSTAL);
 	}
-	m->vdp.lines = o->pal ? TMS9918_LINES_PAL : TMS9918_LINES_NTSC;
+	if (!o->msx2) {  // (an MSX2 has no TMS9918: its stays as the state has it)
+		m->vdp.lines = o->pal ? TMS9918_LINES_PAL : TMS9918_LINES_NTSC;
+	}
 	msxVdpLoaded(o);
 	if (o->msx2) {
 		o->m2.vdp.v9958 = o->plus;
