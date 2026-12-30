@@ -1614,11 +1614,19 @@ ie2:	ld a,(LINLEN)
 	sub h
 	ld b,a
 	call textadr
-ie3:	call rdvrm
+ie3:	call rdvrm		; one below 20h is two characters: 1, and its own and 40h. There's no 0
 	inc hl
-	ld (de),a
-	inc de
-	ld a,e
+	or a
+	jr z,ie3c
+	cp 20h
+	jr nc,ie3a
+	add a,40h
+	push af
+	ld a,1
+	call ie3p
+	pop af
+ie3a:	call ie3p
+ie3c:	ld a,e
 	cp (BUF+254) and 0FFh	; (what's behind 254 characters is lost)
 	jr z,ie3b
 	djnz ie3
@@ -1654,6 +1662,12 @@ ie7:	inc de
 	ld (TTYPOS),a
 	ret
 	part
+ie3p:	ld (de),a
+	ld a,e
+	cp (BUF+254) and 0FFh
+	ret z
+	inc de
+	ret
 ; L the first of the lines that the cursor's is one of
 firstline:
 	ld hl,(CSRY)
