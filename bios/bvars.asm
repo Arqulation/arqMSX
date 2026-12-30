@@ -1133,6 +1133,7 @@ usrfn:	call usrnum
 	push hl
 	push de
 	ld de,3297h		; (somewhere in the ROM, which a game writes to when it means to have been given something else)
+	ld b,0			; (and one counts on that)
 	ld a,(VALTYP)
 	cp 3
 	jr nz,us1b
