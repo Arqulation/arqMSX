@@ -789,6 +789,10 @@ cutext:	ld b,a
 	endchunk
 	endif
 	low
+	if MSX2
+	else
+	nop				; (moves what's at 1480h: a cartridge runs its BASIC program's text as code, which takes that for
+	endif				; HL, and only returns with some values. The tests look at it. Another it takes from 2086h: see font.py)
 putcsr:	call putch
 	call notecol
 	ld a,(CSRSW)
@@ -2525,6 +2529,7 @@ wv2:	dec a
 	if PARTS=0
 	org 1477h
 	jp gv1
+	ds 3				; (for what's at 1480h then: see putcsr)
 	endif
 	low
 

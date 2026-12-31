@@ -2,6 +2,8 @@
 c 420
 -- A tape's program copies over its own LDIR from here and does what this is, with B0h behind it: nothing that matters
 expect [0263] == F5
+-- A cartridge starts in its own text, with these as what it calculates with: it only comes back with some values
+expect [2086] == 0 && [1480] == 78 && [1481] == B7
 expect [F3AF] != 0 && [FAFC] == 4
 expect [FAF8] != FF
 -- Screen 5: the sprites' tables, and the foreground color in theirs, of which CHGMOD keeps the lower half

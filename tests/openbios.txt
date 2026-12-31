@@ -2,6 +2,8 @@
 c 420
 -- A tape's program copies over its own LDIR from here and does what this is, with B0h behind it: nothing that matters
 expect [0263] == 7
+-- A cartridge starts in its own text, with these as what it calculates with: it only comes back with some values
+expect [2086] == 0 && [1480] == E6 && [1481] == CF
 expect [F3AF] == 1D && [FCAF] == 1
 -- RDSLT, of the ROM itself
 e C000 f3 cd 0c 00 18 fe
