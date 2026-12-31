@@ -204,10 +204,6 @@ enapri:
 	out (SLTSEL),a
 	ret
 	low
-enalow:
-	ex af,af'
-	ld a,b
-	jp CLPRIM+8
 	endif
 
 ; What those use comes after them: with MSX-DOS there are programs that load something over the first of all this, and
@@ -235,6 +231,13 @@ slbits:
 	ld e,a
 	pop hl
 	ret
+	if INRAM
+	else
+enalow:
+	ex af,af'
+	ld a,b
+	jp CLPRIM+8
+	endif
 	low
 masks:	db 3,0Ch,30h,0C0h
 fours:	db 0,55h,0AAh,0FFh

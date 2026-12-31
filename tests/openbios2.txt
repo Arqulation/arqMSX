@@ -1,5 +1,7 @@
 -- The open BIOS as an MSX2, with no cartridge: both ROMs start, and its screens, pages, sprites and pictures are as a real one has them
 c 420
+-- A tape's program copies over its own LDIR from here and does what this is, with B0h behind it: nothing that matters
+expect [0263] == F5
 expect [F3AF] != 0 && [FAFC] == 4
 expect [FAF8] != FF
 -- Screen 5: the sprites' tables, and the foreground color in theirs, of which CHGMOD keeps the lower half

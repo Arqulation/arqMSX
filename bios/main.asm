@@ -2886,7 +2886,7 @@ tdownc:
 	push hl
 	push de
 	ld hl,(CLOC)
-	ld de,(CGPBAS)
+	ld de,(GRPCGP)
 	or a
 	sbc hl,de
 	call mostrows
@@ -2927,7 +2927,7 @@ tupc:
 	push hl
 	push de
 	ld hl,(CLOC)
-	ld de,(CGPBAS)
+	ld de,(GRPCGP)
 	or a
 	sbc hl,de
 	ld a,h

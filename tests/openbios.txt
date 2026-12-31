@@ -1,5 +1,7 @@
 -- The open BIOS with no cartridge: it starts, and its entries and the places in it that cartridges use give what a real one does
 c 420
+-- A tape's program copies over its own LDIR from here and does what this is, with B0h behind it: nothing that matters
+expect [0263] == 7
 expect [F3AF] == 1D && [FCAF] == 1
 -- RDSLT, of the ROM itself
 e C000 f3 cd 0c 00 18 fe
@@ -187,4 +189,12 @@ c 2
 expect pc == C00C && sp == EF00 && [F3DD] == 2
 e FDA4 c9
 e FCAF 00
+-- GRPPRT across two thirds of screen 2, with the text's patterns elsewhere: the letter's lower half is there too
+e C000 f3 3e 02 cd 5f 00 21 00 08 22 24 f9 21 3c 00 22 b9 fc 21 08 00 22 b7 fc 3e 48 cd 8d 00 21 08 08 cd 4a 00 18 fe
+set iff 0
+set sp EF00
+set pc C000
+c 20
+expect pc == C023
+expect a != 0
 q
