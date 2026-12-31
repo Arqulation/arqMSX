@@ -171,9 +171,13 @@ static struct retro_core_option_v2_definition optionDefinitions[] = {
 		"How far the mouse or the dial goes for a move of yours, of a stick or of the D-pad.",
 		NULL, "input", { { "50", "50%" }, { "75", "75%" }, { "100", "100%" }, { "150", "150%" }, { "200", "200%" }, { NULL, NULL } }, "100" },
 	{ "arq_msx_osk", "On-Screen Keyboard", NULL,
-		"Select opens a keyboard over the picture. A presses a key, Y holds one down until it's pressed again, and "
-		"L and R change pages.",
+		"Select opens a keyboard over the picture. Each stick moves over half of it and L2 and R2 type, or the D-pad and A. "
+		"Y holds a key down, X deletes, Start enters, and L and R change pages. On a touch screen, touch the keys.",
 		NULL, "input", SWITCH_VALUES, "enabled" },
+	{ "arq_msx_osk_thumbs", "Two-Thumb Typing", NULL,
+		"How two thumbs type on the on-screen keyboard. Buttons, for a controller without sticks: the D-pad moves over the "
+		"left half and A, B, X and Y over the right, and L and R type.",
+		NULL, "input", { { "sticks", "Sticks" }, { "buttons", "Buttons" }, { NULL, NULL } }, "sticks" },
 	{ "arq_msx_letters", "D-Pad Letters", NULL,
 		"The D-pad presses Q, A, O and P too, which many games on tape move up, down, left and right with. Auto: for the "
 		"games known to need it. On: for another that does, though they are typed where a game asks for a name.",
@@ -298,18 +302,18 @@ static const struct OskKey keyboardKeys[] = {
 	K("ESC", 0, 0, 3, ESC), K("F1", 0, 3, 3, F1), K("F2", 0, 6, 3, F2), K("F3", 0, 9, 3, F3), K("F4", 0, 12, 3, F4),
 	K("F5", 0, 15, 3, F5), K("STOP", 0, 18, 4, STOP), K("SEL", 0, 22, 3, SELECT), K("HOME", 0, 25, 4, HOME),
 	K("INS", 0, 29, 3, INSERT), K("DEL", 0, 32, 3, DELETE),
-	K("1", 1, 0, 2, 1), K("2", 1, 2, 2, 2), K("3", 1, 4, 2, 3), K("4", 1, 6, 2, 4), K("5", 1, 8, 2, 5), K("6", 1, 10, 2, 6),
-	K("7", 1, 12, 2, 7), K("8", 1, 14, 2, 8), K("9", 1, 16, 2, 9), K("0", 1, 18, 2, 0), K("-", 1, 20, 2, MINUS),
-	K("=", 1, 22, 2, EQUALS), K("\\", 1, 24, 2, BACKSLASH), K("BS", 1, 26, 3, BACKSPACE),
+	K("1\n!", 1, 0, 2, 1), K("2\n@", 1, 2, 2, 2), K("3\n#", 1, 4, 2, 3), K("4\n$", 1, 6, 2, 4), K("5\n%", 1, 8, 2, 5), K("6\n\3", 1, 10, 2, 6),
+	K("7\n&", 1, 12, 2, 7), K("8\n*", 1, 14, 2, 8), K("9\n(", 1, 16, 2, 9), K("0\n)", 1, 18, 2, 0), K("-\n_", 1, 20, 2, MINUS),
+	K("=\n+", 1, 22, 2, EQUALS), K("\\\n|", 1, 24, 2, BACKSLASH), K("BS", 1, 26, 3, BACKSPACE),
 	K("TAB", 2, 0, 3, TAB), K("Q", 2, 3, 2, Q), K("W", 2, 5, 2, W), K("E", 2, 7, 2, E), K("R", 2, 9, 2, R),
 	K("T", 2, 11, 2, T), K("Y", 2, 13, 2, Y), K("U", 2, 15, 2, U), K("I", 2, 17, 2, I), K("O", 2, 19, 2, O),
-	K("P", 2, 21, 2, P), K("[", 2, 23, 2, LEFT_BRACKET), K("]", 2, 25, 2, RIGHT_BRACKET), K("RETURN", 2, 27, 5, RETURN),
+	K("P", 2, 21, 2, P), K("[\n\5", 2, 23, 2, LEFT_BRACKET), K("]\n\6", 2, 25, 2, RIGHT_BRACKET), K("RETURN", 2, 27, 5, RETURN),
 	K("CTRL", 3, 0, 4, CTRL), K("A", 3, 4, 2, A), K("S", 3, 6, 2, S), K("D", 3, 8, 2, D), K("F", 3, 10, 2, F),
 	K("G", 3, 12, 2, G), K("H", 3, 14, 2, H), K("J", 3, 16, 2, J), K("K", 3, 18, 2, K), K("L", 3, 20, 2, L),
-	K(";", 3, 22, 2, SEMICOLON), K("'", 3, 24, 2, QUOTE), K("GRV", 3, 26, 2, BACKQUOTE),
-	K("SHIFT", 4, 0, 5, SHIFT), K("Z", 4, 5, 2, Z), K("X", 4, 7, 2, X), K("C", 4, 9, 2, C), K("V", 4, 11, 2, V),
-	K("B", 4, 13, 2, B), K("N", 4, 15, 2, N), K("M", 4, 17, 2, M), K(",", 4, 19, 2, COMMA), K(".", 4, 21, 2, PERIOD),
-	K("/", 4, 23, 2, SLASH), K("DEAD", 4, 25, 4, DEAD),
+	K(";\n:", 3, 22, 2, SEMICOLON), K("'\n\"", 3, 24, 2, QUOTE), K("`\n\4", 3, 26, 2, BACKQUOTE),
+	K("SHIFT\n\1", 4, 0, 5, SHIFT), K("Z", 4, 5, 2, Z), K("X", 4, 7, 2, X), K("C", 4, 9, 2, C), K("V", 4, 11, 2, V),
+	K("B", 4, 13, 2, B), K("N", 4, 15, 2, N), K("M", 4, 17, 2, M), K(",\n<", 4, 19, 2, COMMA), K(".\n>", 4, 21, 2, PERIOD),
+	K("/\n?", 4, 23, 2, SLASH), K("DEAD", 4, 25, 4, DEAD),
 	K("CAPS", 5, 0, 4, CAPS), K("GRAPH", 5, 4, 4, GRAPH), K("SPACE", 5, 8, 10, SPACE), K("CODE", 5, 18, 4, CODE),
 	K("{", 5, 22, 2, LEFT), K("~", 5, 24, 2, DOWN), K("^", 5, 26, 2, UP), K("}", 5, 28, 2, RIGHT),
 };
@@ -320,11 +324,29 @@ static const struct OskKey numberKeys[] = {
 	K("0", 3, 0, 2, PAD_0), K(".", 3, 2, 2, PAD_PERIOD), K(",", 3, 4, 2, PAD_COMMA), K("+", 3, 6, 2, PAD_PLUS),
 };
 #undef K
-static const struct OskPage keyboardPage = { "KEYBOARD", keyboardKeys, sizeof(keyboardKeys) / sizeof(*keyboardKeys) };
-static const struct OskPage numberPage = { "NUMBER PAD", numberKeys, sizeof(numberKeys) / sizeof(*numberKeys) };
+// A Japanese MSX has other signs on some of them
+static const struct {
+	uint8_t key;
+	const char* label;
+} japaneseLabels[] = {
+	{ MSX_KEY_2, "2\n\"" }, { MSX_KEY_6, "6\n&" }, { MSX_KEY_7, "7\n'" }, { MSX_KEY_8, "8\n(" }, { MSX_KEY_9, "9\n)" }, { MSX_KEY_0, "0" },
+	{ MSX_KEY_MINUS, "-\n=" }, { MSX_KEY_EQUALS, "\3\n\4" }, { MSX_KEY_LEFT_BRACKET, "@\n`" }, { MSX_KEY_RIGHT_BRACKET, "[\n\5" },
+	{ MSX_KEY_SEMICOLON, ";\n+" }, { MSX_KEY_QUOTE, ":\n*" }, { MSX_KEY_BACKQUOTE, "]\n\6" }, { MSX_KEY_DEAD, "_" },
+};
+static struct OskKey japaneseKeys[sizeof(keyboardKeys) / sizeof(*keyboardKeys)];
+static const struct OskPage japanesePage = { "KEYBOARD", japaneseKeys, sizeof(japaneseKeys) / sizeof(*japaneseKeys), "BS", "RETURN" };
+static const struct OskPage keyboardPage = { "KEYBOARD", keyboardKeys, sizeof(keyboardKeys) / sizeof(*keyboardKeys), "BS", "RETURN" };
+static const struct OskPage numberPage = { "NUMBER PAD", numberKeys, sizeof(numberKeys) / sizeof(*numberKeys), NULL, NULL };
 
 static void giveDescriptors(void) {
-	static const struct OskPage* const pages[] = { &keyboardPage, &numberPage };
+	bool const japaneseKeyboard = !(msx.bios[0x2C] & 15);
+	const struct OskPage* const pages[] = { japaneseKeyboard ? &japanesePage : &keyboardPage, &numberPage };
+	memcpy(japaneseKeys, keyboardKeys, sizeof(japaneseKeys));
+	for (size_t i = 0; i < sizeof(japaneseKeys) / sizeof(*japaneseKeys); i++) {
+		for (size_t j = 0; j < sizeof(japaneseLabels) / sizeof(*japaneseLabels); j++) {
+			japaneseKeys[i].label = japaneseKeys[i].code == japaneseLabels[j].key ? japaneseLabels[j].label : japaneseKeys[i].label;
+		}
+	}
 	oskUse(pages, loaded && oskWanted ? 2 : 0);
 	static struct retro_input_descriptor d[2 * 6 + BUTTONS + 2 * 4 + 2];
 	static char names[BUTTONS][24];
@@ -454,6 +476,7 @@ static void readOptions(void) {
 	const char* const speed = optionValue(environ_cb, "arq_msx_mouse_speed");
 	mouseSpeed = speed && atoi(speed) > 0 ? atoi(speed) : 100;
 	oskWanted = !optionIs(environ_cb, "arq_msx_osk", "disabled");
+	oskPadThumbs(optionIs(environ_cb, "arq_msx_osk_thumbs", "buttons"));
 	stickDpad = !optionIs(environ_cb, "arq_msx_left_stick_dpad", "disabled");
 	for (int i = 0; i < BUTTONS; i++) {
 		buttonKeys[i] = keysOption(environ_cb, buttons[i].option, keyNames, buttons[i].key);
@@ -650,6 +673,12 @@ static int movedBy(unsigned axis, int pad) {
 // Where the light gun points: a real one, or a mouse or a touch, or moved by the sticks and the D-pad from there
 static void aimGun(const bool* pad) {
 	static int16_t lastX, lastY;
+	if (!realGun && oskTakesPad()) {
+		// What touches the picture is typing
+		msx.joystick[0] = 0;
+		msx.joystick[1] = msx.device[1] ? 0 : msx.joystick[1];
+		return;
+	}
 	unsigned const device = realGun ? RETRO_DEVICE_LIGHTGUN : RETRO_DEVICE_POINTER;
 	int16_t const x = input_state_cb(0, device, 0, realGun ? RETRO_DEVICE_ID_LIGHTGUN_SCREEN_X : RETRO_DEVICE_ID_POINTER_X);
 	int16_t const y = input_state_cb(0, device, 0, realGun ? RETRO_DEVICE_ID_LIGHTGUN_SCREEN_Y : RETRO_DEVICE_ID_POINTER_Y);
@@ -702,8 +731,8 @@ static void movePort(const bool* pad) {
 		msxDial(&msx, x);
 	}
 	msx.joystick[0] = (uint8_t) ((msx.joystick[0] & (MSX_TRIGGER_A | MSX_TRIGGER_B)) |
-		(input_state_cb(0, RETRO_DEVICE_MOUSE, 0, RETRO_DEVICE_ID_MOUSE_LEFT) ? MSX_TRIGGER_A : 0) |
-		(input_state_cb(0, RETRO_DEVICE_MOUSE, 0, RETRO_DEVICE_ID_MOUSE_RIGHT) ? MSX_TRIGGER_B : 0));
+		(!oskTakesPad() && input_state_cb(0, RETRO_DEVICE_MOUSE, 0, RETRO_DEVICE_ID_MOUSE_LEFT) ? MSX_TRIGGER_A : 0) |
+		(!oskTakesPad() && input_state_cb(0, RETRO_DEVICE_MOUSE, 0, RETRO_DEVICE_ID_MOUSE_RIGHT) ? MSX_TRIGGER_B : 0));
 }
 
 static void readInput(void) {
@@ -730,16 +759,7 @@ static void readInput(void) {
 		}
 	}
 	if (oskHas()) {
-		const bool* const p = pads[0];
-		unsigned held = p[RETRO_DEVICE_ID_JOYPAD_SELECT] ? OSK_TOGGLE | OSK_HOLDING : 0u;
-		if (oskTakesPad()) {
-			held |= (p[RETRO_DEVICE_ID_JOYPAD_UP] ? OSK_UP : 0u) | (p[RETRO_DEVICE_ID_JOYPAD_DOWN] ? OSK_DOWN : 0u) |
-				(p[RETRO_DEVICE_ID_JOYPAD_LEFT] ? OSK_LEFT : 0u) | (p[RETRO_DEVICE_ID_JOYPAD_RIGHT] ? OSK_RIGHT : 0u) |
-				(p[RETRO_DEVICE_ID_JOYPAD_A] || p[RETRO_DEVICE_ID_JOYPAD_B] ? OSK_PRESS : 0u) |
-				(p[RETRO_DEVICE_ID_JOYPAD_Y] ? OSK_LATCH : 0u) | (p[RETRO_DEVICE_ID_JOYPAD_L] ? OSK_PREVIOUS : 0u) |
-				(p[RETRO_DEVICE_ID_JOYPAD_R] ? OSK_NEXT : 0u);
-		}
-		oskUpdate(held);
+		oskUpdate(oskButtons(input_state_cb, 0, pads[0][RETRO_DEVICE_ID_JOYPAD_SELECT]));
 		oskForEachDown(pressOsk);
 	}
 	if (oskTakesPad()) {
