@@ -11,6 +11,7 @@ CPROWS	equ PARM1+37		; how many lines there's room for at once
 CPBUF	equ PARM1+38
 CPDY	equ PARM1+40
 CPTEXT	equ PARM1+42
+CPFILE	equ PARM1+46		; its file, as BASIC's buffers begin
 CPB2	equ 0F562h		; (where the sub-ROM wants it)
 
 	local
@@ -525,26 +526,20 @@ cb7:	push hl
 	jp nz,fcer
 ; A file to an array
 	ld b,1
-	call cbopen
-	ld de,(CPARR)
-	ld hl,(CPLEN)
+	call cbarr
 	call dread
 	jr cbdone
 cbaf:	ld b,2
-	call cbopen
-	ld de,(CPARR)
-	ld hl,(CPLEN)
+	call cbarr
 	call dwrite
 	jp nz,diskfull
 cbdone:	ld a,','
 	ld (BUFMIN),a
-	call file0
+	ld ix,CPFILE
 	jp savedone
 ; The screen to the screen
 cbvv:	ld ix,191h
-	call cbgo
-	pop hl
-	ret
+	jr cbgo2
 ; The screen to an array
 cbva:	ld hl,(CPB+10)
 	call pbytes
@@ -633,10 +628,11 @@ ia1:	call fnamed0
 	jp nz,fcer
 	ld a,2
 	ret
-cbopen:	push bc
-	call file0
-	call closef
-	pop bc
+cbarr:	call cbopen
+	ld de,(CPARR)
+	ld hl,(CPLEN)
+	ret
+cbopen:	ld ix,CPFILE
 	jp openf
 
 ; The same for a program, from the sub-ROM's 19Dh, 1A1h, 1A5h and 1A9h, with all but the file's name done: HL is where that is
@@ -691,7 +687,7 @@ cbvf:	ld b,2
 	ld de,CPB+8
 	ld hl,4
 	call dwrite
-	jr nz,cffull
+	jp nz,diskfull
 	call plines
 	ld hl,(CPB+2)
 	ld (CPDY),hl
@@ -721,20 +717,18 @@ cf2:	call cpart
 	pop de
 	pop hl
 	ld (CPB+10),hl
-	jr nz,cffull
+	jp nz,diskfull
 	ld hl,(CPDY)
 	call onward
 	ld (CPDY),hl
 	jr cf2
-cffull:	jp diskfull
 ; HL is DE lines further on, up or down
 onward:	ld a,(CPB+13)
 	and 8
 	jr nz,ow1
 	add hl,de
 	ret
-ow1:	or a
-	sbc hl,de
+ow1:	sbc hl,de
 	ret
 ; The next part's plines: HL, and Z when there's nothing left. CPB+10 has what's left after it
 cpart:	ld hl,(CPB+10)
@@ -744,7 +738,6 @@ cpart:	ld hl,(CPB+10)
 	ld a,(CPROWS)
 	ld e,a
 	ld d,0
-	or a
 	sbc hl,de
 	jr nc,pt1
 	add hl,de

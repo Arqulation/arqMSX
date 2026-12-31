@@ -1,0 +1,3 @@
+-- The open BIOS's pictures on disks, on an MSX2: loading one leaves file 0's buffer as it is, where programs have code of their own
+c 1800
+expect [D000] == 1

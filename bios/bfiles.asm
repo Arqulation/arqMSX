@@ -324,11 +324,15 @@ fcbdo:	ld e,(ix+1)
 ; buffer has its own.
 	chunk
 mkfcb:	ld a,ixh
-	cp (CYFILE)/256
-	jr nz,mk1
 	ld hl,CYFILE+265
-	jr mk4
-mk1:	ld hl,(FILTAB)
+	cp (CYFILE)/256
+	jr z,mk4
+	if MSX2
+	ld hl,0F577h		; (COPY's with a picture is there: programs have code of their own in file 0's buffer)
+	cp (CPFILE)/256
+	jr z,mk4
+	endif
+	ld hl,(FILTAB)
 	ld e,(hl)
 	inc hl
 	ld d,(hl)

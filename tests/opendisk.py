@@ -16,4 +16,18 @@ for a, v, w in (
     ("[D807] == 2", "", "two files"), ("[D808] == B8 && [D809] == 0B", "", "3000 bytes"), ("[D80A] == E8 && [D80B] == 3", "", "1000 read from its middle"),
     ("[D80C] == 1", "", "which are the ones written"), ("[D80D] == 0 && [D80E] == FF", "", "deleted, and not to be found")):
     t += "-- %s\nexpect %s\n" % (w[0].upper() + w[1:], a)
+t += """-- As BASIC starts, what's done about a disk's error is its own, whatever the boot sector had there
+expect [F323] == 27 && [F324] == F3 && [F325] == 29 && [F326] == F3
+-- F27Fh is called before a sector's number, BC, is divided by the sectors on a track, DE
+e D900 f5 3e 5a 32 10 d8 f1 ed 43 11 d8 ed 53 13 d8 c9
+e F27F c3 00 d9
+e D910 fb 11 05 00 21 00 01 0e 2f cd 7d f3 f3 18 fe
+set iff 1
+set sp DC00
+set pc D910
+c 120
+expect [D810] == 5A && [D811] == 5 && [D812] == 0 && [D813] == 9 && [D814] == 0
+-- After all of these, still no MSX-DOS 2
+expect [F313] == 0
+"""
 open(os.path.join(here, "opendisk.txt"), "w").write(t)
