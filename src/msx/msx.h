@@ -374,6 +374,7 @@ bool msxSetTurbo(struct Msx*, const uint8_t* firmware, size_t size);
 bool msxSetOpenTurbo(struct Msx*);
 // The ROM with an MSX2+'s Kanji BASIC (CALL KANJI), 32 KB; NULL takes it away. False when it isn't one
 bool msxSetKanjiBasic(struct Msx*, const uint8_t* rom, size_t size);
+void msxSetOpenKanjiBasic(struct Msx*);  // our own, for our own BIOS
 // MSX-MUSIC for an MSX2, by its ROM (16 KB), or our own for NULL. music in struct Msx takes it away.
 bool msxSetMusicRom(struct Msx*, const uint8_t* rom, size_t size);
 // A floppy drive, by its interface's ROM, which says which kind it is. NULL takes it away. An MSX has it in slot 2's place. False when the ROM is another kind's.

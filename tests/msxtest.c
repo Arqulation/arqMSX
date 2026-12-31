@@ -397,6 +397,9 @@ static void kanjiBasic(void) {
 	o.plus = false;
 	msxSetKanjiBasic(&o, NULL, 0);
 	CHECK(!o.hasKanjiBasic);
+	msxSetOpenKanjiBasic(&o);
+	CHECK(o.hasKanjiBasic && o.kanjiBasic[0] == 'A' && o.kanjiBasic[1] == 'B');
+	msxSetKanjiBasic(&o, NULL, 0);
 }
 
 static void music(void) {

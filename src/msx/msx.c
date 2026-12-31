@@ -1189,6 +1189,11 @@ bool msxSetKanjiBasic(struct Msx* o, const uint8_t* rom, size_t size) {
 	return o->hasKanjiBasic;
 }
 
+void msxSetOpenKanjiBasic(struct Msx* o) {
+	setRom(o->kanjiBasic, sizeof(o->kanjiBasic), openKanji, sizeof(openKanji), 0xFF);
+	o->hasKanjiBasic = true;
+}
+
 bool msxSetMusicRom(struct Msx* o, const uint8_t* rom, size_t size) {
 	if (!rom) {
 		setRom(o->musicRom, sizeof(o->musicRom), openMusic, sizeof(openMusic), 0xFF);

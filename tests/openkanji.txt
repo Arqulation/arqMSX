@@ -1,0 +1,4 @@
+-- The open Kanji BASIC, without a Kanji ROM: its modes, two of its text commands, letters on pictures, and what it tells programs
+c 2400
+expect [D001] == 0
+expect [D000] == 1

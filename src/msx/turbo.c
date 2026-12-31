@@ -696,9 +696,10 @@ bool msxSetOpenTurbo(struct Msx* o) {
 	msxOpenTurbo(rom + ROM_BIOS, rom + ROM_DISK, rom + ROM_SUB);
 	msxSetMusicRom(o, NULL, 0);
 	memcpy(rom + ROM_MUSIC, o->musicRom, 0x4000);
-	if (o->hasKanjiBasic) {
-		memcpy(rom + ROM_KANJI, o->kanjiBasic, sizeof(o->kanjiBasic));
+	if (!o->hasKanjiBasic) {
+		msxSetOpenKanjiBasic(o);
 	}
+	memcpy(rom + ROM_KANJI, o->kanjiBasic, sizeof(o->kanjiBasic));
 	bool const good = msxSetTurbo(o, rom, 0x80000);
 	o->open = good;
 	free(rom);

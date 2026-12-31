@@ -1567,6 +1567,9 @@ static void setBiosFor(const char* path, bool own) {
 		msx2SetOpenBios(&msx, fromJapan || (plus && !(bios && !strcmp(bios, "international"))), plus);
 		if (plus) {
 			loadKanjiBasic();
+			if (!msx.hasKanjiBasic) {
+				msxSetOpenKanjiBasic(&msx);
+			}
 		}
 	} else {
 		msxSetOpenBios(&msx, fromJapan);

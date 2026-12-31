@@ -19,7 +19,7 @@ tapes, and System > BIOS can choose it over a real one. A real one is used in it
 | `MSX2J.rom` and `MSX2JEXT.rom` | A Japanese MSX2's |
 | `MSX2P.ROM` and `MSX2PEXT.ROM` | An MSX2+'s |
 | `fs-a1gt_firmware.rom` | A turbo R's (Panasonic's FS-A1GT), all 4 MB: games for it on disk need it. Or its parts: `MSXTR.ROM`, `MSXTREXT.ROM`, `MSXTRMUS.ROM`, `MSXDOS23.ROM` and, if there, `MSXTROPT.ROM` |
-| `MSXKANJI.ROM` | An MSX2+'s Kanji BASIC, which a few of its games need |
+| `MSXKANJI.ROM` | An MSX2+'s Kanji BASIC, for a few of its games. Without it there's arqMSX's own |
 | `KANJI.ROM` or `fs-a1gt_kanjifont.rom` | The Kanji characters of a Japanese MSX2, MSX2+ or turbo R |
 | `MSX2PMUS.ROM` | MSX-MUSIC's, in place of our own |
 | `FMPAC.ROM` | The FM-PAC's, for the MSX-MUSIC option's FM-PAC |

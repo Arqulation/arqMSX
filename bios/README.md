@@ -16,6 +16,7 @@ That needs Python 3 only: `tools/z80asm.py` is the assembler.
 | `slots.asm`, `slotwr.asm`, `callf.asm`, `video.asm` | the slots and the video chip, of both machines |
 | `main2.asm`, `video2.asm`, `points2.asm` | what an MSX2's main ROM has more: its entries, its screens, and drawing on them |
 | `sub.asm`, `kanji.asm`, `memdisk.asm` | an MSX2's sub-ROM, with `PUT KANJI` and the RAM disk |
+| `kanjib.asm`, `kanjis.asm` | an MSX2+'s and turbo R's Kanji BASIC: `CALL KANJI` and its text commands; its screens. The letters come from the Kanji ROM; without one they're the BIOS's |
 | `multi.asm` | screen 3 |
 | `disk.asm` | the floppy drive's ROM: its entries, and all the files below |
 | `diskboot.asm`, `diskwork.asm` | how it starts, and its work area |
@@ -102,7 +103,7 @@ shouldn't be called one.
 - MSX-DOS 2 for the other machines, which had it on a cartridge. A turbo R's hasn't `APPEND` and Kanji in names, uses the
   memory in one slot only, and a directory's first 255 entries
 - an MSX2's light pen
-- Kanji BASIC, an MSX2+'s and a turbo R's (its ROM works with this one)
+- in Kanji BASIC: `CLS` and `LINE` work on its text screen, where a real one refuses them; no cursor on screens 2 to 4 while a line's typed
 - `SCANR` and `SCANL` (the two for `PAINT`) and touch pads
 - an Arabic MSX's BASIC: letters print and type, but a line that's typed is read back as their shapes
 - places inside Microsoft's BASIC that hardly anything uses. An Arabic BASIC on cartridge (6488CC19) needs about 190 of them
