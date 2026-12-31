@@ -178,6 +178,17 @@ static struct retro_core_option_v2_definition optionDefinitions[] = {
 		"How two thumbs type on the on-screen keyboard. Buttons, for a controller without sticks: the D-pad moves over the "
 		"left half and A, B, X and Y over the right, and L and R type.",
 		NULL, "input", { { "sticks", "Sticks" }, { "buttons", "Buttons" }, { NULL, NULL } }, "sticks" },
+	{ "arq_msx_osk_opacity", "Keyboard Opacity", NULL,
+		"How much of the picture the on-screen keyboard's keys hide.",
+		NULL, "input", { OSK_OPACITY_VALUES, { NULL, NULL } }, "50" },
+	{ "arq_msx_osk_place", "Keyboard Position", NULL,
+		"Where the on-screen keyboard opens. Top: for what a game shows at the bottom. R3, or a touch on the arrow in its "
+		"title, moves it to the other end.",
+		NULL, "input", { { "bottom", "Bottom" }, { "top", "Top" }, { NULL, NULL } }, "bottom" },
+	{ "arq_msx_osk_type", "Keyboard Typing Buttons", NULL,
+		"Which buttons press the highlighted keys. The other two then do what these did. Auto: L2 and R2 with sticks, L and R "
+		"with Two-Thumb Typing on Buttons.",
+		NULL, "input", { { "auto", "Auto" }, { "l_r", "L and R" }, { "l2_r2", "L2 and R2" }, { NULL, NULL } }, "auto" },
 	{ "arq_msx_letters", "D-Pad Letters", NULL,
 		"The D-pad presses Q, A, O and P too, which many games on tape move up, down, left and right with. Auto: for the "
 		"games known to need it. On: for another that does, though they are typed where a game asks for a name.",
@@ -477,6 +488,11 @@ static void readOptions(void) {
 	mouseSpeed = speed && atoi(speed) > 0 ? atoi(speed) : 100;
 	oskWanted = !optionIs(environ_cb, "arq_msx_osk", "disabled");
 	oskPadThumbs(optionIs(environ_cb, "arq_msx_osk_thumbs", "buttons"));
+	const char* const opacity = optionValue(environ_cb, "arq_msx_osk_opacity");
+	oskOpacity(opacity && atoi(opacity) > 0 ? (unsigned) atoi(opacity) : 50);
+	oskAtTop(optionIs(environ_cb, "arq_msx_osk_place", "top"));
+	oskTypeWith(optionIs(environ_cb, "arq_msx_osk_type", "l_r") ? OSK_TYPE_L_R :
+		optionIs(environ_cb, "arq_msx_osk_type", "l2_r2") ? OSK_TYPE_L2_R2 : OSK_TYPE_AUTO);
 	stickDpad = !optionIs(environ_cb, "arq_msx_left_stick_dpad", "disabled");
 	for (int i = 0; i < BUTTONS; i++) {
 		buttonKeys[i] = keysOption(environ_cb, buttons[i].option, keyNames, buttons[i].key);

@@ -38,6 +38,10 @@ The D-pad is the joystick, and presses the cursor keys too; the Controller 1 opt
 does what the D-pad does, for both players, unless Left Stick as D-Pad is off. A mouse, the dial and the light guns are moved
 with either stick, whatever that option says.
 
+Select opens a keyboard over the picture. Two taps on SHIFT, CTRL, GRAPH or CODE hold it. Keyboard Opacity sets how much of
+the picture its keys hide, 10% to 100% (50% at first), Keyboard Position puts it at the bottom or the top, where R3 moves it too,
+and Keyboard Typing Buttons has L and R or L2 and R2 press the highlighted keys.
+
 ## Two cartridges
 
 Some games change when another cartridge is in too, and some cartridges are made to be used with a game. An `.m3u`
