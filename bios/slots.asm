@@ -174,6 +174,8 @@ calback:
 	in a,(SLTSEL)
 	ld d,a
 	call subput
+	ld b,d			; (a disk's program lies over BASIC's stack, and an interrupt's registers get into it: these two are RET NZ and RET P there)
+	ld c,0C0h
 	pop af
 	jp po,cb1
 	ei

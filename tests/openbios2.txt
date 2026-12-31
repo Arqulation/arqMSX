@@ -232,4 +232,12 @@ c 2
 expect pc == C00C && sp == EF00 && [F3DD] == 2
 e FDA4 c9
 e FCAF 00
+-- CALSLT to an expanded slot leaves the slots and C0h in BC'
+e D100 c9
+e C000 f3 fd 21 00 8b dd 21 00 d1 cd 1c 00 d9 18 fe
+set iff 0
+set sp EF00
+set pc C000
+c 3
+expect pc == C00D && bc == F4C0
 q

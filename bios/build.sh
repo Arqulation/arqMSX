@@ -27,12 +27,12 @@ while i < size:
 		at = i
 		i += 1
 	i += 1
-jumps, i = [], size + 8
+jumps, i = [], size + 10
 while a[i]:
 	v = word(a, i + 1) - 0x4000
 	jumps += [a[i], v & 255, v >> 8]
 	i += 3
-print(f"DOSRLN	equ {size}\nDOSRSL	equ {last}\nDOSST1	equ {word(a, size + 4)}\nDOSST2	equ {word(a, size + 6)}\ndosrm:")
+print(f"DOSRLN	equ {size}\nDOSWRS	equ {word(a, size + 8)}\nDOSRSL	equ {last}\nDOSST1	equ {word(a, size + 4)}\nDOSST2	equ {word(a, size + 6)}\ndosrm:")
 for d in out, fix + [0], jumps + [0]:
 	for i in range(0, len(d), 24):
 		print("	db " + ",".join(map(str, d[i:i + 24])))

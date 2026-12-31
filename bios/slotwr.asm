@@ -9,6 +9,9 @@ wrslt:
 	call newreg
 	pop bc
 	ld e,c
+	if INRAM			; (the rest of it isn't by its side there)
+	jp wrpri
+	else
 	jr wrpri
 wrpri:
 	ld b,a
@@ -21,6 +24,7 @@ wrpri:
 	ld a,d
 	out (SLTSEL),a
 	ret
+	endif
 	part
 wrsub:
 	if MSX2

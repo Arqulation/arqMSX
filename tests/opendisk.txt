@@ -56,3 +56,5 @@ c 120
 expect [D810] == 5A && [D811] == 5 && [D812] == 0 && [D813] == 9 && [D814] == 0
 -- After all of these, still no MSX-DOS 2
 expect [F313] == 0
+-- What's in page 0's place for a disk's own program: the interrupt's stack is right below it, with nothing between
+expect [DD94] == F3 && [DDA1] == 11 && [DDA2] == 94 && [DDA3] == DD

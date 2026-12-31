@@ -508,17 +508,28 @@ vt1:	ld a,(hl)
 	adc a,d
 	ld (bc),a
 	jr vt1
-vt2:	ld hl,dosub
+vt2:
+	if TURBO
+	ld a,(DOS2)		; (its interrupt has another stack)
+	or a
+	jr nz,vt5
+	endif
+	ld hl,-DOSWRG		; WRSLT goes lower
+	add hl,de
+	ld (15h),hl
+	ex de,hl
+	ld c,DOSWRS		; (B is 0 since vt1)
+	ldir
+vt5:	ld hl,dosub
 	ld de,3Bh
-	ld bc,dosube-dosub
+	ld c,dosube-dosub
 	ldir
 	ld hl,(DSKLOW)
 	ld de,-28Ch
 	add hl,de
 	ld (DOSTOP),hl
 	if TURBO
-	ld a,(DOS2)
-	or a
+	or a			; (DOS2 still)
 	jr z,vt3
 	ld hl,(DSKLOW)
 	ld (DOSTOP),hl

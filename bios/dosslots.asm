@@ -9,9 +9,11 @@ MSX2	equ 0
 lowrd	equ 3Bh			; (dosub in diskboot.asm)
 lowwr	equ 48h
 	org RES
-; WRSLT is first, as hardly a program for MSX-DOS uses it: there are programs that have their stack right below
-; where 38h jumps to. One has it 80h lower, and loads something up to just below that: the more there is here, the better. And one
-; clears what's below DE00h when there are two drives, while MSX-DOS goes on: CALLF is after the interrupt
+; WRSLT is first, as hardly a program for MSX-DOS uses it, and diskboot.asm puts it DOSWRG lower, but for MSX-DOS 2: the
+; interrupt's stack is between it and the rest, as there are programs that have their stack right below where 38h jumps to.
+; One has it 80h lower, and loads something up to just below that, and one has pictures up to 64h below it: they may lie
+; over WRSLT, but not over what an interrupt needs. And one clears what's below DE00h when there are two drives, while MSX-DOS
+; goes on: CALLF is after the interrupt
 	include "slotwr.asm"
 ; The interrupt. As with the real one no
 ; more than a few registers go on the program's stack, and the rest on one of its own, which is there: some have little
@@ -25,14 +27,14 @@ dosint:	di			; (some programs come here by themselves, with interrupts on)
 	push af
 	ld hl,0
 	add hl,sp
-dst1:	ld de,RES
+dst1:	ld de,dosint
 	or a
 	sbc hl,de
 	ld a,h
 	add hl,de
 	inc a			; it's in here already: another one came while a hook had them on
 	jr z,di1
-dst2:	ld sp,RES
+dst2:	ld sp,dosint
 di1:	push hl
 	in a,(SLTSEL)
 	push af
@@ -76,12 +78,23 @@ subwr:	ld a,h
 	ld a,l
 	ld (0FFFFh),a
 	ret
+wrpri:
+	ld b,a
+	ld a,h
+	cp 40h
+	ld a,b
+	jp c,WRPRIM
+	out (SLTSEL),a
+	ld (hl),e
+	ld a,d
+	out (SLTSEL),a
+	ret
 rslt:
 	include "diskslot.asm"
 	include "diskslo2.asm"
 rend:
 ; Where page 0 jumps to, after how long it is, and where the last part and the interrupt's stack are
-	dw rend-RES,rslt-RES,dst1+1-RES,dst2+1-RES
+	dw rend-RES,rslt-RES,dst1+1-RES,dst2+1-RES,dosint-RES
 	db 0Ch
 	dw rdslt
 	db 14h

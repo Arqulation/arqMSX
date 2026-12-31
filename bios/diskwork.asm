@@ -20,6 +20,7 @@ DSDIRT	equ 0F24Bh
 BSECT	equ 0F24Ch		; the same for the data's
 BSDRV	equ 0F24Eh
 FREEHK	equ 0F24Fh		; hooks, to F2B7h. Programs put their own in the first, where one drive asks for the other disk
+DOSWRG	equ 99			; how far below the rest of them WRSLT is, for the interrupt's stack: from where MSX-DOS ends
 DOSGAP	equ 30h			; free above MSX-DOS's slot routines: programs have their stack at HIMEM, right there. One has a buffer up to
 				; DD3Fh, and the interrupt its stack between that and the routines
 HDIVID	equ 0F27Fh		; one of them: before a sector's number, BC, is divided by DE, how many a track has
