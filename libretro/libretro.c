@@ -73,12 +73,12 @@ static const struct KeysName keyNames[] = {
 static struct retro_core_option_v2_definition optionDefinitions[] = {
 	{ "arq_msx_model", "Computer", NULL,
 		"Auto: an MSX2 for the games made for one, an MSX2+ or a turbo R for those known to need it, else an MSX. MSX2 runs nearly every "
-		"MSX game too. A turbo R runs most of its games only with its own ROMs in the system folder. Applies on Restart.",
+		"MSX game too. Applies on Restart.",
 		NULL, "system", { { "auto", "Auto" }, { "msx", "MSX" }, { "msx2", "MSX2" }, { "msx2plus", "MSX2+" }, { "turbor", "MSX turbo R" }, { NULL, NULL } }, "auto" },
 	{ "arq_msx_bios", "BIOS", NULL,
 		"Auto: a Japanese or international MSX BIOS from the system folder, to match the game's name, or an Arabic MSX's "
 		"for the cartridges that need it. Without one, arqMSX's own, which is built in. arqMSX: always that one. It has BASIC, and "
-		"runs the cartridges, disks and tapes of an MSX, an MSX2 and an MSX2+. Applies on Restart.",
+		"runs cartridges, disks and tapes on an MSX, an MSX2, an MSX2+ and a turbo R. Applies on Restart.",
 		NULL, "system", { { "auto", "Auto" }, { "international", "International" }, { "japanese", "Japanese" }, { "arabic", "Arabic" }, { "open", "arqMSX" }, { NULL, NULL } }, "auto" },
 	{ "arq_msx_cpu_speed", "CPU Speed", NULL,
 		"How fast the Z80 runs. Faster, games that slow down when much is going on don't. Those that keep time by their "
@@ -564,7 +564,7 @@ void retro_set_controller_port_device(unsigned port, unsigned device) { (void) p
 void retro_get_system_info(struct retro_system_info* info) {
 	memset(info, 0, sizeof(*info));
 	info->library_name = "arqMSX";
-	info->library_version = "1.0";
+	info->library_version = "1.1";
 	info->valid_extensions = GAME_FILES;
 	info->need_fullpath = false;
 	info->block_extract = false;

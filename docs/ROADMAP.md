@@ -95,8 +95,9 @@ the controller.
       F79F7C07, 97937A6D and the disks that came with them want those)
 - [x] A debugger, which runs scripts too: breakpoints, watches on memory and ports, and the last instructions
       (msxdebug, docs/DEBUGGER.md)
-- [ ] A BIOS of our own (bios/, System > BIOS): an MSX's, an MSX2's and an MSX2+'s are there, for cartridges, disks and tapes, with
-      BASIC. A turbo R's has MSX-DOS 2, and some of its disks still want the real one
+- [x] A BIOS of our own (bios/, System > BIOS): an MSX's, an MSX2's, an MSX2+'s and a turbo R's, for cartridges, disks and tapes, with
+      BASIC, and MSX-DOS 2 on the turbo R. Two cartridges still want a real one: 3AEECD87 reads Microsoft's ROM as its copy
+      protection, and 6488CC19 needs an Arabic MSX's
 - [ ] MIDI out in the app on Android, and the FS-A1GT's own software. (The PCM's recording needs a microphone: three disks in the set
       could use one)
 
