@@ -108,6 +108,13 @@ if(ARQ_MSX_APP)
 		LIBS arq_msx Threads::Threads ${CMAKE_DL_LIBS} arqulators-disks arqulators-libretro)
 endif()
 
+# What 1.0 kept of its blank disk, in save states and files
+add_executable(olddisk tests/olddisk.c)
+target_include_directories(olddisk PRIVATE arqulators/libretro)
+target_link_libraries(olddisk ${CMAKE_DL_LIBS})
+add_dependencies(olddisk arq_msx_libretro)
+add_test(NAME olddisk COMMAND olddisk $<TARGET_FILE:arq_msx_libretro> ${CMAKE_CURRENT_SOURCE_DIR}/tests/openfm.m3u)
+
 # Drives the libretro core like a frontend and checks save states replay exactly
 add_executable(coretest tests/coretest.c)
 target_include_directories(coretest PRIVATE arqulators/libretro)

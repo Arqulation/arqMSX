@@ -1675,12 +1675,69 @@ static uint8_t* readGame(const struct retro_game_info* game, size_t* size) {
 	return game->path ? arqReadFile(game->path, size) : NULL;
 }
 
+// arqMSX 1.0's blank disk, and its copies with a folder's files, had no number for MSX-DOS 2 in their first sector. What
+// was written on those, kept in a file or in a save state, goes by the image's CRC-32, so it's taken by that one too.
+enum { DISK_NUMBER = 0x20, DISK_NUMBER_SIZE = 11 };
+static struct { const struct ArqDisk* disk; uint32_t crc; } olderDisks[DISKS_MOST];
+
+static struct ArqDisk* openDisk(const uint8_t* data, size_t size, const char* name) {
+	(void) name;
+	struct ArqDisk* const disk = arqDiskOpen(data, size);
+	if (!disk || size < 512 || memcmp(data + 3, "arqMSX", 6) || memcmp(data + DISK_NUMBER, "VOL_ID", 6)) {
+		return disk;
+	}
+	uint8_t* const older = malloc(size);
+	for (unsigned i = 0; older && i < DISKS_MOST; i++) {
+		if (!olderDisks[i].disk) {
+			memcpy(older, data, size);
+			memset(older + DISK_NUMBER, 0, DISK_NUMBER_SIZE);
+			olderDisks[i].disk = disk;
+			olderDisks[i].crc = arqCrc32(older, size);
+			break;
+		}
+	}
+	free(older);
+	return disk;
+}
+
+static void closeDisk(struct ArqDisk* disk) {
+	for (unsigned i = 0; disk && i < DISKS_MOST; i++) {
+		if (olderDisks[i].disk == disk) {
+			olderDisks[i].disk = NULL;
+		}
+	}
+	arqDiskClose(disk);
+}
+
+static bool loadDiskChanges(struct ArqDisk* disk, const uint8_t* in, size_t size) {
+	for (unsigned i = 0; size >= 12 && i < DISKS_MOST; i++) {
+		uint32_t const crc = in[8] | (uint32_t) in[9] << 8 | (uint32_t) in[10] << 16 | (uint32_t) in[11] << 24;
+		if (olderDisks[i].disk == disk && olderDisks[i].crc == crc) {
+			uint8_t* const now = malloc(size);
+			if (!now) {
+				return false;
+			}
+			memcpy(now, in, size);
+			for (int b = 0; b < 4; b++) {
+				now[8 + b] = (uint8_t) (arqDiskCrc(disk) >> 8 * b);
+			}
+			bool const good = arqDiskChangesLoad(disk, now, size);
+			free(now);
+			return good;
+		}
+	}
+	return arqDiskChangesLoad(disk, in, size);
+}
+
+static const struct DisksKind diskKind = { openDisk, closeDisk, arqDiskChanged, arqDiskChangesSize, arqDiskChangesMost, arqDiskChangesSave,
+	loadDiskChanges };
+
 // Opens the game's disks, or a blank one for a cartridge
 static bool openDisks(const struct retro_game_info* game, const char* extensions, bool blankAlone) {
 	size_t size = 0;
 	uint8_t* const blank = blankDisk(&size);
 	struct DisksGame const how = { .extensions = extensions, .cylinders = MSX_CYLINDERS, .heads = 2, .insert = insertDisk,
-		.blank = blank, .blankSize = size, .blankAlone = blankAlone, .folders = true };
+		.blank = blank, .blankSize = size, .blankAlone = blankAlone, .kind = &diskKind, .folders = true };
 	bool const good = blank && disksOpen(environ_cb, logger, game, &how);
 	free(blank);
 	return good;
